@@ -6,8 +6,33 @@ import Link from '@/components/ui/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
-import type { TemplateDetailsResponse } from '@/lib/templates/server-templates';
-import { Star, UserPlus, FileText, Users, ArrowLeft, Share2, Check, Layout } from 'lucide-react';
+import type {
+  TemplateDetailsResponse,
+  TemplateSlot,
+} from '@/lib/templates/server-templates';
+import type { ItemFieldDefinition } from '@/types/v1.6.0';
+import { Star, UserPlus, FileText, Users, Share2, Check, Layout } from 'lucide-react';
+
+function getVisibleCustomFields(
+  itemSchema: ItemFieldDefinition[] | null | undefined,
+  slotData: TemplateSlot['data']
+): Array<{ name: string; value: string }> {
+  if (!Array.isArray(itemSchema) || itemSchema.length === 0 || !slotData) {
+    return [];
+  }
+
+  return itemSchema.flatMap((field) => {
+    const value = slotData[field.name];
+    if (
+      value === undefined ||
+      value === null ||
+      (typeof value === 'string' && value.trim() === '')
+    ) {
+      return [];
+    }
+    return [{ name: field.name, value: String(value) }];
+  });
+}
 
 interface PublicAlbumDetailContentProps {
   data: TemplateDetailsResponse;
@@ -127,30 +152,85 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
                         </span>
                       </h3>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-                        {page.slots.map((slot) => (
-                          <div
-                            key={slot.id}
-                            className={`px-3 py-2 rounded-lg text-sm ${
-                              slot.is_special
-                                ? 'bg-gold/10 border border-gold/30 text-gold-dark dark:text-gold'
-                                : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-bold text-xs shrink-0">
-                                #{slot.slot_number}{slot.slot_variant || ''}
-                              </span>
-                              {slot.is_special && (
-                                <span className="text-[10px] font-bold uppercase bg-gold/20 px-1.5 py-0.5 rounded shrink-0">
-                                  {t('special')}
+                        {(page.slots ?? []).map((slot) => {
+                          const customFieldEntries = getVisibleCustomFields(
+                            template.item_schema,
+                            slot.data
+                          );
+
+                          return (
+                            <div
+                              key={slot.id}
+                              className={`px-3 py-2 rounded-lg text-sm flex flex-col ${
+                                slot.is_special
+                                  ? 'bg-gold/10 border border-gold/30 text-amber-900 dark:text-gold'
+                                  : 'bg-gray-100 dark:bg-gray-800 border border-transparent text-gray-700 dark:text-gray-300'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1 flex-wrap">
+                                <span
+                                  className={`font-mono font-bold text-xs shrink-0 ${
+                                    slot.is_special
+                                      ? 'text-amber-800 dark:text-gold'
+                                      : 'text-gray-600 dark:text-gray-400'
+                                  }`}
+                                >
+                                  #{slot.slot_number}
+                                  {slot.slot_variant || ''}
                                 </span>
+                                {slot.is_special && (
+                                  <span className="text-[10px] font-bold uppercase leading-tight bg-gold/25 text-amber-900 dark:bg-gold/20 dark:text-gold px-1.5 py-0.5 rounded shrink-0">
+                                    {t('special')}
+                                  </span>
+                                )}
+                              </div>
+                              <span
+                                className={`text-xs font-medium mt-0.5 block break-words ${
+                                  slot.is_special
+                                    ? 'text-amber-950 dark:text-gold'
+                                    : 'text-gray-900 dark:text-gray-100'
+                                }`}
+                              >
+                                {slot.label || `Cromo ${slot.slot_number}`}
+                              </span>
+                              {customFieldEntries.length > 0 && (
+                                <div
+                                  className={`mt-1.5 pt-1.5 border-t space-y-0.5 text-[11px] leading-snug ${
+                                    slot.is_special
+                                      ? 'border-gold/25'
+                                      : 'border-gray-200 dark:border-gray-700'
+                                  }`}
+                                >
+                                  {customFieldEntries.map((entry) => (
+                                    <div
+                                      key={entry.name}
+                                      className="break-words"
+                                    >
+                                      <span
+                                        className={
+                                          slot.is_special
+                                            ? 'font-medium text-amber-800/85 dark:text-gold/75'
+                                            : 'font-medium text-gray-500 dark:text-gray-400'
+                                        }
+                                      >
+                                        {entry.name}:
+                                      </span>{' '}
+                                      <span
+                                        className={
+                                          slot.is_special
+                                            ? 'text-amber-950 dark:text-amber-100'
+                                            : 'text-gray-700 dark:text-gray-300'
+                                        }
+                                      >
+                                        {entry.value}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
                               )}
                             </div>
-                            <span className="text-xs mt-0.5 block break-words">
-                              {slot.label || `Cromo ${slot.slot_number}`}
-                            </span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </ModernCardContent>
                   </ModernCard>

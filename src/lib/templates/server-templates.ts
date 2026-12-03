@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { isTransientNetworkError } from '@/lib/supabase/notifications';
+import type { ItemFieldDefinition } from '@/types/v1.6.0';
 
 export interface Template {
     id: number;
@@ -133,7 +134,7 @@ export interface TemplateSlot {
     global_number: number | null;
     label: string | null;
     is_special: boolean;
-    data: Record<string, string | number | boolean>;
+    data?: Record<string, string | number | boolean | null> | null;
 }
 
 export interface TemplatePage {
@@ -160,6 +161,7 @@ export interface TemplateDetailsData {
     updated_at: string;
     deleted_at: string | null;
     slug?: string;
+    item_schema?: ItemFieldDefinition[] | null;
 }
 
 export interface TemplateDetailsResponse {
