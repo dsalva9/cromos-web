@@ -2,29 +2,117 @@ import { useState } from 'react';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
+import type { Json } from '@/types/database';
+import type { ItemFieldDefinition } from '@/types/v1.6.0';
 
-interface TemplateSlotData {
+export interface TemplateSlotInput {
+  id?: number;
+  slot_number?: number;
+  slot_variant?: string | null;
+  global_number?: number | null;
+  label?: string | null;
+  is_special?: boolean;
   data: Record<string, string | number | boolean>;
 }
 
-interface TemplatePageData {
+export interface TemplatePageInput {
+  id?: number;
   title: string;
   type: 'team' | 'special';
-  slots: TemplateSlotData[];
+  slots: TemplateSlotInput[];
 }
 
-interface TemplateData {
+export interface TemplateCreateInput {
   title: string;
   description: string;
   image_url: string;
   is_public: boolean;
-  item_schema?: Array<{
-    name: string;
-    type: 'text' | 'number' | 'checkbox' | 'select';
-    required: boolean;
-    options?: string[];
-  }>;
-  pages: TemplatePageData[];
+  item_schema?: ItemFieldDefinition[];
+  pages: TemplatePageInput[];
+}
+
+function getNumberOrNull(val: unknown, allowZero = true): number | null {
+  if (typeof val === 'number' && Number.isInteger(val)) {
+    if (allowZero ? val >= 0 : val > 0) return val;
+    return null;
+  }
+  if (typeof val === 'string' && val.trim() !== '') {
+    const parsed = Number(val.trim());
+    if (Number.isInteger(parsed) && (allowZero ? parsed >= 0 : parsed > 0)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+export function buildSaveTemplatePagesPayload(pages: TemplatePageInput[]): Json {
+  return pages.map(page => {
+    const payloadPage: Record<string, Json> = {
+      title: page.title.trim(),
+      type: page.type === 'special' ? 'special' : 'team',
+      slots: (Array.isArray(page.slots) ? page.slots : []).map((slot, slotIdx) => {
+        const slotData = slot.data || {};
+
+        const rawVariant =
+          slot.slot_variant !== undefined
+            ? slot.slot_variant
+            : typeof slotData.slot_variant === 'string'
+              ? slotData.slot_variant
+              : null;
+        const normalizedVariant =
+          typeof rawVariant === 'string' && rawVariant.trim() !== ''
+            ? rawVariant.trim().toUpperCase()
+            : null;
+
+        const slotNumber =
+          getNumberOrNull(slot.slot_number, false) ??
+          getNumberOrNull(slotData.slot_number, false) ??
+          slotIdx + 1;
+
+        const globalNumber =
+          slot.global_number !== undefined
+            ? getNumberOrNull(slot.global_number, true)
+            : getNumberOrNull(slotData.global_number, true);
+
+        const rawLabel =
+          slot.label !== undefined && slot.label !== null
+            ? slot.label
+            : typeof slotData.label === 'string'
+              ? slotData.label
+              : null;
+        const normalizedLabel =
+          typeof rawLabel === 'string' && rawLabel.trim() !== ''
+            ? rawLabel.trim()
+            : null;
+
+        const isSpecial =
+          slot.is_special !== undefined
+            ? Boolean(slot.is_special)
+            : Boolean(slotData.is_special);
+
+        const payloadSlot: Record<string, Json> = {
+          slot_number: slotNumber,
+          slot_variant: normalizedVariant,
+          global_number: globalNumber,
+          label: normalizedLabel,
+          is_special: isSpecial,
+          data: slotData as unknown as Json,
+        };
+
+        if (typeof slot.id === 'number' && Number.isInteger(slot.id) && slot.id > 0) {
+          payloadSlot.id = slot.id;
+        }
+
+        return payloadSlot;
+      }),
+    };
+
+    if (typeof page.id === 'number' && Number.isInteger(page.id) && page.id > 0) {
+      payloadPage.id = page.id;
+    }
+
+    return payloadPage;
+  });
 }
 
 export function useCreateTemplate() {
@@ -32,7 +120,7 @@ export function useCreateTemplate() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const createTemplate = async (templateData: TemplateData) => {
+  const createTemplate = async (templateData: TemplateCreateInput) => {
     setLoading(true);
     setError(null);
 
@@ -46,98 +134,63 @@ export function useCreateTemplate() {
         throw new Error('Debe añadir al menos una página');
       }
 
-      // Create a deep copy and filter out empty pages
-      const processedData = {
-        ...templateData,
-        pages: templateData.pages.filter(
-          page => page.title.trim() !== '' && page.slots.length > 0
-        ),
-      };
+      // Filter out empty pages
+      const validPages = templateData.pages.filter(
+        page => page.title.trim() !== '' && page.slots.length > 0
+      );
 
-      if (processedData.pages.length === 0) {
+      if (validPages.length === 0) {
         throw new Error('Debe añadir al menos una página con cromos válidos');
       }
 
-      // Step 1: Create template
-      const { data: template, error: templateError } = await supabase.rpc(
+      const trimmedTitle = templateData.title.trim();
+      const trimmedDescription = templateData.description.trim();
+      const trimmedImageUrl = templateData.image_url.trim();
+
+      // Step 1: Create private template shell first so a failure in Step 2
+      // never leaks an empty public template into /templates or /albumes
+      const { data: templateId, error: templateError } = await supabase.rpc(
         'create_template',
         {
-          p_title: processedData.title.trim(),
-          p_description: processedData.description.trim() || undefined,
-          p_image_url: processedData.image_url.trim() || undefined,
-          p_is_public: processedData.is_public,
+          p_title: trimmedTitle,
+          p_description: trimmedDescription || undefined,
+          p_image_url: trimmedImageUrl || undefined,
+          p_is_public: false,
         }
       );
 
-      if (templateError) {
+      if (templateError || typeof templateId !== 'number') {
         logger.error('Template creation error:', templateError);
-        throw new Error(templateError.message || 'Error al crear la colección');
+        throw new Error(templateError?.message || 'Error al crear la colección');
       }
 
-      const templateId = template;
+      // Step 2: Persist item_schema + all pages and first-class slot fields atomically
+      const pagesPayload = buildSaveTemplatePagesPayload(validPages);
 
-      // Step 2: Add pages with slots
-      // Step 2: Add pages with slots
-      for (const page of processedData.pages) {
-        // Flatten the slots data structure for the RPC
-        // The RPC expects an array of objects with label, is_special, etc.
-        // But our internal state has { data: { label: ..., ... } }
-        const flatSlots = (Array.isArray(page.slots) ? page.slots : []).map(slot => {
-          const slotData = slot.data || {};
-
-          // Helper to safely get number or null
-          const getNumberOrNull = (val: unknown): number | null => {
-            if (typeof val === 'number') return val;
-            if (typeof val === 'string' && val.trim() !== '') {
-              const parsed = Number(val);
-              return isNaN(parsed) ? null : parsed;
-            }
-            return null;
-          };
-
-          return {
-            label: String(slotData.label || ''),
-            is_special: Boolean(slotData.is_special),
-            slot_variant: slotData.slot_variant ? String(slotData.slot_variant) : null,
-            global_number: getNumberOrNull(slotData.global_number),
-            // Pass through other data fields if needed, although RPC might ignore them
-            ...slotData
-          };
-        });
-
-        const slotsJson = JSON.stringify(flatSlots);
-
-        logger.debug('Sending slots data:', {
-          page: page.title,
-          slotsCount: flatSlots.length,
-          slotsArray: flatSlots,
-          slotsJson,
-        });
-
-        const { error: pageError } = await supabase.rpc(
-          'add_template_page_v2',
-          {
-            p_template_id: templateId,
-            p_title: page.title.trim(),
-            p_type: page.type,
-            p_slots: flatSlots,
-          }
-        );
-
-        if (pageError) {
-          logger.error('Page creation error:', pageError);
-          logger.error('Slots data that caused error:', flatSlots);
-          logger.error('Slots JSON that caused error:', slotsJson);
-          throw new Error(
-            pageError.message || `Error al añadir la página "${page.title}"`
-          );
+      const { error: structureError } = await supabase.rpc(
+        'save_template_structure',
+        {
+          p_template_id: templateId,
+          p_title: trimmedTitle,
+          p_description: trimmedDescription,
+          p_image_url: trimmedImageUrl,
+          p_is_public: templateData.is_public,
+          p_item_schema: (templateData.item_schema || []) as unknown as Json,
+          p_pages: pagesPayload,
         }
+      );
+
+      if (structureError) {
+        logger.error('Template structure save error:', structureError);
+        throw new Error(
+          structureError.message || 'Error al guardar la estructura de la colección'
+        );
       }
 
       // Step 3: Publish template
       const { error: publishError } = await supabase.rpc('publish_template', {
         p_template_id: templateId,
-        p_is_public: processedData.is_public,
+        p_is_public: templateData.is_public,
       });
 
       if (publishError) {
@@ -150,12 +203,12 @@ export function useCreateTemplate() {
       // Step 4: Automatically copy the template to the user's collection
       const { error: copyError } = await supabase.rpc('copy_template', {
         p_template_id: templateId,
-        p_custom_title: processedData.title // Use the same title for the copy
+        p_custom_title: trimmedTitle,
       });
 
       if (copyError) {
         logger.error('Error auto-copying template:', copyError);
-        // We don't throw here to avoid failing the whole creation process if just the copy fails
+        // Don't fail template creation if auto-copy fails
       }
 
       toast.success('¡Colección creada con éxito!');

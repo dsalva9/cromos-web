@@ -4,10 +4,10 @@ import Link from '@/components/ui/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
-import { FileText, Layout, Eye } from 'lucide-react';
+import { FileText, Layout, Eye, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-interface AlbumShowcaseCardData {
+export interface AlbumShowcaseCardData {
   id: string | number;
   title: string;
   description: string | null;
@@ -15,6 +15,7 @@ interface AlbumShowcaseCardData {
   pages_count: number;
   total_slots?: number;
   slug?: string;
+  is_featured?: boolean;
 }
 
 interface AlbumShowcaseCardProps {
@@ -27,10 +28,17 @@ export function AlbumShowcaseCard({ template, compact = false }: AlbumShowcaseCa
   const href = template.slug
     ? `/albumes/${template.slug}`
     : `/albumes/${template.id}`;
+  const isOfficial = template.is_featured === true;
 
   return (
     <Link href={href} className="block group">
-      <ModernCard className="h-full transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-gold/40">
+      <ModernCard
+        className={`h-full transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
+          isOfficial
+            ? 'border-2 border-gold/60 ring-1 ring-gold/20 shadow-gold/10 hover:border-gold'
+            : 'hover:border-gold/40'
+        }`}
+      >
         <ModernCardContent className="p-0 flex flex-col h-full">
           {/* Image */}
           <div className="relative aspect-[4/3] bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-800 rounded-t-xl overflow-hidden">
@@ -45,6 +53,18 @@ export function AlbumShowcaseCard({ template, compact = false }: AlbumShowcaseCa
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <Layout className="w-16 h-16 text-amber-200/60 dark:text-slate-500/50" />
+              </div>
+            )}
+
+            {isOfficial && (
+              <div className="absolute top-2.5 left-2.5 z-10">
+                <div
+                  title={t('card.officialTooltip')}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 via-gold to-yellow-400 text-black shadow-md ring-1 ring-black/15"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+                  {t('card.featured')}
+                </div>
               </div>
             )}
           </div>

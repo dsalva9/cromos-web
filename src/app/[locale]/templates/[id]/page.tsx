@@ -1,15 +1,18 @@
 ﻿'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useRouter } from '@/hooks/use-router';
 import { useTemplateDetails } from '@/hooks/templates/useTemplateDetails';
 import { useCopyTemplate } from '@/hooks/templates/useCopyTemplate';
 import { useTemplateRatings } from '@/hooks/templates/useTemplateRatings';
 import { useTemplateEditor } from '@/hooks/templates/useTemplateEditor';
 import { useUser } from '@/components/providers/SupabaseProvider';
+import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
+import { useTranslations } from 'next-intl';
 import {
   ArrowLeft,
   Copy,
@@ -21,6 +24,8 @@ import {
   AlertCircle,
   Edit,
   Trash2,
+  ShieldCheck,
+  Info,
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
@@ -45,6 +50,9 @@ export default function TemplateDetailsPage() {
   const params = useParams();
   const router = useRouter();
   const { user } = useUser();
+  const { isAdmin } = useProfileCompletion();
+  const tDetail = useTranslations('templates.detail');
+  const tCard = useTranslations('templates.card');
   const templateId = params.id as string;
 
   const { data, loading, error } = useTemplateDetails(templateId);
@@ -195,6 +203,8 @@ export default function TemplateDetailsPage() {
 
   const { template, pages } = data;
   const totalSlots = pages.reduce((sum, page) => sum + page.slots_count, 0);
+  const isOfficial = template.is_featured === true;
+  const effectiveIsAuthor = isAuthor || (Boolean(user?.id) && template.author_id === user?.id);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-900">
@@ -211,9 +221,9 @@ export default function TemplateDetailsPage() {
         </div>
 
         {/* Template Info */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           {/* Main Info Card */}
-          <ModernCard className="lg:col-span-2">
+          <ModernCard className={`lg:col-span-2 ${isOfficial ? 'border-2 border-gold/60 ring-1 ring-gold/20' : ''}`}>
             <ModernCardContent className="p-6">
               <div className="flex flex-col md:flex-row gap-6">
                 {/* Image */}
@@ -233,6 +243,17 @@ export default function TemplateDetailsPage() {
                       <Layout className="w-16 h-16 text-slate-400/50" />
                     </div>
                   )}
+                  {isOfficial && (
+                    <div className="absolute top-2 left-2 z-10">
+                      <div
+                        title={tCard('officialTooltip')}
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 via-gold to-yellow-400 text-black shadow-md ring-1 ring-black/15"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+                        {tDetail('officialBadge')}
+                      </div>
+                    </div>
+                  )}
                 </div>
                 {template.image_url && (
                   <ImageModal
@@ -246,10 +267,19 @@ export default function TemplateDetailsPage() {
                 {/* Details */}
                 <div className="flex-grow space-y-4">
                   <div>
-                    <div className="flex items-start gap-3 mb-2">
+                    <div className="flex items-start gap-3 flex-wrap mb-2">
                       <h1 className="text-3xl font-bold text-gray-900 dark:text-white flex-grow">
                         {template.title}
                       </h1>
+                      {isOfficial && (
+                        <span
+                          title={tCard('officialTooltip')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 via-gold to-yellow-400 text-black shadow-sm ring-1 ring-black/15 flex-shrink-0 mt-1"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+                          {tDetail('officialBadge')}
+                        </span>
+                      )}
                       {/* Deletion Badge for Admins */}
                       {template.deleted_at && (
                         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-red-500/90 text-white flex-shrink-0">
@@ -312,7 +342,7 @@ export default function TemplateDetailsPage() {
           {/* Action Card */}
           <ModernCard>
             <ModernCardContent className="p-6 space-y-4">
-              {isAuthor ? (
+              {effectiveIsAuthor ? (
                 <>
                   <div className="text-center space-y-2">
                     <h3 className="text-lg font-bold text-gray-900 dark:text-white">
@@ -378,6 +408,21 @@ export default function TemplateDetailsPage() {
                     )}
                   </Button>
 
+                  {isAdmin && (
+                    <Link
+                      href={`/templates/${templateId}/edit`}
+                      className="block"
+                    >
+                      <Button
+                        variant="outline"
+                        className="w-full border-gold/70 text-amber-700 dark:text-gold hover:bg-gold/10 font-semibold"
+                      >
+                        <Edit className="mr-2 h-4 w-4" />
+                        {tDetail('adminEditBtn')}
+                      </Button>
+                    </Link>
+                  )}
+
                   {/* Report Button */}
                   <div className="pt-2">
                     <ReportButton
@@ -403,6 +448,33 @@ export default function TemplateDetailsPage() {
             </ModernCardContent>
           </ModernCard>
         </div>
+
+        {/* Official vs Community Matches Banner */}
+        {isOfficial ? (
+          <div className="mb-8 flex items-start gap-3 rounded-xl border border-amber-300/80 bg-amber-50/90 dark:border-gold/40 dark:bg-gold/10 p-4">
+            <ShieldCheck className="h-5 w-5 text-amber-600 dark:text-gold shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-amber-950 dark:text-gold">
+                {tDetail('officialBannerTitle')}
+              </p>
+              <p className="text-xs sm:text-sm text-amber-900/85 dark:text-amber-100/85">
+                {tDetail('officialBannerDesc')}
+              </p>
+            </div>
+          </div>
+        ) : template.is_public ? (
+          <div className="mb-8 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/70 p-4">
+            <Info className="h-5 w-5 text-slate-600 dark:text-slate-300 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                {tDetail('communityBannerTitle')}
+              </p>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                {tDetail('communityBannerDesc')}
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {/* Pages Outline */}
         <div className="space-y-4 mb-12">
@@ -508,7 +580,7 @@ export default function TemplateDetailsPage() {
                 <TemplateRatingSummary
                   summary={summary}
                   onRateClick={handleRateClick}
-                  isAuthor={isAuthor}
+                  isAuthor={effectiveIsAuthor}
                   hasUserRated={!!myRating}
                 />
               ) : (
@@ -522,7 +594,7 @@ export default function TemplateDetailsPage() {
                     <p className="text-slate-400 mb-6">
                       ¡Sé el primero en valorar esta colección!
                     </p>
-                    {!isAuthor && (
+                    {!effectiveIsAuthor && (
                       <Button
                         onClick={handleRateClick}
                         className="bg-gold text-black hover:bg-gold-light font-medium px-6"
@@ -531,7 +603,7 @@ export default function TemplateDetailsPage() {
                         Valorar colección
                       </Button>
                     )}
-                    {isAuthor && (
+                    {effectiveIsAuthor && (
                       <div className="text-sm text-slate-400 bg-slate-800 px-4 py-3 rounded-lg border border-slate-700 inline-block">
                         No puedes valorar tus propias colecciones
                       </div>

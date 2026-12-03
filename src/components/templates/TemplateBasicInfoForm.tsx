@@ -1,12 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import { Upload, Camera, Image as ImageIcon } from 'lucide-react';
+import {
+  Upload,
+  Camera,
+  Image as ImageIcon,
+  Lock,
+  Globe,
+  AlertTriangle,
+  Check,
+} from 'lucide-react';
 import Image from 'next/image';
 import type { TemplateBasicInfoData } from '@/lib/validations/template.schemas';
 import { CameraCaptureModal } from '@/components/marketplace/CameraCaptureModal';
@@ -30,12 +37,15 @@ interface TemplateBasicInfoFormProps {
     }>
   ) => void;
   errors?: Partial<Record<keyof TemplateBasicInfoData, string>>;
+  isEditMode?: boolean;
+  isAdmin?: boolean;
 }
 
 export function TemplateBasicInfoForm({
   data,
   onChange,
   errors,
+  isEditMode = false,
 }: TemplateBasicInfoFormProps) {
   const t = useTranslations('templates.wizard.basicForm');
   const [imagePreview, setImagePreview] = useState<string | null>(
@@ -47,6 +57,10 @@ export function TemplateBasicInfoForm({
     'mediaDevices' in navigator &&
     'getUserMedia' in navigator.mediaDevices
   );
+
+  useEffect(() => {
+    setImagePreview(data.image_url || null);
+  }, [data.image_url]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -109,8 +123,9 @@ export function TemplateBasicInfoForm({
             value={data.title}
             onChange={e => onChange({ title: e.target.value })}
             placeholder={t('titlePlaceholder')}
-            className={`bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white ${errors?.title ? 'border-red-500' : 'border-gray-200 dark:border-gray-700'
-              }`}
+            className={`bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white ${
+              errors?.title ? 'border-red-500' : 'border-gray-200 dark:border-gray-700'
+            }`}
             required
           />
           {errors?.title && (
@@ -133,8 +148,9 @@ export function TemplateBasicInfoForm({
             onChange={e => onChange({ description: e.target.value })}
             placeholder={t('descPlaceholder')}
             rows={4}
-            className={`bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white resize-none ${errors?.description ? 'border-red-500' : 'border-gray-200 dark:border-gray-700'
-              }`}
+            className={`bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white resize-none ${
+              errors?.description ? 'border-red-500' : 'border-gray-200 dark:border-gray-700'
+            }`}
           />
           {errors?.description && (
             <p id="template-description-error" className="text-sm text-red-500">
@@ -146,7 +162,7 @@ export function TemplateBasicInfoForm({
         {/* Image */}
         <div className="space-y-2">
           <Label>
-            {t('imageLabel')} <span className="text-red-500">*</span>
+            {t('imageLabel')} {!isEditMode && <span className="text-red-500">*</span>}
           </Label>
           {imagePreview ? (
             <div className="relative min-h-[250px] max-h-[500px] w-full bg-gray-50 dark:bg-gray-900 rounded-md overflow-hidden flex items-center justify-center">
@@ -218,19 +234,103 @@ export function TemplateBasicInfoForm({
           )}
         </div>
 
-        {/* Public/Private */}
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label htmlFor="is-public" className="text-gray-900 dark:text-white">{t('privateLabel')}</Label>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {t('privateHelp')}
-            </p>
+        {/* Visibility */}
+        <div className="space-y-3">
+          <Label className="text-gray-900 dark:text-white text-base font-semibold">
+            {t('visibilityTitle')}
+          </Label>
+
+          <div
+            role="radiogroup"
+            aria-label={t('visibilityTitle')}
+            className="grid grid-cols-1 md:grid-cols-2 gap-3"
+          >
+            {/* Private / Personal Album (Recommended) */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!data.is_public}
+              onClick={() => onChange({ is_public: false })}
+              className={`text-left rounded-lg p-4 transition-all border-2 ${
+                !data.is_public
+                  ? 'border-gold bg-amber-50/70 dark:bg-amber-950/25 shadow-sm'
+                  : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-600'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`p-2 rounded-md ${
+                      !data.is_public
+                        ? 'bg-gold text-black'
+                        : 'bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                    }`}
+                  >
+                    <Lock className="h-4 w-4" />
+                  </div>
+                  <span className="font-semibold text-sm text-gray-900 dark:text-white">
+                    {t('privateRecommendedTitle')}
+                  </span>
+                </div>
+                {!data.is_public && (
+                  <span className="shrink-0 rounded-full bg-gold text-black p-1">
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                {t('privateRecommendedDesc')}
+              </p>
+            </button>
+
+            {/* Public Community Template */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={data.is_public}
+              onClick={() => onChange({ is_public: true })}
+              className={`text-left rounded-lg p-4 transition-all border-2 ${
+                data.is_public
+                  ? 'border-gold bg-amber-50/70 dark:bg-amber-950/25 shadow-sm'
+                  : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-600'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`p-2 rounded-md ${
+                      data.is_public
+                        ? 'bg-gold text-black'
+                        : 'bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                    }`}
+                  >
+                    <Globe className="h-4 w-4" />
+                  </div>
+                  <span className="font-semibold text-sm text-gray-900 dark:text-white">
+                    {t('publicCommunityTitle')}
+                  </span>
+                </div>
+                {data.is_public && (
+                  <span className="shrink-0 rounded-full bg-gold text-black p-1">
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                {t('publicCommunityDesc')}
+              </p>
+            </button>
           </div>
-          <Switch
-            id="is-public"
-            checked={!data.is_public}
-            onCheckedChange={(checked) => onChange({ is_public: !checked })}
-          />
+
+          {data.is_public && (
+            <div
+              role="note"
+              className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-3.5 text-sm text-amber-900 dark:text-amber-200 flex items-start gap-2.5"
+            >
+              <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">{t('publicMatchWarning')}</p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -242,4 +342,3 @@ export function TemplateBasicInfoForm({
     </>
   );
 }
-

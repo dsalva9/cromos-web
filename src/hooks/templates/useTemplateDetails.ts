@@ -29,6 +29,9 @@ export interface TemplateDetails {
   description: string | null;
   image_url: string | null;
   is_public: boolean;
+  is_featured?: boolean;
+  featured_priority?: number | null;
+  slug?: string | null;
   rating_avg: number;
   rating_count: number;
   copies_count: number;

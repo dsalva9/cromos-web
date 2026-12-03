@@ -1,166 +1,260 @@
 ﻿'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { useRouter } from '@/hooks/use-router';
+import Link from '@/components/ui/link';
 import { useTemplateDetails } from '@/hooks/templates/useTemplateDetails';
+import { buildSaveTemplatePagesPayload } from '@/hooks/templates/useCreateTemplate';
 import { useUser } from '@/components/providers/SupabaseProvider';
-import { TemplateCreationWizard } from '@/components/templates/TemplateCreationWizard';
-import { ArrowLeft, Loader2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
+import {
+  TemplateCreationWizard,
+  type TemplateData,
+} from '@/components/templates/TemplateCreationWizard';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { AlertTriangle, ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import Link from 'next/link';
 import AuthGuard from '@/components/AuthGuard';
 import { createClient } from '@/lib/supabase/client';
 import { logger } from '@/lib/logger';
+import { useTranslations } from 'next-intl';
+import type { Json } from '@/types/database';
+
+function parsePositiveId(value: string | number | undefined | null): number | undefined {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  return undefined;
+}
 
 export default function TemplateEditPage() {
   const params = useParams();
   const router = useRouter();
-  const { user } = useUser();
+  const t = useTranslations('templates.edit');
+  const { user, loading: authLoading } = useUser();
+  const {
+    isAdmin,
+    loading: profileLoading,
+    initialFetchDone,
+  } = useProfileCompletion();
   const templateId = params.id as string;
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const { data, loading, error } = useTemplateDetails(templateId);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingFormData, setPendingFormData] = useState<TemplateData | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<{ pages: number; slots: number }>({
+    pages: 0,
+    slots: 0,
+  });
+  const redirectedRef = useRef(false);
 
-  // Check if user is owner
+  const profileReady = !authLoading && (!user || (initialFetchDone && !profileLoading));
+  const isAuthor = Boolean(data?.template && user && data.template.author_id === user.id);
+  const canEdit = isAuthor || isAdmin;
+
+  // Check if user is author or admin (wait for profile loading before redirecting!)
   useEffect(() => {
-    if (data?.template && user && data.template.author_id !== user.id) {
-      toast.error('No tienes permiso para editar esta plantilla');
+    if (!profileReady || loading || !data?.template || !user) return;
+    if (!canEdit && !redirectedRef.current) {
+      redirectedRef.current = true;
+      toast.error(t('noPermission'));
       router.push(`/templates/${templateId}`);
     }
-  }, [data, user, templateId, router]);
+  }, [profileReady, loading, data, user, canEdit, templateId, router, t]);
 
-  const handleSubmit = async (formData: {
-    title: string;
-    description: string;
-    image_url: string;
-    is_public: boolean;
-    item_schema?: Array<{
-      name: string;
-      type: 'text' | 'number' | 'checkbox' | 'select';
-      required: boolean;
-      options?: string[];
-    }>;
-    pages: Array<{
-      title: string;
-      type: 'team' | 'special';
-      slots: Array<{
-        data: Record<string, string | number | boolean>;
-      }>;
-    }>;
-  }) => {
+  // Map template details into wizard initialData preserving all IDs, first-class fields, and extra data keys
+  const { initialData, initialPageIds, initialSlotIds } = useMemo(() => {
+    if (!data) {
+      return {
+        initialData: null as TemplateData | null,
+        initialPageIds: new Set<number>(),
+        initialSlotIds: new Set<number>(),
+      };
+    }
+
+    const pageIds = new Set<number>();
+    const slotIds = new Set<number>();
+    const itemSchema = data.template.item_schema || [];
+
+    const mapped: TemplateData = {
+      title: data.template.title,
+      description: data.template.description || '',
+      image_url: data.template.image_url || '',
+      is_public: data.template.is_public,
+      terms_accepted: data.template.is_public,
+      item_schema: itemSchema,
+      pages: data.pages.map(page => {
+        const numericPageId = parsePositiveId(page.id);
+        if (numericPageId !== undefined) {
+          pageIds.add(numericPageId);
+        }
+
+        return {
+          ...(numericPageId !== undefined ? { id: numericPageId } : {}),
+          title: page.title,
+          // Normalize legacy NULL DB pages to 'team'
+          type: page.type === 'special' ? 'special' : 'team',
+          slots: page.slots.map(slot => {
+            const numericSlotId = parsePositiveId(slot.id);
+            if (numericSlotId !== undefined) {
+              slotIds.add(numericSlotId);
+            }
+
+            // Preserve ONLY real DB keys in slot.data (never inject Nombre/Número into slot.data)
+            const slotData: Record<string, string | number | boolean> = {
+              ...(slot.data || {}),
+            };
+
+            return {
+              ...(numericSlotId !== undefined ? { id: numericSlotId } : {}),
+              slot_number: slot.slot_number,
+              slot_variant: slot.slot_variant ?? null,
+              global_number: slot.global_number ?? null,
+              label: slot.label ?? null,
+              is_special: Boolean(slot.is_special),
+              data: slotData,
+            };
+          }),
+        };
+      }),
+    };
+
+    return {
+      initialData: mapped,
+      initialPageIds: pageIds,
+      initialSlotIds: slotIds,
+    };
+  }, [data]);
+
+  const copiesCount = data?.template.copies_count ?? 0;
+
+  const executeSave = async (formData: TemplateData) => {
     setIsSubmitting(true);
 
     try {
-      // 1. Update template metadata
-      const { error: metadataError } = await supabase
-        .from('collection_templates')
-        .update({
-          title: formData.title,
-          description: formData.description,
-          image_url: formData.image_url || null,
-          is_public: formData.is_public,
-          item_schema: formData.item_schema || [],
-        })
-        .eq('id', Number(templateId));
+      const validPages = formData.pages.filter(
+        page => page.title.trim() !== '' && page.slots.length > 0
+      );
 
-      if (metadataError) throw metadataError;
+      const pagesPayload = buildSaveTemplatePagesPayload(validPages);
 
-      // 2. Delete all existing pages (and slots cascade)
-      const { error: deletePagesError } = await supabase
-        .from('template_pages')
-        .delete()
-        .eq('template_id', Number(templateId));
-
-      if (deletePagesError) throw deletePagesError;
-
-      // 3. Re-create all pages with new structure
-      for (const [pageIndex, page] of formData.pages.entries()) {
-        const { error: pageError } = await supabase.rpc(
-          'add_template_page_v2',
-          {
-            p_template_id: parseInt(templateId),
-            p_title: page.title,
-            p_type: page.type,
-            p_slots: page.slots,
-          }
-        );
-
-        if (pageError) {
-          logger.error(`Error creating page ${pageIndex}:`, pageError);
-          throw pageError;
+      const { error: saveError } = await supabase.rpc(
+        'save_template_structure',
+        {
+          p_template_id: Number(templateId),
+          p_title: formData.title.trim(),
+          p_description: formData.description.trim(),
+          p_image_url: formData.image_url.trim(),
+          p_is_public: formData.is_public,
+          p_item_schema: (formData.item_schema || []) as unknown as Json,
+          p_pages: pagesPayload,
         }
-      }
+      );
 
-      toast.success('Colección actualizada con éxito');
+      if (saveError) throw saveError;
+
+      toast.success(t('updateSuccess'));
       router.push(`/templates/${templateId}`);
     } catch (err) {
       logger.error('Error updating template:', err);
-      toast.error(
-        err instanceof Error ? err.message : 'Error al actualizar colección'
-      );
+      toast.error(err instanceof Error ? err.message : t('updateError'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (loading) {
+  const handleWizardSubmit = async (formData: TemplateData) => {
+    if (copiesCount > 0) {
+      const survivingPageIds = new Set<number>();
+      const survivingSlotIds = new Set<number>();
+
+      for (const page of formData.pages) {
+        if (typeof page.id === 'number') {
+          survivingPageIds.add(page.id);
+        }
+        for (const slot of page.slots) {
+          if (typeof slot.id === 'number') {
+            survivingSlotIds.add(slot.id);
+          }
+        }
+      }
+
+      let deletedPages = 0;
+      initialPageIds.forEach(id => {
+        if (!survivingPageIds.has(id)) deletedPages += 1;
+      });
+
+      let deletedSlots = 0;
+      initialSlotIds.forEach(id => {
+        if (!survivingSlotIds.has(id)) deletedSlots += 1;
+      });
+
+      if (deletedPages > 0 || deletedSlots > 0) {
+        setPendingFormData(formData);
+        setDeleteImpact({ pages: deletedPages, slots: deletedSlots });
+        setConfirmOpen(true);
+        return;
+      }
+    }
+
+    await executeSave(formData);
+  };
+
+  const handleConfirmDestructiveSave = async () => {
+    if (!pendingFormData) return;
+    const toSave = pendingFormData;
+    setConfirmOpen(false);
+    setPendingFormData(null);
+    await executeSave(toSave);
+  };
+
+  if (loading || !profileReady) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
         <Loader2 className="h-8 w-8 text-gold animate-spin" />
       </div>
     );
   }
 
-  if (error || !data) {
+  if (error || !data || !initialData) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-400 text-xl mb-4">Error al cargar la plantilla</p>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <p className="text-red-500 dark:text-red-400 text-xl">{t('loadError')}</p>
           <Link href="/templates">
-            <button className="px-4 py-2 bg-gold text-black rounded">
-              Volver a Colecciones
-            </button>
+            <Button className="bg-gold text-black hover:bg-gold-light font-semibold">
+              {t('backToCollections')}
+            </Button>
           </Link>
         </div>
       </div>
     );
   }
 
-  // Transform data to match wizard format
-  const initialData = {
-    title: data.template.title,
-    description: data.template.description || '',
-    image_url: data.template.image_url || '',
-    is_public: data.template.is_public,
-    terms_accepted: data.template.is_public, // Already public means terms were accepted
-    item_schema: data.template.item_schema || [],
-    pages: data.pages.map(page => ({
-      title: page.title,
-      type: page.type as 'team' | 'special',
-      slots: page.slots.map(slot => {
-        const slotData = { ...(slot.data || {}) };
-
-        // Map label to Nombre if it's missing in data but present in schema
-        const hasNombreField = data.template.item_schema?.some(f => f.name === 'Nombre' || f.name === 'nombre');
-        if (slot.label && hasNombreField && !slotData['Nombre'] && !slotData['nombre']) {
-          const fieldName = data.template.item_schema?.find(f => f.name === 'Nombre' || f.name === 'nombre')?.name || 'Nombre';
-          slotData[fieldName] = slot.label;
-        }
-
-        // Map slot_number to Número if it's missing in data but present in schema
-        const hasNumeroField = data.template.item_schema?.some(f => f.name === 'Número' || f.name === 'número' || f.name === 'Numero' || f.name === 'numero');
-        if (slot.slot_number && hasNumeroField && !slotData['Número'] && !slotData['número'] && !slotData['Numero'] && !slotData['numero']) {
-          const fieldName = data.template.item_schema?.find(f => f.name === 'Número' || f.name === 'número' || f.name === 'Numero' || f.name === 'numero')?.name || 'Número';
-          slotData[fieldName] = slot.slot_number;
-        }
-
-        return {
-          data: slotData,
-        };
-      }),
-    })),
-  };
+  if (user && !canEdit) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 text-gold animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <AuthGuard>
@@ -172,27 +266,89 @@ export default function TemplateEditPage() {
             className="inline-flex items-center text-gold hover:text-gold-light mb-6 transition-colors"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Volver a la colección
+            {t('backToCollection')}
           </Link>
 
-          <div className="mb-8">
-            <h1 className="text-3xl font-black uppercase text-gray-900 mb-2">
-              Editar Colección
+          <div className="mb-6">
+            <h1 className="text-3xl font-black uppercase text-gray-900 dark:text-white mb-2">
+              {t('title')}
             </h1>
-            <p className="text-gray-600">
-              Modifica la información, páginas y cromos de tu colección
-            </p>
+            <p className="text-gray-600 dark:text-gray-400">{t('subtitle')}</p>
           </div>
 
-          {/* Use the creation wizard with initial data */}
+          {/* Non-destructive Progress Preservation Banner */}
+          {copiesCount > 0 && (
+            <div
+              role="status"
+              className="mb-6 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 p-4 text-sm text-emerald-900 dark:text-emerald-200 flex items-start gap-3"
+            >
+              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                {t('preserveProgressBanner', { copies: copiesCount })}
+              </p>
+            </div>
+          )}
+
+          {/* Wizard */}
           <TemplateCreationWizard
-            onSubmit={handleSubmit}
+            onSubmit={handleWizardSubmit}
             isSubmitting={isSubmitting}
             initialData={initialData}
-            title="Editar Colección"
+            title={t('title')}
+            isEditMode={true}
+            copiesCount={copiesCount}
           />
         </div>
       </div>
+
+      {/* Destructive Deletion Confirmation Dialog */}
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={nextOpen => {
+          setConfirmOpen(nextOpen);
+          if (!nextOpen) {
+            setPendingFormData(null);
+          }
+        }}
+      >
+        <DialogContent className="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl text-gray-900 dark:text-white">
+              <AlertTriangle className="h-6 w-6 text-red-500 shrink-0" />
+              {t('destructiveConfirmTitle')}
+            </DialogTitle>
+            <DialogDescription className="text-gray-600 dark:text-gray-300 pt-2 leading-relaxed">
+              {t('destructiveConfirmDesc', {
+                pages: deleteImpact.pages,
+                slots: deleteImpact.slots,
+                copies: copiesCount,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={() => {
+                setConfirmOpen(false);
+                setPendingFormData(null);
+              }}
+              className="border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white"
+            >
+              {t('destructiveConfirmCancel')}
+            </Button>
+            <Button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleConfirmDestructiveSave}
+              className="bg-red-600 hover:bg-red-700 text-white font-bold"
+            >
+              {t('destructiveConfirmProceed')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AuthGuard>
   );
 }

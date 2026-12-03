@@ -5941,6 +5941,18 @@ export type Database = {
           success: boolean
         }[]
       }
+      save_template_structure: {
+        Args: {
+          p_description?: string | null
+          p_image_url?: string | null
+          p_is_public?: boolean
+          p_item_schema?: Json
+          p_pages: Json
+          p_template_id: number
+          p_title: string
+        }
+        Returns: Json
+      }
       schedule_email: {
         Args: {
           p_recipient_email: string

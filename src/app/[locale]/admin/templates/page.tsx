@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useAdminTemplates, AdminTemplate } from '@/hooks/admin/useAdminTemplates';
+import { useAdminTemplates } from '@/hooks/admin/useAdminTemplates';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,7 +34,8 @@ import {
   ArrowDown,
   Plus,
   Layers,
-  CheckCircle2,
+  ShieldCheck,
+  Edit,
   Info
 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -77,10 +78,10 @@ function AddFeaturedModal({
     setAddingId(id);
     try {
       await onAddFeatured(id);
-      toast.success('Plantilla añadida a destacadas con éxito');
+      toast.success('Plantilla marcada como Oficial (destacada) con éxito');
       onOpenChange(false);
     } catch {
-      toast.error('Error al añadir la plantilla a destacadas');
+      toast.error('Error al añadir la plantilla a oficiales');
     } finally {
       setAddingId(null);
     }
@@ -91,11 +92,11 @@ function AddFeaturedModal({
       <DialogContent className="bg-slate-900 text-white border-slate-700 max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold text-white">
-            <Sparkles className="h-5 w-5 text-gold" />
-            Añadir Plantilla a Destacadas
+            <ShieldCheck className="h-5 w-5 text-gold" />
+            Añadir Plantilla Oficial (Destacada)
           </DialogTitle>
           <DialogDescription className="text-gray-400">
-            Busca una plantilla activa para destacarla en la tienda pública. Se añadirá al final de la lista de destacadas.
+            Busca una plantilla activa para marcarla como Oficial en el catálogo público. Se añadirá al final de la lista de plantillas oficiales.
           </DialogDescription>
         </DialogHeader>
 
@@ -151,7 +152,7 @@ function AddFeaturedModal({
                   ) : (
                     <>
                       <Plus className="h-4 w-4 mr-1" />
-                      Destacar
+                      Hacer Oficial
                     </>
                   )}
                 </Button>
@@ -266,8 +267,8 @@ function TemplatesContent() {
       await toggleFeatured(templateId, !currentlyFeatured);
       toast.success(
         !currentlyFeatured
-          ? 'Plantilla destacada correctamente'
-          : 'Plantilla quitada de destacados'
+          ? 'Plantilla marcada como Oficial (destacada)'
+          : 'Plantilla quitada de Oficiales'
       );
       refreshFeatured();
     } catch {
@@ -321,7 +322,7 @@ function TemplatesContent() {
             Gestión de Plantillas
           </h2>
           <p className="text-gray-400">
-            Supervisa, modera y gestiona las plantillas y el orden de destacados
+            Supervisa, edita y gestiona las plantillas y el orden de las plantillas oficiales (destacadas)
           </p>
         </div>
 
@@ -346,8 +347,8 @@ function TemplatesContent() {
                 : 'border-transparent text-gray-400 hover:text-white'
             }`}
           >
-            <Sparkles className="h-4 w-4" />
-            Plantillas Destacadas
+            <ShieldCheck className="h-4 w-4" />
+            Plantillas Oficiales (Destacadas)
             <Badge className="ml-1.5 bg-gold/20 text-gold border border-gold/30 text-xs px-1.5 py-0.2">
               {featuredTemplates.length}
             </Badge>
@@ -407,8 +408,8 @@ function TemplatesContent() {
                             </Badge>
                             {template.is_featured && (
                               <Badge className="bg-gradient-to-r from-amber-500/20 to-gold/20 text-gold border border-gold/30 flex items-center gap-1 font-semibold">
-                                <Sparkles className="h-3 w-3 fill-gold" />
-                                #{template.featured_priority} Destacada
+                                <ShieldCheck className="h-3 w-3" />
+                                #{template.featured_priority} Oficial
                               </Badge>
                             )}
                             {!template.is_public && (
@@ -448,7 +449,20 @@ function TemplatesContent() {
                             </Button>
                           </Link>
 
-                          {/* Featured Toggle */}
+                          {!template.deleted_at && (
+                            <Link href={`/templates/${template.id}/edit`}>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full border-gold/70 text-gold hover:bg-gold/10 font-medium"
+                              >
+                                <Edit className="h-4 w-4 mr-2" />
+                                Editar
+                              </Button>
+                            </Link>
+                          )}
+
+                          {/* Featured / Official Toggle */}
                           {!template.deleted_at && (
                             <Button
                               variant="outline"
@@ -466,9 +480,9 @@ function TemplatesContent() {
                               {featureLoading === template.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
                               ) : (
-                                <Sparkles className="h-4 w-4 mr-2" />
+                                <ShieldCheck className="h-4 w-4 mr-2" />
                               )}
-                              {template.is_featured ? 'Quitar Destacado' : 'Destacar'}
+                              {template.is_featured ? 'Quitar Oficial' : 'Marcar como Oficial'}
                             </Button>
                           )}
 
@@ -530,10 +544,10 @@ function TemplatesContent() {
                 </div>
                 <div>
                   <h4 className="text-white font-bold text-base">
-                    Gestión del Orden de Destacadas
+                    Plantillas Oficiales (Destacadas) · Gestión del Orden
                   </h4>
                   <p className="text-sm text-gray-400">
-                    El orden aquí establecido define exactamente cómo se muestran las plantillas en la página principal y el explorador público. La posición #1 es la más visible.
+                    Todas las plantillas destacadas se muestran públicamente con la insignia &quot;Oficial&quot; como estándar para Matches. El orden aquí establecido define cómo aparecen en la portada y el explorador público (la posición #1 es la más visible).
                   </p>
                 </div>
               </div>
@@ -543,7 +557,7 @@ function TemplatesContent() {
                 className="bg-gold hover:bg-gold/90 text-black font-bold whitespace-nowrap shrink-0 shadow-lg shadow-gold/20"
               >
                 <Plus className="h-4 w-4 mr-1.5" />
-                Añadir a Destacadas
+                Añadir Oficial
               </Button>
             </div>
 
@@ -551,7 +565,7 @@ function TemplatesContent() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
               <Input
-                placeholder="Buscar entre las plantillas destacadas..."
+                placeholder="Buscar entre las plantillas oficiales..."
                 value={featuredSearch}
                 onChange={(e) => setFeaturedSearch(e.target.value)}
                 className="pl-10 bg-[#111827] border-gray-700 text-white"
@@ -569,11 +583,11 @@ function TemplatesContent() {
                   <Sparkles className="h-10 w-10 text-gold/50 mx-auto" />
                   <p className="text-gray-300 font-medium">
                     {featuredSearch.trim()
-                      ? 'No hay plantillas destacadas que coincidan con la búsqueda'
-                      : 'No hay ninguna plantilla destacada actualmente'}
+                      ? 'No hay plantillas oficiales que coincidan con la búsqueda'
+                      : 'No hay ninguna plantilla oficial actualmente'}
                   </p>
                   <p className="text-gray-500 text-sm">
-                    Puedes destacar plantillas desde la pestaña &quot;Todas las Plantillas&quot; o pulsando el botón &quot;Añadir a Destacadas&quot;.
+                    Puedes marcar plantillas como Oficial desde la pestaña &quot;Todas las Plantillas&quot; o pulsando el botón &quot;Añadir Oficial&quot;.
                   </p>
                 </ModernCardContent>
               </ModernCard>
@@ -613,6 +627,10 @@ function TemplatesContent() {
                                 <h3 className="text-lg font-bold text-white">
                                   {template.title}
                                 </h3>
+                                <Badge className="bg-gradient-to-r from-amber-500/20 to-gold/20 text-gold border border-gold/30 flex items-center gap-1 font-semibold">
+                                  <ShieldCheck className="h-3 w-3" />
+                                  Oficial
+                                </Badge>
                                 <Badge className={getStatusBadge(template.status)}>
                                   {template.status}
                                 </Badge>
@@ -661,12 +679,26 @@ function TemplatesContent() {
                               </button>
                             </div>
 
+                            {/* Edit Template Link */}
+                            <Link href={`/templates/${template.id}/edit`}>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="border-gold/70 text-gold hover:bg-gold/10 font-medium"
+                                title="Editar plantilla"
+                              >
+                                <Edit className="h-4 w-4 mr-1.5" />
+                                Editar
+                              </Button>
+                            </Link>
+
                             {/* View Template Link */}
                             <Link href={`/templates/${template.id}`} target="_blank">
                               <Button
                                 variant="outline"
                                 size="sm"
                                 className="border-gray-700 text-white hover:bg-gray-800"
+                                title="Ver plantilla"
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </Button>

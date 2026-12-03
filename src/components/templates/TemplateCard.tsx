@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { UserLink } from '@/components/ui/user-link';
 import Link from '@/components/ui/link';
 import Image from 'next/image';
-import { User, Star, Copy, FileText, Layout, Eye, EyeOff, Edit, Sparkles } from 'lucide-react';
+import { User, Star, Copy, FileText, Layout, Eye, EyeOff, Edit, ShieldCheck } from 'lucide-react';
 import { useCopyTemplate } from '@/hooks/templates/useCopyTemplate';
 import { useUser } from '@/components/providers/SupabaseProvider';
 import { useRouter } from '@/hooks/use-router';
@@ -116,8 +116,11 @@ export function TemplateCard({
 
             {isFeatured && (
               <div className="absolute top-2 left-2 z-10">
-                <div className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-amber-500 to-gold text-black shadow-md">
-                  <Sparkles className="h-3 w-3" />
+                <div
+                  title={t('card.officialTooltip')}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 via-gold to-yellow-400 text-black shadow-md ring-1 ring-black/15"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 stroke-[2.5]" />
                   {t('card.featured')}
                 </div>
               </div>

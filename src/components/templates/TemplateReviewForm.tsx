@@ -15,19 +15,11 @@ import {
 } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Edit, Eye, EyeOff, FileText } from 'lucide-react';
+import { AlertTriangle, Edit, Eye, EyeOff, FileText } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-
-interface TemplateSlotData {
-  data: Record<string, string | number | boolean>;
-}
-
-interface TemplatePageData {
-  title: string;
-  type: 'team' | 'special';
-  slots: TemplateSlotData[];
-}
+import type { ItemFieldDefinition } from '@/types/v1.6.0';
+import type { WizardPageData } from './TemplateCreationWizard';
 
 interface TemplateReviewFormProps {
   data: {
@@ -35,7 +27,8 @@ interface TemplateReviewFormProps {
     description: string;
     image_url: string;
     is_public: boolean;
-    pages: TemplatePageData[];
+    item_schema?: ItemFieldDefinition[];
+    pages: WizardPageData[];
     terms_accepted?: boolean;
   };
   onChange: (
@@ -44,10 +37,12 @@ interface TemplateReviewFormProps {
       description: string;
       image_url: string;
       is_public: boolean;
-      pages: TemplatePageData[];
+      pages: WizardPageData[];
       terms_accepted?: boolean;
     }>
   ) => void;
+  isEditMode?: boolean;
+  isAdmin?: boolean;
 }
 
 export function TemplateReviewForm({
@@ -55,6 +50,7 @@ export function TemplateReviewForm({
   onChange,
 }: TemplateReviewFormProps) {
   const t = useTranslations('templates.reviewForm');
+  const tBasic = useTranslations('templates.wizard.basicForm');
   const [isEditing, setIsEditing] = useState({
     title: false,
     description: false,
@@ -70,6 +66,7 @@ export function TemplateReviewForm({
     (sum, page) => sum + page.slots.length,
     0
   );
+  const hasCustomSchema = Boolean(data.item_schema && data.item_schema.length > 0);
 
   return (
     <div className="space-y-6">
@@ -79,6 +76,7 @@ export function TemplateReviewForm({
           <CardTitle className="text-gray-900 dark:text-white flex items-center justify-between">
             {t('basicInfo')}
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               onClick={() => toggleEdit('title')}
@@ -137,28 +135,38 @@ export function TemplateReviewForm({
           )}
 
           {/* Public/Private */}
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label className="text-gray-900 dark:text-white">{t('visibility')}</Label>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                {data.is_public
-                  ? t('publicStatus')
-                  : t('privateStatus')}
-              </p>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label className="text-gray-900 dark:text-white">{t('visibility')}</Label>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  {data.is_public ? t('publicStatus') : t('privateStatus')}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={data.is_public}
+                  onCheckedChange={checked => onChange({ is_public: checked })}
+                />
+                <span className="text-gray-900 dark:text-white">
+                  {data.is_public ? (
+                    <Eye className="h-4 w-4" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" />
+                  )}
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={data.is_public}
-                onCheckedChange={checked => onChange({ is_public: checked })}
-              />
-              <span className="text-gray-900 dark:text-white">
-                {data.is_public ? (
-                  <Eye className="h-4 w-4" />
-                ) : (
-                  <EyeOff className="h-4 w-4" />
-                )}
-              </span>
-            </div>
+
+            {data.is_public && (
+              <div
+                role="note"
+                className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2"
+              >
+                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">{tBasic('publicMatchWarning')}</p>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -188,12 +196,17 @@ export function TemplateReviewForm({
           </div>
 
           {/* Pages List */}
-          <div className="space-y-3">
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
             {data.pages.map((page, pageIndex) => (
-              <Card key={pageIndex} className="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700">
+              <Card
+                key={page.id != null ? `page-${page.id}` : (page._clientKey ?? `page-${pageIndex}`)}
+                className="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+              >
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-bold text-gray-900 dark:text-white">{page.title}</h4>
+                    <h4 className="font-bold text-gray-900 dark:text-white">
+                      {pageIndex + 1}. {page.title}
+                    </h4>
                     <Badge
                       variant={page.type === 'team' ? 'default' : 'secondary'}
                     >
@@ -204,9 +217,11 @@ export function TemplateReviewForm({
                     <FileText className="h-4 w-4" />
                     <span>{t('stickersCount', { count: page.slots.length })}</span>
                   </div>
-                  <div className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                    {t('customFieldsCount', { count: page.slots.length })}
-                  </div>
+                  {hasCustomSchema && (
+                    <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                      {t('customFieldsCount', { count: page.slots.length })}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ))}
@@ -236,7 +251,7 @@ export function TemplateReviewForm({
                   className="text-sm text-gray-600 dark:text-gray-400 cursor-pointer"
                 >
                   {t.rich('termsCheckbox', {
-                    strong: (chunks) => <strong>{chunks}</strong>
+                    strong: (chunks) => <strong>{chunks}</strong>,
                   })}{' '}
                   <button
                     type="button"
@@ -284,11 +299,10 @@ export function TemplateReviewForm({
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 text-gray-600 dark:text-gray-400">
-            <p>
-              {t('termsDialogText')}
-            </p>
+            <p>{t('termsDialogText')}</p>
             <div className="pt-4">
               <Button
+                type="button"
                 onClick={() => setTermsDialogOpen(false)}
                 className="w-full bg-gold text-black hover:bg-gold-light"
               >

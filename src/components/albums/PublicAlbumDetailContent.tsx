@@ -11,7 +11,7 @@ import type {
   TemplateSlot,
 } from '@/lib/templates/server-templates';
 import type { ItemFieldDefinition } from '@/types/v1.6.0';
-import { Star, UserPlus, FileText, Users, Share2, Check, Layout } from 'lucide-react';
+import { Star, UserPlus, FileText, Users, Share2, Check, Layout, ShieldCheck, Info } from 'lucide-react';
 
 function getVisibleCustomFields(
   itemSchema: ItemFieldDefinition[] | null | undefined,
@@ -41,9 +41,12 @@ interface PublicAlbumDetailContentProps {
 
 export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetailContentProps) {
   const t = useTranslations('albumes.detail');
+  const tTemplates = useTranslations('templates.detail');
+  const tCard = useTranslations('templates.card');
   const { template, pages } = data;
   const [linkCopied, setLinkCopied] = useState(false);
 
+  const isOfficial = template.is_featured === true;
   const totalSlots = pages.reduce((sum, p) => sum + p.slots_count, 0);
 
   const handleCopyLink = async () => {
@@ -83,7 +86,7 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-8">
             {/* Cover Image */}
-            <ModernCard>
+            <ModernCard className={isOfficial ? 'border-2 border-gold/60 ring-1 ring-gold/20' : undefined}>
               <ModernCardContent className="p-0">
                 <div className="relative aspect-video bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-800 rounded-xl overflow-hidden">
                   {template.image_url ? (
@@ -100,15 +103,38 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
                       <Layout className="w-24 h-24 text-amber-200/60 dark:text-slate-500/50" />
                     </div>
                   )}
+
+                  {isOfficial && (
+                    <div className="absolute top-3 left-3 z-10">
+                      <div
+                        title={tCard('officialTooltip')}
+                        className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 via-gold to-yellow-400 text-black shadow-md ring-1 ring-black/15"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+                        {tTemplates('officialBadge')}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </ModernCardContent>
             </ModernCard>
 
             {/* Title & Stats */}
             <div>
-              <h1 className="text-3xl md:text-4xl font-black uppercase text-gray-900 dark:text-white tracking-tight mb-3">
-                {template.title}
-              </h1>
+              <div className="flex flex-wrap items-center gap-3 mb-3">
+                <h1 className="text-3xl md:text-4xl font-black uppercase text-gray-900 dark:text-white tracking-tight">
+                  {template.title}
+                </h1>
+                {isOfficial && (
+                  <span
+                    title={tCard('officialTooltip')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 via-gold to-yellow-400 text-black shadow-sm ring-1 ring-black/15 shrink-0"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+                    {tTemplates('officialBadge')}
+                  </span>
+                )}
+              </div>
               {template.description && (
                 <p className="text-gray-600 dark:text-gray-400 mb-4">
                   {template.description}
@@ -134,6 +160,33 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
                   <span>{template.copies_count} {t('collectors')}</span>
                 </div>
               </div>
+
+              {/* Official vs Community Matches Callout */}
+              {isOfficial ? (
+                <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-300/80 bg-amber-50/90 dark:border-gold/40 dark:bg-gold/10 p-4">
+                  <ShieldCheck className="h-5 w-5 text-amber-600 dark:text-gold shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-amber-950 dark:text-gold">
+                      {tTemplates('officialBannerTitle')}
+                    </p>
+                    <p className="text-xs sm:text-sm text-amber-900/85 dark:text-amber-100/85">
+                      {tTemplates('officialBannerDesc')}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-5 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/70 p-4">
+                  <Info className="h-5 w-5 text-slate-600 dark:text-slate-300 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      {tTemplates('communityBannerTitle')}
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                      {tTemplates('communityBannerDesc')}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Checklist */}

@@ -154,6 +154,8 @@ export interface TemplateDetailsData {
     description: string | null;
     image_url: string | null;
     is_public: boolean;
+    is_featured?: boolean;
+    featured_priority?: number | null;
     rating_avg: number;
     rating_count: number;
     copies_count: number;
@@ -207,6 +209,20 @@ export const getPublicTemplateBySlug = cache(async (slug: string): Promise<{ dat
         // Critical guard: ensure template is public
         if (!response.template.is_public) return null;
         if (response.template.deleted_at) return null;
+
+        // Ensure is_featured / featured_priority are populated even if RPC response omits them
+        if (response.template.is_featured === undefined) {
+            const { data: featuredMeta } = await supabase
+                .from('collection_templates')
+                .select('is_featured, featured_priority')
+                .eq('id', templateId)
+                .maybeSingle();
+
+            if (featuredMeta) {
+                response.template.is_featured = Boolean(featuredMeta.is_featured);
+                response.template.featured_priority = featuredMeta.featured_priority ?? null;
+            }
+        }
 
         return { data: response, templateId };
     } catch (error) {
