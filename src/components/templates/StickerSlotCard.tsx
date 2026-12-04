@@ -68,6 +68,7 @@ interface MetadataPill {
   value: string;
   tone: 'neutral' | 'gold' | 'purple';
   isCheckboxTrue?: boolean;
+  priority: number;
 }
 
 const IGNORED_EXTRA_DATA_KEYS = new Set([
@@ -80,16 +81,41 @@ const IGNORED_EXTRA_DATA_KEYS = new Set([
   'slot_id',
 ]);
 
-function isAccentMetadataKey(name: string): boolean {
-  const lower = name.toLowerCase();
+function normalizeMetadataKey(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function isRarityMetadataKey(name: string): boolean {
+  const norm = normalizeMetadataKey(name);
   return (
-    lower.includes('rareza') ||
-    lower.includes('rarity') ||
-    lower.includes('foil') ||
-    lower.includes('metal') ||
-    lower.includes('especial') ||
-    lower.includes('special') ||
-    lower.includes('holo')
+    norm.includes('rareza') ||
+    norm.includes('rarity') ||
+    norm.includes('raridade')
+  );
+}
+
+function isAccentMetadataKey(name: string): boolean {
+  if (isRarityMetadataKey(name)) return true;
+  const norm = normalizeMetadataKey(name);
+  return (
+    norm.includes('foil') ||
+    norm.includes('brillo') ||
+    norm.includes('brilho') ||
+    norm.includes('metal') ||
+    norm.includes('especial') ||
+    norm.includes('special') ||
+    norm.includes('holo') ||
+    norm.includes('limitada') ||
+    norm.includes('limited') ||
+    norm.includes('parallel') ||
+    norm.includes('paralela') ||
+    norm.includes('refractor') ||
+    norm.includes('prizm') ||
+    norm.includes('shiny')
   );
 }
 
@@ -109,74 +135,130 @@ function buildMetadataPills(
       label: null,
       value: variantBadgeText,
       tone: 'gold',
+      priority: 2,
     });
   }
 
   const slotData = slot.data;
-  if (!slotData || typeof slotData !== 'object') {
+  if (!slotData || typeof slotData !== 'object' || Array.isArray(slotData)) {
     return pills;
   }
 
-  const pushEntry = (fieldName: string, rawVal: unknown, isExtraKey: boolean) => {
-    const keyLower = fieldName.trim().toLowerCase();
+  const slotDataEntries = Object.entries(slotData);
+  const lowerDataMap = new Map<string, unknown>();
+  for (const [key, val] of slotDataEntries) {
+    const keyLower = key.trim().toLowerCase();
+    if (keyLower && !lowerDataMap.has(keyLower)) {
+      lowerDataMap.set(keyLower, val);
+    }
+  }
+
+  const pushEntry = (
+    fieldName: string,
+    rawVal: unknown,
+    isExtraKey: boolean,
+    fieldType?: string
+  ) => {
+    const trimmedName = fieldName.trim();
+    const keyLower = trimmedName.toLowerCase();
     if (!keyLower || seenKeys.has(keyLower)) return;
-    if (isExtraKey && (fieldName.startsWith('_') || IGNORED_EXTRA_DATA_KEYS.has(keyLower))) {
+    if (isExtraKey && (trimmedName.startsWith('_') || IGNORED_EXTRA_DATA_KEYS.has(keyLower))) {
       return;
     }
 
     if (rawVal === undefined || rawVal === null || rawVal === false) return;
 
-    if (rawVal === true) {
+    const isRarity = isRarityMetadataKey(trimmedName);
+    const isAccent = isAccentMetadataKey(trimmedName);
+
+    if (
+      rawVal === true ||
+      (fieldType === 'checkbox' &&
+        (String(rawVal).trim().toLowerCase() === 'true' || String(rawVal).trim() === '1'))
+    ) {
       seenKeys.add(keyLower);
       pills.push({
-        key: fieldName,
+        key: trimmedName,
         label: null,
-        value: fieldName,
+        value: trimmedName,
         tone: 'purple',
         isCheckboxTrue: true,
+        priority: isRarity ? 0 : 1,
       });
       return;
     }
 
+    if (
+      fieldType === 'checkbox' &&
+      (String(rawVal).trim().toLowerCase() === 'false' ||
+        String(rawVal).trim() === '0' ||
+        String(rawVal).trim() === '')
+    ) {
+      seenKeys.add(keyLower);
+      return;
+    }
+
+    if (typeof rawVal === 'object') return;
+
     const strVal = String(rawVal).trim();
     if (!strVal) return;
 
-    // Avoid duplicating exact card name or bare slot number
-    if (normalizedLabel && strVal.toLowerCase() === normalizedLabel) return;
+    // Avoid duplicating exact card name (except explicit accent/rarity fields) or bare slot number
+    if (!isAccent && normalizedLabel && strVal.toLowerCase() === normalizedLabel) return;
     if ((keyLower === 'label' || keyLower === 'slot_number') && strVal === slotNumStr) return;
 
     seenKeys.add(keyLower);
     pills.push({
-      key: fieldName,
-      label: fieldName,
+      key: trimmedName,
+      label: trimmedName,
       value: strVal,
-      tone: isAccentMetadataKey(fieldName) ? 'purple' : 'neutral',
+      tone: isAccent ? 'purple' : 'neutral',
+      priority: isRarity ? 0 : isAccent ? 1 : 3,
     });
   };
 
   if (Array.isArray(itemSchema)) {
     for (const field of itemSchema) {
       if (field?.name) {
-        pushEntry(field.name, slotData[field.name], false);
+        const directVal = slotData[field.name];
+        const resolvedVal =
+          directVal !== undefined ? directVal : lowerDataMap.get(field.name.trim().toLowerCase());
+        pushEntry(field.name, resolvedVal, false, field.type);
       }
     }
   }
 
-  for (const [key, value] of Object.entries(slotData)) {
+  for (const [key, value] of slotDataEntries) {
     pushEntry(key, value, true);
   }
+
+  // Prioritize Rareza/Rarity first, then special/checkbox accents, Variant, and neutral attributes
+  pills.sort((a, b) => a.priority - b.priority);
 
   return pills;
 }
 
-function EmptySilhouetteSvg({ isSpecial }: { isSpecial: boolean }) {
+function EmptySilhouetteSvg({
+  isSpecial,
+  size = 'default',
+}: {
+  isSpecial: boolean;
+  size?: 'default' | 'compact' | 'mini';
+}) {
+  const sizeClass =
+    size === 'mini'
+      ? 'w-8 h-[38px] sm:w-10 sm:h-[46px]'
+      : size === 'compact'
+        ? 'w-10 h-[46px] sm:w-12 sm:h-[56px]'
+        : 'w-16 h-[72px] sm:w-[74px] sm:h-[84px]';
+
   if (isSpecial) {
     return (
       <svg
         viewBox="0 0 84 96"
         fill="none"
         aria-hidden="true"
-        className="w-16 h-[72px] sm:w-[74px] sm:h-[84px] text-purple-500/30 dark:text-purple-300/25"
+        className={cn(sizeClass, 'text-purple-500/30 dark:text-purple-300/25')}
       >
         <path
           d="M42 8L70 19V47C70 65.5 57.8 80.2 42 87C26.2 80.2 14 65.5 14 47V19L42 8Z"
@@ -207,7 +289,7 @@ function EmptySilhouetteSvg({ isSpecial }: { isSpecial: boolean }) {
       viewBox="0 0 84 96"
       fill="none"
       aria-hidden="true"
-      className="w-16 h-[72px] sm:w-[74px] sm:h-[84px] text-stone-500/25 dark:text-stone-400/25"
+      className={cn(sizeClass, 'text-stone-500/25 dark:text-stone-400/25')}
     >
       <circle
         cx="42"
@@ -244,6 +326,7 @@ function PastedStickerArtwork({
   stampText,
   stickerWord,
   specialWord,
+  accentTag,
   variant,
 }: {
   slotNumber: number;
@@ -252,10 +335,18 @@ function PastedStickerArtwork({
   stampText: string;
   stickerWord: string;
   specialWord: string;
+  accentTag?: string | null;
   variant: 'owned' | 'duplicate';
 }) {
   const numDisplay = `#${slotNumber}${slotVariant || ''}`;
   const chestNum = String(slotNumber).slice(0, 4);
+  const topHeaderLabel = accentTag
+    ? isSpecial
+      ? `★ ${accentTag}`
+      : accentTag
+    : isSpecial
+      ? `★ ${specialWord}`
+      : stickerWord;
 
   const bgGradient =
     variant === 'owned'
@@ -267,7 +358,7 @@ function PastedStickerArtwork({
         : 'bg-gradient-to-br from-teal-700 via-emerald-800 to-slate-950';
 
   return (
-    <div
+    <span
       className={cn(
         'relative w-full h-full rounded-[4px] overflow-hidden flex flex-col justify-between p-1.5 sm:p-2 text-white',
         bgGradient
@@ -287,18 +378,21 @@ function PastedStickerArtwork({
       </svg>
 
       {/* Glossy vinyl sheen */}
-      <div
+      <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-0',
+          'block pointer-events-none absolute inset-0',
           isSpecial ? 'sticker-pasted-foil-gloss' : 'sticker-pasted-gloss'
         )}
       />
 
       {/* Top sticker micro-header */}
-      <div className="relative z-10 flex items-center justify-between gap-1 min-h-[14px]">
-        <span className="font-mono text-[8px] font-bold tracking-wider uppercase text-white/75 truncate">
-          {isSpecial ? `★ ${specialWord}` : stickerWord}
+      <span className="relative z-10 flex items-center justify-between gap-1 min-h-[14px]">
+        <span
+          title={topHeaderLabel}
+          className="font-mono text-[8px] font-bold tracking-wider uppercase text-white/80 truncate"
+        >
+          {topHeaderLabel}
         </span>
         {slotVariant ? (
           <span className="px-1 py-0.5 rounded-xs bg-gold text-black font-mono text-[7.5px] font-black leading-none uppercase">
@@ -313,10 +407,10 @@ function PastedStickerArtwork({
             )}
           />
         )}
-      </div>
+      </span>
 
       {/* Center stylized jersey / crest emblem */}
-      <div className="relative z-10 flex-1 flex items-center justify-center my-0.5">
+      <span className="relative z-10 flex-1 flex items-center justify-center my-0.5">
         <svg
           viewBox="0 0 72 72"
           fill="none"
@@ -355,10 +449,10 @@ function PastedStickerArtwork({
             {chestNum}
           </text>
         </svg>
-      </div>
+      </span>
 
       {/* Bottom sticker number + stamp */}
-      <div className="relative z-10 flex items-end justify-between gap-1">
+      <span className="relative z-10 flex items-end justify-between gap-1">
         <span className="font-mono text-[11px] sm:text-xs font-black tracking-tight text-white drop-shadow-xs leading-none truncate">
           {numDisplay}
         </span>
@@ -373,8 +467,8 @@ function PastedStickerArtwork({
           {variant === 'owned' && <Check className="w-2.5 h-2.5 shrink-0" strokeWidth={3.25} />}
           <span>{stampText}</span>
         </span>
-      </div>
-    </div>
+      </span>
+    </span>
   );
 }
 
@@ -427,6 +521,19 @@ export function StickerSlotCard({
     [slot, itemSchema, variantBadgeText]
   );
 
+  const primaryAccentPill = useMemo(
+    () => metadataPills.find((pill) => pill.priority <= 1) ?? null,
+    [metadataPills]
+  );
+
+  const hasMetadataPills = metadataPills.length > 0;
+  const hasManyMetadataPills = metadataPills.length >= 3;
+  const silhouetteSize = hasManyMetadataPills
+    ? 'mini'
+    : hasMetadataPills
+      ? 'compact'
+      : 'default';
+
   const marketplaceHref = useMemo(() => {
     if (!copyId) return '/marketplace';
     const cleanLabel = (slot.label || '').replace(/\s*\(.*?\)\s*/g, '').trim();
@@ -438,12 +545,23 @@ export function StickerSlotCard({
     return `/marketplace?${params.toString()}`;
   }, [copyId, slot.id, slot.label, templateId]);
 
-  const watermarkFontSize =
-    slotCode.length <= 4
-      ? 'text-2xl sm:text-[26px]'
+  const watermarkFontSize = hasManyMetadataPills
+    ? slotCode.length <= 4
+      ? 'text-lg sm:text-xl'
       : slotCode.length <= 6
-        ? 'text-lg sm:text-xl'
-        : 'text-base sm:text-lg';
+        ? 'text-sm sm:text-base'
+        : 'text-xs sm:text-sm'
+    : hasMetadataPills
+      ? slotCode.length <= 4
+        ? 'text-xl sm:text-[24px]'
+        : slotCode.length <= 6
+          ? 'text-base sm:text-lg'
+          : 'text-sm sm:text-base'
+      : slotCode.length <= 4
+        ? 'text-2xl sm:text-[26px]'
+        : slotCode.length <= 6
+          ? 'text-lg sm:text-xl'
+          : 'text-base sm:text-lg';
 
   const cardFrameStyles =
     effectiveStatus === 'owned'
@@ -504,20 +622,29 @@ export function StickerSlotCard({
       />
 
       {/* Top Foil Ribbon for Special Stickers */}
-      <div className="relative z-10 min-h-[18px] flex items-center justify-center">
-        {isSpecial && (
+      {isSpecial && (
+        <span className="relative z-10 shrink-0 pt-0.5 flex items-center justify-center max-w-full">
           <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 text-white text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider shadow-xs">
             <Sparkles className="w-2.5 h-2.5 shrink-0" />
             <span>{tSlot('special')}</span>
           </span>
-        )}
-      </div>
+        </span>
+      )}
 
       {/* Centered Embossed Silhouette + Watermark Number */}
-      <div className="relative flex-1 w-full flex items-center justify-center">
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <EmptySilhouetteSvg isSpecial={isSpecial} />
-        </div>
+      <span
+        className={cn(
+          'relative flex-1 w-full flex items-center justify-center overflow-hidden',
+          hasManyMetadataPills
+            ? 'min-h-[40px] sm:min-h-[48px]'
+            : hasMetadataPills
+              ? 'min-h-[48px] sm:min-h-[58px]'
+              : 'min-h-[72px] sm:min-h-[84px]'
+        )}
+      >
+        <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <EmptySilhouetteSvg isSpecial={isSpecial} size={silhouetteSize} />
+        </span>
         <span
           className={cn(
             'relative z-10 font-mono font-black tracking-tight leading-none text-center px-1 tabular-nums',
@@ -529,19 +656,35 @@ export function StickerSlotCard({
         >
           {slotCode}
         </span>
-      </div>
-
-      {/* Bottom Printed Micro-Label */}
-      <span
-        className={cn(
-          'relative z-10 font-mono text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.12em] text-center truncate max-w-full px-1',
-          isSpecial
-            ? 'text-purple-700/65 dark:text-purple-300/65'
-            : 'text-[var(--album-well-ink)]/75 dark:text-stone-400/65'
-        )}
-      >
-        {isSpecial ? tSpread('foilWatermark') : tSpread('emptySpaceWatermark')}
       </span>
+
+      {/* Bottom Printed Slot Info Chips (Rareza, special flags, custom attributes) */}
+      {hasMetadataPills && (
+        <span className="relative z-10 w-full shrink-0 px-1.5 pb-2.5 sm:pb-2 flex flex-wrap items-center justify-center gap-1">
+          {metadataPills.map((pill) => (
+            <span
+              key={pill.key}
+              title={pill.label ? `${pill.label}: ${pill.value}` : pill.value}
+              className={cn(
+                'inline-block max-w-full rounded-md px-1.5 py-0.5 text-[9.5px] sm:text-[10px] leading-tight text-center text-balance break-words [overflow-wrap:anywhere] border shadow-[0_1px_1px_rgba(0,0,0,0.04)]',
+                pill.tone === 'gold'
+                  ? 'bg-amber-100/95 dark:bg-amber-950/85 border-amber-300/95 dark:border-amber-600/80 text-amber-950 dark:text-amber-100'
+                  : pill.tone === 'purple'
+                    ? 'bg-purple-100/95 dark:bg-purple-950/85 border-purple-300/95 dark:border-purple-600/80 text-purple-900 dark:text-purple-100'
+                    : 'bg-white/85 dark:bg-slate-900/80 border-stone-300/90 dark:border-slate-600/80 text-stone-800 dark:text-slate-100'
+              )}
+            >
+              {pill.isCheckboxTrue && (
+                <Sparkles className="inline-block align-[-1px] w-2.5 h-2.5 mr-0.5 text-purple-600 dark:text-purple-300" />
+              )}
+              {pill.label && (
+                <span className="font-semibold opacity-75">{pill.label}: </span>
+              )}
+              <span className="font-bold">{pill.value}</span>
+            </span>
+          ))}
+        </span>
+      )}
     </>
   );
 
@@ -624,7 +767,7 @@ export function StickerSlotCard({
             disabled={updating}
             aria-label={`${displayName} — ${tSlot('missing')}`}
             className={cn(
-              'relative aspect-[3/4] w-full rounded-lg p-2 flex flex-col items-center justify-between overflow-hidden select-none border-[1.5px] border-dashed transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-60',
+              'relative aspect-[3/4] w-full min-w-0 rounded-lg p-2 sm:p-2.5 flex flex-col items-center justify-between gap-1 select-none border-[1.5px] border-dashed transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-60',
               isSpecial
                 ? 'sticker-well-foil border-[var(--album-foil-border)] hover:border-purple-500'
                 : 'sticker-well-empty border-[var(--album-well-border)] hover:border-gold'
@@ -635,7 +778,7 @@ export function StickerSlotCard({
         ) : (
           <div
             className={cn(
-              'relative aspect-[3/4] w-full rounded-lg p-2 flex flex-col items-center justify-between overflow-hidden select-none border-[1.5px] border-dashed',
+              'relative aspect-[3/4] w-full min-w-0 rounded-lg p-2 sm:p-2.5 flex flex-col items-center justify-between gap-1 select-none border-[1.5px] border-dashed',
               isSpecial
                 ? 'sticker-well-foil border-[var(--album-foil-border)]'
                 : 'sticker-well-empty border-[var(--album-well-border)]'
@@ -666,6 +809,7 @@ export function StickerSlotCard({
               stampText={tSpread('ownedStamp')}
               stickerWord={stickerWord}
               specialWord={specialWord}
+              accentTag={primaryAccentPill?.value ?? null}
               variant="owned"
             />
           </button>
@@ -697,6 +841,7 @@ export function StickerSlotCard({
               stampText={tSpread('dupesStamp', { count: spareCount })}
               stickerWord={stickerWord}
               specialWord={specialWord}
+              accentTag={primaryAccentPill?.value ?? null}
               variant="duplicate"
             />
           </button>
@@ -712,28 +857,29 @@ export function StickerSlotCard({
           {displayName}
         </p>
 
-        {metadataPills.length > 0 && (
+        {/* When pasted (owned/duplicate), the empty well is covered — keep attributes visible below title */}
+        {effectiveStatus !== 'missing' && hasMetadataPills && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             {metadataPills.map((pill) => (
               <span
                 key={pill.key}
                 title={pill.label ? `${pill.label}: ${pill.value}` : pill.value}
                 className={cn(
-                  'inline-flex items-center gap-0.5 max-w-full rounded-md px-1.5 py-0.5 text-[10px] leading-tight border',
+                  'inline-block max-w-full rounded-md px-1.5 py-0.5 text-[10px] leading-tight break-words [overflow-wrap:anywhere] border',
                   pill.tone === 'gold'
-                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300/80 dark:border-amber-700/70 text-amber-900 dark:text-amber-200 font-semibold'
+                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300/80 dark:border-amber-700/70 text-amber-900 dark:text-amber-200'
                     : pill.tone === 'purple'
-                      ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-200 dark:border-purple-700/70 text-purple-800 dark:text-purple-200 font-semibold'
+                      ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-200 dark:border-purple-700/70 text-purple-800 dark:text-purple-200'
                       : 'bg-stone-100 dark:bg-slate-800 border-stone-200/90 dark:border-slate-700 text-stone-700 dark:text-slate-200'
                 )}
               >
                 {pill.isCheckboxTrue && (
-                  <Sparkles className="w-2.5 h-2.5 shrink-0 text-purple-600 dark:text-purple-300" />
+                  <Sparkles className="inline-block align-[-1px] w-2.5 h-2.5 mr-0.5 text-purple-600 dark:text-purple-300" />
                 )}
                 {pill.label && (
-                  <span className="font-medium opacity-75 shrink-0">{pill.label}:</span>
+                  <span className="font-medium opacity-75">{pill.label}: </span>
                 )}
-                <span className="font-semibold truncate">{pill.value}</span>
+                <span className="font-semibold">{pill.value}</span>
               </span>
             ))}
           </div>
