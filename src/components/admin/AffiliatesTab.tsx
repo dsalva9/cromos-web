@@ -1,8 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import Link from '@/components/ui/link';
 import { useAdminAffiliates } from '@/hooks/admin/useAdminAffiliates';
+import { adminGetInterstitialOverview } from '@/lib/admin/selfPromotions';
 import type { AffiliateLink } from '@/types/affiliates';
+import type { AdminInterstitialOverview } from '@/types/selfPromo';
 import { ModernCard } from '@/components/ui/modern-card';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
@@ -21,7 +24,8 @@ import {
   Maximize2,
   MousePointerClick,
   Eye,
-  XCircle
+  XCircle,
+  Sparkles
 } from 'lucide-react';
 import { AffiliateEditModal } from '@/components/admin/AffiliateEditModal';
 
@@ -41,10 +45,26 @@ export function AffiliatesTab() {
   const [editingPlacement, setEditingPlacement] = useState<EditablePlacement>('banner');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [togglingInterstitial, setTogglingInterstitial] = useState(false);
+  const [interstitialOverview, setInterstitialOverview] =
+    useState<AdminInterstitialOverview | null>(null);
+
+  const fetchInterstitialOverview = useCallback(async () => {
+    try {
+      const overview = await adminGetInterstitialOverview();
+      setInterstitialOverview(overview);
+    } catch {
+      // Non-fatal: keep affiliate management working even if overview fails
+    }
+  }, []);
 
   useEffect(() => {
     fetchAffiliates();
-  }, [fetchAffiliates]);
+    fetchInterstitialOverview();
+  }, [fetchAffiliates, fetchInterstitialOverview]);
+
+  const isSelfPromoActive = interstitialOverview?.active_mode === 'self_promo';
+  const activeSelfPromoCampaign =
+    interstitialOverview?.campaigns.find((c) => c.is_active) ?? null;
 
   const interstitialAffiliate = affiliates?.find(a => a.placement === 'interstitial');
   const bannerAffiliate = affiliates?.find(a => a.placement === 'banner');
@@ -60,6 +80,7 @@ export function AffiliatesTab() {
 
   const handleToggleInterstitialActive = async (checked: boolean) => {
     if (!interstitialAffiliate) return;
+    const wasSelfPromoActive = isSelfPromoActive;
     try {
       setTogglingInterstitial(true);
       await upsertAffiliate({
@@ -74,7 +95,14 @@ export function AffiliatesTab() {
         image_config: interstitialAffiliate.image_config,
         cta_text: interstitialAffiliate.cta_text,
       });
-      toast.success(checked ? 'Intersticial activado' : 'Intersticial desactivado');
+      await fetchInterstitialOverview();
+      toast.success(
+        checked
+          ? wasSelfPromoActive
+            ? 'Intersticial de afiliado activado (Autopromoción pausada)'
+            : 'Intersticial de afiliado activado'
+          : 'Intersticial desactivado'
+      );
     } catch {
       toast.error('Error al actualizar el estado del intersticial');
     } finally {
@@ -85,6 +113,7 @@ export function AffiliatesTab() {
   const handleDelete = async (id: string) => {
     try {
       await deleteAffiliate(id);
+      await fetchInterstitialOverview();
       toast.success('Affiliate deleted successfully');
       setDeleteConfirmId(null);
     } catch {
@@ -233,6 +262,27 @@ export function AffiliatesTab() {
               </div>
             )}
           </div>
+
+          {isSelfPromoActive && (
+            <div className="mb-4 p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Sparkles className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-200 leading-relaxed">
+                  <strong className="text-gold">Modo Autopromoción activo:</strong>{' '}
+                  {activeSelfPromoCampaign ? (
+                    <>«{activeSelfPromoCampaign.name}». </>
+                  ) : null}
+                  Activar el intersticial de afiliado desactivará automáticamente la autopromoción.
+                </p>
+              </div>
+              <Link
+                href="/admin/promotions"
+                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-md bg-gold hover:bg-gold/90 text-black text-xs font-bold transition-colors shrink-0"
+              >
+                Ir a Promotions →
+              </Link>
+            </div>
+          )}
 
           {renderCompactCard(interstitialAffiliate, 'interstitial', 'Interstitial')}
 
@@ -434,6 +484,7 @@ export function AffiliatesTab() {
         placement={editingPlacement}
         onSaved={() => {
           fetchAffiliates();
+          fetchInterstitialOverview();
           setModalOpen(false);
           toast.success('Affiliate saved');
         }}

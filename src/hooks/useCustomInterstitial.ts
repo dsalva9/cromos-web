@@ -4,15 +4,27 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
-import { fetchInterstitialAffiliate } from '@/lib/marketplace/interstitialAffiliate';
+import {
+  fetchInterstitialRuntimeConfig,
+  hasSeenSelfPromoCampaign,
+  markSelfPromoCampaignSeen,
+} from '@/lib/marketplace/interstitialRuntime';
 import { safeStorage } from '@/lib/safeStorage';
-import type { AffiliateLink } from '@/types/affiliates';
+import type { InterstitialRuntimeConfig } from '@/types/selfPromo';
 
 export const CUSTOM_INTERSTITIAL_PENDING_KEY = 'custom_interstitial_pending';
 export const CUSTOM_INTERSTITIAL_LAST_ACTIVITY_KEY = 'custom_interstitial_last_activity';
 export const CUSTOM_INTERSTITIAL_LAST_SECTION_KEY = 'custom_interstitial_last_section';
 
+export type ActiveInterstitialOverlay = 'self_promo' | 'affiliate' | null;
+
 const SESSION_INACTIVITY_MS = 30 * 60 * 1000; // 30 minutes
+
+const EMPTY_RUNTIME_CONFIG: InterstitialRuntimeConfig = {
+  active_mode: 'off',
+  affiliate: null,
+  campaign: null,
+};
 
 const INTERSTITIAL_EXEMPT_PATHS = [
   '/login',
@@ -32,53 +44,85 @@ export function isInterstitialExemptRoute(pathname?: string | null): boolean {
   if (!pathname) return true;
   const clean = pathname.replace(/^\/(es|en|pt)(?=\/|$)/, '') || '/';
   if (clean.startsWith('/auth')) return true;
-  return INTERSTITIAL_EXEMPT_PATHS.some(p => clean === p || clean.startsWith(p + '/'));
+  return INTERSTITIAL_EXEMPT_PATHS.some(
+    (p) => clean === p || clean.startsWith(p + '/')
+  );
 }
 
 export function useCustomInterstitial(isAdFree: boolean) {
   const { user, loading: authLoading } = useUser();
   const { isComplete, loading: profileLoading, initialFetchDone } = useProfileCompletion();
   const pathname = usePathname();
+  const userId = user?.id ?? null;
 
-  const [affiliate, setAffiliate] = useState<AffiliateLink | null>(null);
-  const [affiliateLoaded, setAffiliateLoaded] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
+  const [runtimeConfig, setRuntimeConfig] = useState<InterstitialRuntimeConfig>(
+    EMPTY_RUNTIME_CONFIG
+  );
+  const [runtimeLoaded, setRuntimeLoaded] = useState(false);
+  const [activeOverlay, setActiveOverlay] = useState<ActiveInterstitialOverlay>(null);
+
   const resolveRef = useRef<((shown: boolean) => void) | null>(null);
-  const affiliateRef = useRef<AffiliateLink | null>(null);
-  affiliateRef.current = affiliate;
+  const runtimeConfigRef = useRef<InterstitialRuntimeConfig>(EMPTY_RUNTIME_CONFIG);
+  const runtimeLoadedRef = useRef<boolean>(false);
+  const activeOverlayRef = useRef<ActiveInterstitialOverlay>(null);
 
-  // Clear session state on sign-out so next login always triggers fresh
+  runtimeConfigRef.current = runtimeConfig;
+  runtimeLoadedRef.current = runtimeLoaded;
+  activeOverlayRef.current = activeOverlay;
+
+  // Clear session state on sign-out so next login always triggers fresh.
+  // IMPORTANT: Never clear `self_promo_seen_*` keys on sign-out ("once per user per device per campaign").
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (!authLoading && !userId) {
       safeStorage.removeItem(CUSTOM_INTERSTITIAL_LAST_ACTIVITY_KEY);
       safeStorage.removeItem(CUSTOM_INTERSTITIAL_PENDING_KEY);
       safeStorage.removeItem(CUSTOM_INTERSTITIAL_LAST_SECTION_KEY);
-      setIsVisible(false);
+      activeOverlayRef.current = null;
+      setActiveOverlay(null);
+      runtimeConfigRef.current = EMPTY_RUNTIME_CONFIG;
+      setRuntimeConfig(EMPTY_RUNTIME_CONFIG);
+      runtimeLoadedRef.current = false;
+      setRuntimeLoaded(false);
+      if (resolveRef.current) {
+        const r = resolveRef.current;
+        resolveRef.current = null;
+        r(false);
+      }
     }
-  }, [authLoading, user]);
+  }, [authLoading, userId]);
 
-  // Fetch active interstitial affiliate when authenticated and not ad-free
-  const loadAffiliate = useCallback(async (): Promise<AffiliateLink | null> => {
-    if (isAdFree) {
-      setAffiliate(null);
-      setAffiliateLoaded(true);
-      return null;
-    }
-    const data = await fetchInterstitialAffiliate();
-    setAffiliate(data);
-    affiliateRef.current = data;
-    setAffiliateLoaded(true);
+  const loadRuntimeConfig = useCallback(async (): Promise<InterstitialRuntimeConfig> => {
+    const data = await fetchInterstitialRuntimeConfig();
+    runtimeConfigRef.current = data;
+    setRuntimeConfig(data);
+    runtimeLoadedRef.current = true;
+    setRuntimeLoaded(true);
     return data;
-  }, [isAdFree]);
+  }, []);
 
+  // Fetch runtime config for ALL authenticated users (including PRO/Patron for Self-Promotion news)
   useEffect(() => {
-    if (authLoading || !user || isAdFree) return;
-    void loadAffiliate();
-  }, [authLoading, user, isAdFree, loadAffiliate]);
+    if (authLoading || !userId) return;
+    let cancelled = false;
+    runtimeLoadedRef.current = false;
+    setRuntimeLoaded(false);
 
-  // Detect new session (>30 min inactivity) and update activity timestamp
+    void fetchInterstitialRuntimeConfig().then((data) => {
+      if (cancelled) return;
+      runtimeConfigRef.current = data;
+      setRuntimeConfig(data);
+      runtimeLoadedRef.current = true;
+      setRuntimeLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, userId]);
+
+  // Detect new session (>30 min inactivity) and update activity timestamp for ALL authenticated users
   useEffect(() => {
-    if (authLoading || !user || !initialFetchDone || profileLoading || !isComplete || isAdFree) {
+    if (authLoading || !userId || !initialFetchDone || profileLoading || !isComplete) {
       return;
     }
 
@@ -92,56 +136,101 @@ export function useCustomInterstitial(isAdFree: boolean) {
     }
 
     safeStorage.setItem(CUSTOM_INTERSTITIAL_LAST_ACTIVITY_KEY, String(now));
-  }, [authLoading, user, initialFetchDone, profileLoading, isComplete, isAdFree, pathname]);
+  }, [authLoading, userId, initialFetchDone, profileLoading, isComplete, pathname]);
 
-  // Consume `custom_interstitial_pending` when on a valid route with completed profile
+  // Consume `custom_interstitial_pending` when on a non-exempt route with completed profile
   useEffect(() => {
-    if (authLoading || !user || !initialFetchDone || profileLoading || !isComplete || isAdFree) {
+    if (authLoading || !userId || !initialFetchDone || profileLoading || !isComplete) {
       return;
     }
     if (isInterstitialExemptRoute(pathname)) {
       return;
     }
-    if (!affiliateLoaded) {
+    if (!runtimeLoaded) {
+      return;
+    }
+    if (activeOverlay !== null) {
       return;
     }
 
     const isPending = safeStorage.getItem(CUSTOM_INTERSTITIAL_PENDING_KEY) === 'true';
     if (!isPending) return;
 
-    // Clear pending flag regardless of whether an active affiliate exists
+    // Clear pending flag once evaluated on a valid route
     safeStorage.removeItem(CUSTOM_INTERSTITIAL_PENDING_KEY);
 
-    if (!affiliate) return;
+    const { active_mode, campaign, affiliate } = runtimeConfig;
 
-    const now = Date.now();
-    safeStorage.setItem('interstitial_last_shown', String(now));
-    const currentCount = parseInt(safeStorage.getItem('interstitial_session_count') || '0', 10);
-    safeStorage.setItem('interstitial_session_count', String(currentCount + 1));
-    setIsVisible(true);
+    if (active_mode === 'self_promo') {
+      if (
+        campaign &&
+        campaign.slides.length > 0 &&
+        (!isAdFree || campaign.show_to_pro)
+      ) {
+        const alreadySeen = hasSeenSelfPromoCampaign(
+          userId,
+          campaign.id,
+          campaign.campaign_version
+        );
+        if (!alreadySeen) {
+          // Mark seen immediately so hard navigations or tab closes never re-show it
+          markSelfPromoCampaignSeen(userId, campaign.id, campaign.campaign_version);
+          safeStorage.setItem('interstitial_last_shown', String(Date.now()));
+          activeOverlayRef.current = 'self_promo';
+          setActiveOverlay('self_promo');
+        }
+      }
+      return;
+    }
+
+    if (active_mode === 'affiliate') {
+      if (!isAdFree && affiliate) {
+        const now = Date.now();
+        safeStorage.setItem('interstitial_last_shown', String(now));
+        const currentCount = parseInt(
+          safeStorage.getItem('interstitial_session_count') || '0',
+          10
+        );
+        safeStorage.setItem('interstitial_session_count', String(currentCount + 1));
+        activeOverlayRef.current = 'affiliate';
+        setActiveOverlay('affiliate');
+      }
+      return;
+    }
+
+    // active_mode === 'off': nothing to show
   }, [
     authLoading,
-    user,
+    userId,
     initialFetchDone,
     profileLoading,
     isComplete,
     isAdFree,
     pathname,
-    affiliateLoaded,
-    affiliate,
+    runtimeLoaded,
+    runtimeConfig,
+    activeOverlay,
   ]);
 
   // Programmatic trigger for subsequent web interstitials (nav / loadMore)
+  // ONLY shows Affiliate interstitial — NEVER Self-Promotion
   const showCustomInterstitial = useCallback(async (): Promise<boolean> => {
-    if (isAdFree || !user || !isComplete || isInterstitialExemptRoute(pathname)) {
+    if (
+      isAdFree ||
+      !userId ||
+      !isComplete ||
+      isInterstitialExemptRoute(pathname) ||
+      activeOverlayRef.current !== null
+    ) {
       return false;
     }
 
-    let currentAffiliate = affiliateRef.current;
-    if (!currentAffiliate) {
-      currentAffiliate = await loadAffiliate();
+    let currentConfig = runtimeConfigRef.current;
+    if (!runtimeLoadedRef.current) {
+      currentConfig = await loadRuntimeConfig();
     }
-    if (!currentAffiliate) {
+
+    if (currentConfig.active_mode !== 'affiliate' || !currentConfig.affiliate) {
       return false;
     }
 
@@ -150,15 +239,17 @@ export function useCustomInterstitial(isAdFree: boolean) {
     const sc = parseInt(safeStorage.getItem('interstitial_session_count') || '0', 10);
     safeStorage.setItem('interstitial_session_count', String(sc + 1));
 
-    setIsVisible(true);
+    activeOverlayRef.current = 'affiliate';
+    setActiveOverlay('affiliate');
 
     return new Promise<boolean>((resolve) => {
       resolveRef.current = resolve;
     });
-  }, [isAdFree, user, isComplete, pathname, loadAffiliate]);
+  }, [isAdFree, userId, isComplete, pathname, loadRuntimeConfig]);
 
-  const dismissCustomInterstitial = useCallback(() => {
-    setIsVisible(false);
+  const dismissInterstitial = useCallback(() => {
+    activeOverlayRef.current = null;
+    setActiveOverlay(null);
     const now = Date.now();
     safeStorage.setItem('interstitial_last_shown', String(now));
     safeStorage.setItem(CUSTOM_INTERSTITIAL_LAST_ACTIVITY_KEY, String(now));
@@ -170,9 +261,13 @@ export function useCustomInterstitial(isAdFree: boolean) {
   }, []);
 
   return {
-    affiliate,
-    isVisible,
+    activeMode: runtimeConfig.active_mode,
+    affiliate: runtimeConfig.affiliate,
+    campaign: runtimeConfig.campaign,
+    activeOverlay,
+    isVisible: activeOverlay !== null,
     showCustomInterstitial,
-    dismissCustomInterstitial,
+    dismissInterstitial,
+    dismissCustomInterstitial: dismissInterstitial,
   };
 }

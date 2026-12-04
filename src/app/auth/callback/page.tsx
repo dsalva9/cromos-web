@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { logger } from '@/lib/logger';
@@ -33,7 +33,7 @@ export default function AuthCallback() {
   const mountedRef = useRef(true);
 
   const locale = getStoredLocale();
-  const msg = (key: CallbackMessageKey) => getCallbackMessage(locale, key);
+  const msg = useCallback((key: CallbackMessageKey) => getCallbackMessage(locale, key), [locale]);
 
   useEffect(() => {
     // Always mark as mounted on every effect invocation (including StrictMode remount)
@@ -192,23 +192,22 @@ export default function AuthCallback() {
             return;
           }
 
-            if (next) {
-            logger.info('Redirecting to next:', next);
-            const userLocale = profile?.locale || getStoredLocale();
-            if (mountedRef.current) router.push(lp(next, userLocale));
-            return;
-          }
-
-          // Otherwise, check profile completion and redirect accordingly
           const complete = isProfileComplete(
             profile?.nickname ?? null,
             profile?.postcode ?? null,
             profile?.avatar_url ?? null
           );
 
-          if (complete) {
+          if (complete && next !== '/profile/reset-password') {
             safeStorage.setItem('custom_interstitial_pending', 'true');
             safeStorage.setItem('interstitial_session_count', '0');
+          }
+
+          if (next) {
+            logger.info('Redirecting to next:', next);
+            const userLocale = profile?.locale || getStoredLocale();
+            if (mountedRef.current) router.push(lp(next, userLocale));
+            return;
           }
           logger.info('Redirecting based on profile completion:', { complete });
           const userLocale = profile?.locale || getStoredLocale();
@@ -225,7 +224,7 @@ export default function AuthCallback() {
     return () => {
       mountedRef.current = false;
     };
-  }, [supabase, router]);
+  }, [supabase, router, msg]);
 
   if (error) {
     return (

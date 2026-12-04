@@ -1,11 +1,19 @@
 'use client';
 
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    type ReactNode,
+} from 'react';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { useInterstitialAdEngine } from '@/hooks/useInterstitialAd';
 import { useCustomInterstitial } from '@/hooks/useCustomInterstitial';
 import { useRouteChangeInterstitial } from '@/hooks/useRouteChangeInterstitial';
 import { CustomInterstitialOverlay } from '@/components/ads/CustomInterstitialOverlay';
+import { SelfPromoInterstitialOverlay } from '@/components/ads/SelfPromoInterstitialOverlay';
 import { isNative } from '@/lib/platform';
 import { safeStorage } from '@/lib/safeStorage';
 
@@ -14,7 +22,8 @@ import { safeStorage } from '@/lib/safeStorage';
 interface InterstitialAdContextValue {
     /**
      * Attempt to show an interstitial ad if all guards pass
-     * (cooldown elapsed, session cap not reached, user is not patron/pro).
+     * (cooldown elapsed, session cap not reached, user is not patron/pro,
+     * and no self-promo / affiliate overlay is currently open).
      *
      * @param trigger - `'nav'` for section changes, `'loadMore'` for marketplace.
      * @returns `true` if an ad was shown.
@@ -34,11 +43,13 @@ const InterstitialAdContext = createContext<InterstitialAdContextValue>({
  * Must be placed below `ProfileCompletionProvider` in the component tree
  * so it can read `profile.is_patron` and `profile.is_pro`.
  *
- * - On login / new session (Web + Android): displays `CustomInterstitialOverlay`
- *   if an active `'interstitial'` affiliate link is configured.
- * - On subsequent navigations / loadMore:
- *   - Android native: shows AdMob interstitial
- *   - Web (Desktop / Mobile): shows `CustomInterstitialOverlay`
+ * - On login / new session (Web + Android):
+ *   - If `active_mode === 'self_promo'`: displays `SelfPromoInterstitialOverlay`
+ *     once per user per device per campaign version (including PRO/Patron if `show_to_pro`).
+ *   - If `active_mode === 'affiliate'`: displays `CustomInterstitialOverlay` (non-PRO).
+ * - On subsequent navigations / loadMore (never shows self-promo):
+ *   - Android native: shows AdMob interstitial (non-PRO)
+ *   - Web (Desktop / Mobile): shows `CustomInterstitialOverlay` only when `active_mode === 'affiliate'`
  */
 export function InterstitialAdProvider({ children }: { children: ReactNode }) {
     const { profile } = useProfileCompletion();
@@ -48,14 +59,29 @@ export function InterstitialAdProvider({ children }: { children: ReactNode }) {
 
     const {
         affiliate,
-        isVisible,
+        campaign,
+        activeOverlay,
         showCustomInterstitial,
-        dismissCustomInterstitial,
+        dismissInterstitial,
     } = useCustomInterstitial(isAdFree);
 
-    const { maybeShowInterstitial, prepareAd } = useInterstitialAdEngine(
-        isAdFree,
-        showCustomInterstitial
+    const activeOverlayRef = useRef(activeOverlay);
+    activeOverlayRef.current = activeOverlay;
+
+    const {
+        maybeShowInterstitial: rawMaybeShowInterstitial,
+        prepareAd,
+    } = useInterstitialAdEngine(isAdFree, showCustomInterstitial);
+
+    // Guard against stacking an AdMob or affiliate modal on top of an already-open overlay
+    const maybeShowInterstitial = useCallback(
+        async (trigger: 'nav' | 'loadMore'): Promise<boolean> => {
+            if (activeOverlayRef.current !== null) {
+                return false;
+            }
+            return rawMaybeShowInterstitial(trigger);
+        },
+        [rawMaybeShowInterstitial]
     );
 
     // Watch section changes (desktop & mobile web navigation)
@@ -73,10 +99,16 @@ export function InterstitialAdProvider({ children }: { children: ReactNode }) {
     return (
         <InterstitialAdContext.Provider value={{ maybeShowInterstitial }}>
             {children}
-            {isVisible && affiliate && !isAdFree && (
+            {activeOverlay === 'self_promo' && campaign && (
+                <SelfPromoInterstitialOverlay
+                    campaign={campaign}
+                    onClose={dismissInterstitial}
+                />
+            )}
+            {activeOverlay === 'affiliate' && affiliate && !isAdFree && (
                 <CustomInterstitialOverlay
                     affiliate={affiliate}
-                    onClose={dismissCustomInterstitial}
+                    onClose={dismissInterstitial}
                 />
             )}
         </InterstitialAdContext.Provider>

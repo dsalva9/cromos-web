@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from '@/components/ui/link';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, AlertTriangle, Users, FileText, ShoppingCart, BookTemplate, FlaskConical, Flag, Mail, Settings, BarChart3, Megaphone, Crown } from 'lucide-react';
+import { LayoutDashboard, AlertTriangle, Users, FileText, ShoppingCart, BookTemplate, FlaskConical, Flag, Mail, Settings, BarChart3, Megaphone, Crown, Sparkles } from 'lucide-react';
 import AdminGuard from '@/components/AdminGuard';
 import { safeStorage } from '@/lib/safeStorage';
 
@@ -34,6 +34,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const getActiveTab = () => {
     if (pathname.includes('/admin/statistics')) return 'statistics';
     if (pathname.includes('/admin/affiliates')) return 'affiliates';
+    if (pathname.includes('/admin/promotions')) return 'promotions';
     if (pathname.includes('/admin/reports')) return 'reports';
     if (pathname.includes('/admin/users')) return 'users';
     if (pathname.includes('/admin/audit')) return 'audit';
@@ -66,133 +67,143 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             {/* Navigation Tabs */}
             <Tabs value={getActiveTab()} className="w-full">
-              <TabsList className="flex w-full max-w-6xl overflow-x-auto md:grid md:grid-cols-12 bg-[#1F2937] scrollbar-hide">
-                <Link href="/admin/dashboard">
+              <TabsList className="flex flex-nowrap md:flex-wrap h-auto w-full items-center justify-start gap-1 overflow-x-auto md:overflow-visible bg-[#1F2937] border border-zinc-800 p-1.5 scrollbar-hide">
+                <Link href="/admin/dashboard" className="shrink-0">
                   <TabsTrigger
                     value="dashboard"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <LayoutDashboard className="h-4 w-4 mr-2" />
+                    <LayoutDashboard className="h-4 w-4 mr-1.5" />
                     Dashboard
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/statistics">
+                <Link href="/admin/statistics" className="shrink-0">
                   <TabsTrigger
                     value="statistics"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <BarChart3 className="h-4 w-4 mr-2" />
+                    <BarChart3 className="h-4 w-4 mr-1.5" />
                     Statistics
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/affiliates">
+                <Link href="/admin/affiliates" className="shrink-0">
                   <TabsTrigger
                     value="affiliates"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <Megaphone className="h-4 w-4 mr-2" />
+                    <Megaphone className="h-4 w-4 mr-1.5" />
                     Affiliates
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/reports">
+                <Link href="/admin/promotions" className="shrink-0">
+                  <TabsTrigger
+                    value="promotions"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
+                  >
+                    <Sparkles className="h-4 w-4 mr-1.5" />
+                    Promotions
+                  </TabsTrigger>
+                </Link>
+
+                <Link href="/admin/reports" className="shrink-0">
                   <TabsTrigger
                     value="reports"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <AlertTriangle className="h-4 w-4 mr-2" />
+                    <AlertTriangle className="h-4 w-4 mr-1.5" />
                     Reports
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/users">
+                <Link href="/admin/users" className="shrink-0">
                   <TabsTrigger
                     value="users"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <Users className="h-4 w-4 mr-2" />
+                    <Users className="h-4 w-4 mr-1.5" />
                     Users
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/pro">
+                <Link href="/admin/pro" className="shrink-0">
                   <TabsTrigger
                     value="pro"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <Crown className="h-4 w-4 mr-2" />
+                    <Crown className="h-4 w-4 mr-1.5" />
                     PRO
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/marketplace">
+                <Link href="/admin/marketplace" className="shrink-0">
                   <TabsTrigger
                     value="marketplace"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <ShoppingCart className="h-4 w-4 mr-2" />
+                    <ShoppingCart className="h-4 w-4 mr-1.5" />
                     Marketplace
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/templates">
+                <Link href="/admin/templates" className="shrink-0">
                   <TabsTrigger
                     value="templates"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <BookTemplate className="h-4 w-4 mr-2" />
+                    <BookTemplate className="h-4 w-4 mr-1.5" />
                     Plantillas
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/audit">
+                <Link href="/admin/audit" className="shrink-0">
                   <TabsTrigger
                     value="audit"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <FileText className="h-4 w-4 mr-2" />
+                    <FileText className="h-4 w-4 mr-1.5" />
                     Audit Log
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/testing-tools">
+                <Link href="/admin/testing-tools" className="shrink-0">
                   <TabsTrigger
                     value="testing-tools"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <FlaskConical className="h-4 w-4 mr-2" />
+                    <FlaskConical className="h-4 w-4 mr-1.5" />
                     Testing Tools
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/feature-flags">
+                <Link href="/admin/feature-flags" className="shrink-0">
                   <TabsTrigger
                     value="feature-flags"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <Flag className="h-4 w-4 mr-2" />
+                    <Flag className="h-4 w-4 mr-1.5" />
                     Flags
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/newsletter">
+                <Link href="/admin/newsletter" className="shrink-0">
                   <TabsTrigger
                     value="newsletter"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <Mail className="h-4 w-4 mr-2" />
+                    <Mail className="h-4 w-4 mr-1.5" />
                     Newsletter
                   </TabsTrigger>
                 </Link>
 
-                <Link href="/admin/settings">
+                <Link href="/admin/settings" className="shrink-0">
                   <TabsTrigger
                     value="settings"
-                    className="w-full shrink-0 data-[state=active]:bg-gold data-[state=active]:text-black"
+                    className="shrink-0 px-2.5 py-1.5 text-xs sm:text-sm data-[state=active]:bg-gold data-[state=active]:text-black"
                   >
-                    <Settings className="h-4 w-4 mr-2" />
+                    <Settings className="h-4 w-4 mr-1.5" />
                     Settings
                   </TabsTrigger>
                 </Link>
