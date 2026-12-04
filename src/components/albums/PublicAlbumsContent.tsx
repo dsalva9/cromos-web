@@ -7,10 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlbumShowcaseCard } from '@/components/home/AlbumShowcaseCard';
 import { TemplateCardSkeleton } from '@/components/skeletons/TemplateCardSkeleton';
-import {
-  OfficialFilterToggle,
-  OfficialFilterHelperBanner,
-} from '@/components/templates/OfficialFilterToggle';
+import { OfficialFilterToggle } from '@/components/templates/OfficialFilterToggle';
 import {
   useTemplates,
   type TemplateOriginFilter,
@@ -100,14 +97,13 @@ export function PublicAlbumsContent({
         </div>
 
         {/* Concepto A Unified Filter Toolbar */}
-        <div className="max-w-6xl mx-auto mb-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/90 p-3.5 sm:p-4 shadow-sm space-y-3">
+        <div className="max-w-6xl mx-auto mb-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/90 p-3.5 sm:p-4 shadow-sm">
           <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
             <div className="shrink-0">
               <OfficialFilterToggle
                 value={originFilter}
                 onChange={handleOriginFilterChange}
                 counts={effectiveCounts}
-                showHelperBanner={false}
               />
             </div>
 
@@ -142,8 +138,6 @@ export function PublicAlbumsContent({
               </div>
             </div>
           </div>
-
-          <OfficialFilterHelperBanner value={originFilter} />
         </div>
 
         {/* Loading Skeletons */}

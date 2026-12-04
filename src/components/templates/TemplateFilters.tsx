@@ -8,10 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  OfficialFilterToggle,
-  OfficialFilterHelperBanner,
-} from '@/components/templates/OfficialFilterToggle';
+import { OfficialFilterToggle } from '@/components/templates/OfficialFilterToggle';
 import type {
   TemplateOriginFilter,
   PublicTemplateCounts,
@@ -42,7 +39,7 @@ export function TemplateFilters({
   const t = useTranslations('templates.filters');
 
   return (
-    <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/90 p-3 sm:p-4 shadow-sm space-y-3">
+    <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/90 p-3 sm:p-4 shadow-sm">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         {originFilter && onOriginFilterChange && (
           <div className="shrink-0">
@@ -50,7 +47,6 @@ export function TemplateFilters({
               value={originFilter}
               onChange={onOriginFilterChange}
               counts={counts}
-              showHelperBanner={false}
             />
           </div>
         )}
@@ -80,8 +76,6 @@ export function TemplateFilters({
           </Select>
         </div>
       </div>
-
-      {originFilter && <OfficialFilterHelperBanner value={originFilter} />}
     </div>
   );
 }
