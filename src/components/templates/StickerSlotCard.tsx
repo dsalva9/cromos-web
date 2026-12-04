@@ -326,7 +326,7 @@ function PastedStickerArtwork({
   stampText,
   stickerWord,
   specialWord,
-  accentTag,
+  pills,
   variant,
 }: {
   slotNumber: number;
@@ -335,18 +335,21 @@ function PastedStickerArtwork({
   stampText: string;
   stickerWord: string;
   specialWord: string;
-  accentTag?: string | null;
+  pills: MetadataPill[];
   variant: 'owned' | 'duplicate';
 }) {
   const numDisplay = `#${slotNumber}${slotVariant || ''}`;
   const chestNum = String(slotNumber).slice(0, 4);
-  const topHeaderLabel = accentTag
-    ? isSpecial
-      ? `★ ${accentTag}`
-      : accentTag
-    : isSpecial
-      ? `★ ${specialWord}`
-      : stickerWord;
+  const topHeaderLabel = isSpecial ? `★ ${specialWord}` : stickerWord;
+  // Variant is already displayed as VAR.{slotVariant} in the top-right micro-chip
+  const innerPills = slotVariant ? pills.filter((p) => p.key !== '__variant') : pills;
+  const hasInnerPills = innerPills.length > 0;
+  const emblemSizeClass =
+    innerPills.length >= 3
+      ? 'w-8 h-8 sm:w-9 sm:h-9'
+      : hasInnerPills
+        ? 'w-9 h-9 sm:w-11 sm:h-11'
+        : 'w-12 h-12 sm:w-14 sm:h-14';
 
   const bgGradient =
     variant === 'owned'
@@ -360,7 +363,7 @@ function PastedStickerArtwork({
   return (
     <span
       className={cn(
-        'relative w-full h-full rounded-[4px] overflow-hidden flex flex-col justify-between p-1.5 sm:p-2 text-white',
+        'relative w-full h-full min-h-full rounded-[4px] overflow-hidden flex flex-col justify-between gap-1 p-1.5 sm:p-2 text-white',
         bgGradient
       )}
     >
@@ -387,7 +390,7 @@ function PastedStickerArtwork({
       />
 
       {/* Top sticker micro-header */}
-      <span className="relative z-10 flex items-center justify-between gap-1 min-h-[14px]">
+      <span className="relative z-10 flex items-center justify-between gap-1 min-h-[14px] shrink-0">
         <span
           title={topHeaderLabel}
           className="font-mono text-[8px] font-bold tracking-wider uppercase text-white/80 truncate"
@@ -395,14 +398,14 @@ function PastedStickerArtwork({
           {topHeaderLabel}
         </span>
         {slotVariant ? (
-          <span className="px-1 py-0.5 rounded-xs bg-gold text-black font-mono text-[7.5px] font-black leading-none uppercase">
+          <span className="px-1 py-0.5 rounded-xs bg-gold text-black font-mono text-[7.5px] font-black leading-none uppercase shrink-0">
             VAR.{slotVariant}
           </span>
         ) : (
           <span
             aria-hidden="true"
             className={cn(
-              'w-2.5 h-2.5 rounded-full border border-white/50',
+              'w-2.5 h-2.5 rounded-full border border-white/50 shrink-0',
               variant === 'duplicate' ? 'bg-gold' : 'bg-emerald-300'
             )}
           />
@@ -410,12 +413,12 @@ function PastedStickerArtwork({
       </span>
 
       {/* Center stylized jersey / crest emblem */}
-      <span className="relative z-10 flex-1 flex items-center justify-center my-0.5">
+      <span className="relative z-10 flex-1 flex items-center justify-center min-h-[34px]">
         <svg
           viewBox="0 0 72 72"
           fill="none"
           aria-hidden="true"
-          className="w-12 h-12 sm:w-14 sm:h-14 drop-shadow-sm"
+          className={cn(emblemSizeClass, 'drop-shadow-sm shrink-0')}
         >
           {/* Head */}
           <circle
@@ -451,8 +454,34 @@ function PastedStickerArtwork({
         </svg>
       </span>
 
+      {/* Inside-Card Attributes (Rareza, code, Posición, etc.) */}
+      {hasInnerPills && (
+        <span className="relative z-10 w-full flex flex-wrap items-center justify-center gap-1 shrink-0">
+          {innerPills.map((pill) => (
+            <span
+              key={pill.key}
+              title={pill.label ? `${pill.label}: ${pill.value}` : pill.value}
+              className={cn(
+                'inline-block max-w-full rounded px-1.5 py-0.5 text-[8.5px] sm:text-[9.5px] leading-tight text-center break-words [overflow-wrap:anywhere] border backdrop-blur-[2px] shadow-2xs',
+                pill.tone === 'purple'
+                  ? 'bg-purple-950/70 border-purple-200/70 text-purple-50'
+                  : pill.tone === 'gold'
+                    ? 'bg-amber-950/70 border-gold/75 text-amber-50'
+                    : 'bg-black/40 border-white/25 text-white/95'
+              )}
+            >
+              {pill.isCheckboxTrue && (
+                <Sparkles className="inline-block align-[-1px] w-2.5 h-2.5 mr-0.5 text-purple-200" />
+              )}
+              {pill.label && <span className="font-medium opacity-80">{pill.label}: </span>}
+              <span className="font-bold">{pill.value}</span>
+            </span>
+          ))}
+        </span>
+      )}
+
       {/* Bottom sticker number + stamp */}
-      <span className="relative z-10 flex items-end justify-between gap-1">
+      <span className="relative z-10 flex items-end justify-between gap-1 shrink-0">
         <span className="font-mono text-[11px] sm:text-xs font-black tracking-tight text-white drop-shadow-xs leading-none truncate">
           {numDisplay}
         </span>
@@ -519,11 +548,6 @@ export function StickerSlotCard({
   const metadataPills = useMemo(
     () => buildMetadataPills(slot, itemSchema, variantBadgeText),
     [slot, itemSchema, variantBadgeText]
-  );
-
-  const primaryAccentPill = useMemo(
-    () => metadataPills.find((pill) => pill.priority <= 1) ?? null,
-    [metadataPills]
   );
 
   const hasMetadataPills = metadataPills.length > 0;
@@ -809,7 +833,7 @@ export function StickerSlotCard({
               stampText={tSpread('ownedStamp')}
               stickerWord={stickerWord}
               specialWord={specialWord}
-              accentTag={primaryAccentPill?.value ?? null}
+              pills={metadataPills}
               variant="owned"
             />
           </button>
@@ -841,14 +865,14 @@ export function StickerSlotCard({
               stampText={tSpread('dupesStamp', { count: spareCount })}
               stickerWord={stickerWord}
               specialWord={specialWord}
-              accentTag={primaryAccentPill?.value ?? null}
+              pills={metadataPills}
               variant="duplicate"
             />
           </button>
         </div>
       )}
 
-      {/* Printed Caption & Metadata Area */}
+      {/* Printed Caption Area */}
       <div className="mt-2 flex-1 flex flex-col">
         <p
           title={displayName}
@@ -856,34 +880,6 @@ export function StickerSlotCard({
         >
           {displayName}
         </p>
-
-        {/* When pasted (owned/duplicate), the empty well is covered — keep attributes visible below title */}
-        {effectiveStatus !== 'missing' && hasMetadataPills && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            {metadataPills.map((pill) => (
-              <span
-                key={pill.key}
-                title={pill.label ? `${pill.label}: ${pill.value}` : pill.value}
-                className={cn(
-                  'inline-block max-w-full rounded-md px-1.5 py-0.5 text-[10px] leading-tight break-words [overflow-wrap:anywhere] border',
-                  pill.tone === 'gold'
-                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300/80 dark:border-amber-700/70 text-amber-900 dark:text-amber-200'
-                    : pill.tone === 'purple'
-                      ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-200 dark:border-purple-700/70 text-purple-800 dark:text-purple-200'
-                      : 'bg-stone-100 dark:bg-slate-800 border-stone-200/90 dark:border-slate-700 text-stone-700 dark:text-slate-200'
-                )}
-              >
-                {pill.isCheckboxTrue && (
-                  <Sparkles className="inline-block align-[-1px] w-2.5 h-2.5 mr-0.5 text-purple-600 dark:text-purple-300" />
-                )}
-                {pill.label && (
-                  <span className="font-medium opacity-75">{pill.label}: </span>
-                )}
-                <span className="font-semibold">{pill.value}</span>
-              </span>
-            ))}
-          </div>
-        )}
 
         {/* Interactive Footer Actions */}
         {isInteractive && (
