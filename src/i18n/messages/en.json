@@ -542,6 +542,16 @@
       "officialHelperBanner": "Official templates managed by CambioCromos · Verified standard for automatic Matches",
       "communityHelperBanner": "Community-created collections · Automatic Matches only connect users who share the exact same template"
     },
+    "categories": {
+      "label": "Filter by category",
+      "all": "All",
+      "football": "Football",
+      "pokemon": "Pokémon",
+      "kiosco": "Kiosk & Pop",
+      "sports": "Other Sports",
+      "tcg": "Other TCG",
+      "showAll": "View all categories"
+    },
     "dynamicFields": {
       "enterField": "Enter {field}",
       "selectField": "Select {field}",

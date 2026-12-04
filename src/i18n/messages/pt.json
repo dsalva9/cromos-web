@@ -542,6 +542,16 @@
       "officialHelperBanner": "Modelos oficiais gerenciados pela CambioCromos · Padrão verificado para Matches automáticos",
       "communityHelperBanner": "Coleções criadas pela comunidade · Os Matches automáticos conectam apenas usuários que usam o mesmo modelo"
     },
+    "categories": {
+      "label": "Filtrar por categoria",
+      "all": "Todas",
+      "football": "Futebol",
+      "pokemon": "Pokémon",
+      "kiosco": "Banca e Pop",
+      "sports": "Outros Esportes",
+      "tcg": "Outros TCG",
+      "showAll": "Ver todas as categorias"
+    },
     "dynamicFields": {
       "enterField": "Inserir {field}",
       "selectField": "Selecionar {field}",

@@ -9,9 +9,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { OfficialFilterToggle } from '@/components/templates/OfficialFilterToggle';
+import { CategoryFilterPills } from '@/components/templates/CategoryFilterPills';
 import type {
   TemplateOriginFilter,
   PublicTemplateCounts,
+  TemplateCategory,
 } from '@/hooks/templates/useTemplates';
 import { useTranslations } from 'next-intl';
 
@@ -24,6 +26,8 @@ interface TemplateFiltersProps {
   onSortChange: (value: SortOption) => void;
   originFilter?: TemplateOriginFilter;
   onOriginFilterChange?: (value: TemplateOriginFilter) => void;
+  categoryFilter?: TemplateCategory | null;
+  onCategoryFilterChange?: (value: TemplateCategory | null) => void;
   counts?: PublicTemplateCounts | null;
 }
 
@@ -34,6 +38,8 @@ export function TemplateFilters({
   onSortChange,
   originFilter,
   onOriginFilterChange,
+  categoryFilter = null,
+  onCategoryFilterChange,
   counts,
 }: TemplateFiltersProps) {
   const t = useTranslations('templates.filters');
@@ -76,6 +82,15 @@ export function TemplateFilters({
           </Select>
         </div>
       </div>
+
+      {onCategoryFilterChange && (
+        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+          <CategoryFilterPills
+            value={categoryFilter}
+            onChange={onCategoryFilterChange}
+          />
+        </div>
+      )}
     </div>
   );
 }

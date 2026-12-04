@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { createRipple } from '@/lib/animations';
 import { DeletionCountdown } from '@/components/deletion';
 import { useTranslations } from 'next-intl';
+import { isTemplateCategory, type TemplateCategory } from '@/types/v1.6.0';
 
 export interface TemplateCardData {
   id: string | number;
@@ -29,6 +30,7 @@ export interface TemplateCardData {
   pages_count: number;
   total_slots?: number;
   slug?: string;
+  category?: TemplateCategory;
   created_at: string;
   is_public?: boolean;
   is_featured?: boolean;
@@ -85,6 +87,10 @@ export function TemplateCard({
   };
 
   const isFeatured = template.is_featured === true;
+  const categoryLabel =
+    template.category && isTemplateCategory(template.category)
+      ? t(`categories.${template.category}`)
+      : null;
 
   return (
     <ModernCard className={`hover:scale-[1.02] hover:shadow-lg dark:hover:shadow-xl transition-all duration-300 h-full shadow-sm dark:shadow-md ${
@@ -212,9 +218,9 @@ export function TemplateCard({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <div className="flex items-center gap-1.5">
-                <div className="w-5 h-5 rounded-full bg-slate-700 flex items-center justify-center p-1">
+            <div className="flex items-center justify-between gap-2 text-sm text-slate-400">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="w-5 h-5 rounded-full bg-slate-700 flex items-center justify-center p-1 shrink-0">
                   <User className="h-3 w-3 text-slate-400" />
                 </div>
                 <span className="line-clamp-1">
@@ -227,6 +233,12 @@ export function TemplateCard({
                   />
                 </span>
               </div>
+
+              {categoryLabel && (
+                <span className="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border border-gray-200/80 dark:border-slate-700/80">
+                  {categoryLabel}
+                </span>
+              )}
             </div>
           </div>
 

@@ -571,6 +571,16 @@
       "officialHelperBanner": "Plantillas oficiales gestionadas por CambioCromos · Estándar verificado para Matches automáticos",
       "communityHelperBanner": "Colecciones creadas por la comunidad · Los Matches automáticos solo conectan a usuarios con la misma plantilla"
     },
+    "categories": {
+      "label": "Filtrar por categoría",
+      "all": "Todas",
+      "football": "Fútbol",
+      "pokemon": "Pokémon",
+      "kiosco": "Kiosco y Pop",
+      "sports": "Otros Deportes",
+      "tcg": "Otros TCG",
+      "showAll": "Ver todas las categorías"
+    },
     "dynamicFields": {
       "enterField": "Ingresar {field}",
       "selectField": "Seleccionar {field}",

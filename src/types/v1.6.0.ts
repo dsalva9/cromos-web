@@ -64,6 +64,25 @@ export interface Listing {
 }
 
 
+export type TemplateCategory = 'football' | 'sports' | 'pokemon' | 'tcg' | 'kiosco';
+
+export const TEMPLATE_CATEGORIES: readonly TemplateCategory[] = [
+  'football',
+  'pokemon',
+  'kiosco',
+  'sports',
+  'tcg',
+] as const;
+
+export function isTemplateCategory(
+  value: string | null | undefined
+): value is TemplateCategory {
+  return (
+    typeof value === 'string' &&
+    (TEMPLATE_CATEGORIES as readonly string[]).includes(value)
+  );
+}
+
 export interface Template {
   id: number;
   author_id: string;
@@ -77,6 +96,7 @@ export interface Template {
   copies_count: number;
   pages_count: number;
   total_slots?: number;
+  category?: TemplateCategory;
   created_at: string;
   deleted_at?: string | null;
   item_schema?: ItemFieldDefinition[];

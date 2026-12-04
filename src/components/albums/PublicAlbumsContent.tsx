@@ -8,8 +8,11 @@ import { Input } from '@/components/ui/input';
 import { AlbumShowcaseCard } from '@/components/home/AlbumShowcaseCard';
 import { TemplateCardSkeleton } from '@/components/skeletons/TemplateCardSkeleton';
 import { OfficialFilterToggle } from '@/components/templates/OfficialFilterToggle';
+import { CategoryFilterPills } from '@/components/templates/CategoryFilterPills';
 import {
   useTemplates,
+  isTemplateCategory,
+  type TemplateCategory,
   type TemplateOriginFilter,
   type PublicTemplateCounts,
 } from '@/hooks/templates/useTemplates';
@@ -28,6 +31,10 @@ function parseOriginTab(param: string | null): TemplateOriginFilter {
   return 'official';
 }
 
+function parseCategoryParam(param: string | null): TemplateCategory | null {
+  return isTemplateCategory(param) ? param : null;
+}
+
 export function PublicAlbumsContent({
   initialTemplates,
   initialCounts = null,
@@ -37,13 +44,16 @@ export function PublicAlbumsContent({
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'recent' | 'popular' | 'rating'>('recent');
   const [originFilter, setOriginFilter] = useState<TemplateOriginFilter>('official');
+  const [categoryFilter, setCategoryFilter] = useState<TemplateCategory | null>(null);
 
-  // Support optional ?tab=official|community|all deep-linking without SSR Suspense bailout
+  // Support optional ?tab= and ?category= deep-linking without SSR Suspense bailout
   useEffect(() => {
     const syncFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
+      const category = params.get('category');
       setOriginFilter(parseOriginTab(tab));
+      setCategoryFilter(parseCategoryParam(category));
     };
 
     syncFromUrl();
@@ -64,10 +74,24 @@ export function PublicAlbumsContent({
     }
   }, []);
 
+  const handleCategoryFilterChange = useCallback((next: TemplateCategory | null) => {
+    setCategoryFilter(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (!next) {
+        url.searchParams.delete('category');
+      } else {
+        url.searchParams.set('category', next);
+      }
+      window.history.replaceState(window.history.state, '', url.toString());
+    }
+  }, []);
+
   const { templates, loading, hasMore, loadMore, counts } = useTemplates({
     search,
     sortBy,
     originFilter,
+    category: categoryFilter,
     limit: 18,
     initialData: initialTemplates,
     initialOrigin: 'official',
@@ -75,7 +99,7 @@ export function PublicAlbumsContent({
   });
 
   const effectiveCounts =
-    counts ?? (search.trim() === '' ? initialCounts : null);
+    counts ?? (search.trim() === '' && !categoryFilter ? initialCounts : null);
 
   const sortOptions: { value: 'recent' | 'popular' | 'rating'; label: string }[] = [
     { value: 'recent', label: t('filters.sortRecent') },
@@ -138,6 +162,13 @@ export function PublicAlbumsContent({
               </div>
             </div>
           </div>
+
+          <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+            <CategoryFilterPills
+              value={categoryFilter}
+              onChange={handleCategoryFilterChange}
+            />
+          </div>
         </div>
 
         {/* Loading Skeletons */}
@@ -164,9 +195,18 @@ export function PublicAlbumsContent({
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
               {t('empty.title')}
             </h3>
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-gray-600 dark:text-gray-400 mb-6">
               {t('empty.desc')}
             </p>
+            {categoryFilter && (
+              <Button
+                variant="outline"
+                onClick={() => handleCategoryFilterChange(null)}
+                className="border-2 border-gray-300 dark:border-gray-600 font-semibold"
+              >
+                {tTemplates('categories.showAll')}
+              </Button>
+            )}
           </div>
         ) : null}
 

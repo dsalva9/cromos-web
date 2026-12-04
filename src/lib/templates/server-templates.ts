@@ -3,7 +3,15 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { isTransientNetworkError } from '@/lib/supabase/notifications';
-import type { ItemFieldDefinition } from '@/types/v1.6.0';
+import type {
+    ItemFieldDefinition,
+    TemplateCategory,
+} from '@/types/v1.6.0';
+export {
+    TEMPLATE_CATEGORIES,
+    isTemplateCategory,
+    type TemplateCategory,
+} from '@/types/v1.6.0';
 
 export type TemplateOriginFilter = 'official' | 'community' | 'all';
 
@@ -30,6 +38,7 @@ export interface Template {
     is_featured?: boolean;
     country_code?: string;
     slug?: string;
+    category?: TemplateCategory;
 }
 
 export interface GetTemplatesParams {
@@ -39,6 +48,7 @@ export interface GetTemplatesParams {
     offset?: number;
     countryCode?: string | null;
     isFeatured?: boolean | null;
+    category?: TemplateCategory | null;
 }
 
 const EMPTY_COUNTS: PublicTemplateCounts = {
@@ -89,6 +99,7 @@ export async function getPublicTemplates(params: GetTemplatesParams = {}) {
         offset = 0,
         countryCode,
         isFeatured = null,
+        category = null,
     } = params;
 
     const supabase = await createTemplatesServerClient();
@@ -128,6 +139,7 @@ export async function getPublicTemplates(params: GetTemplatesParams = {}) {
                 p_sort_by: sortBy,
                 p_country_code: userCountryCode,
                 p_is_featured: isFeatured ?? null,
+                ...(category ? { p_category: category } : {}),
             }
         );
 
@@ -153,7 +165,8 @@ export async function getPublicTemplates(params: GetTemplatesParams = {}) {
 
 export async function getPublicTemplateCounts(
     search?: string,
-    countryCode?: string | null
+    countryCode?: string | null,
+    category?: TemplateCategory | null
 ): Promise<PublicTemplateCounts> {
     const supabase = await createTemplatesServerClient();
 
@@ -163,6 +176,7 @@ export async function getPublicTemplateCounts(
             {
                 p_search: search || null,
                 p_country_code: countryCode ?? null,
+                ...(category ? { p_category: category } : {}),
             }
         );
 
@@ -233,6 +247,7 @@ export interface TemplateDetailsData {
     updated_at: string;
     deleted_at: string | null;
     slug?: string;
+    category?: TemplateCategory;
     item_schema?: ItemFieldDefinition[] | null;
 }
 

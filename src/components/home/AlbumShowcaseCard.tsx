@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
 import { FileText, Layout, Eye, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { isTemplateCategory, type TemplateCategory } from '@/types/v1.6.0';
 
 export interface AlbumShowcaseCardData {
   id: string | number;
@@ -15,6 +16,7 @@ export interface AlbumShowcaseCardData {
   pages_count: number;
   total_slots?: number;
   slug?: string;
+  category?: TemplateCategory;
   is_featured?: boolean;
 }
 
@@ -29,6 +31,10 @@ export function AlbumShowcaseCard({ template, compact = false }: AlbumShowcaseCa
     ? `/albumes/${template.slug}`
     : `/albumes/${template.id}`;
   const isOfficial = template.is_featured === true;
+  const categoryLabel =
+    template.category && isTemplateCategory(template.category)
+      ? t(`categories.${template.category}`)
+      : null;
 
   return (
     <Link href={href} className="block group">
@@ -81,15 +87,23 @@ export function AlbumShowcaseCard({ template, compact = false }: AlbumShowcaseCa
               </p>
             )}
 
-            <div className={`flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 mt-auto ${compact ? '' : 'mb-3'}`}>
-              <span className="flex items-center gap-1">
-                <FileText className="h-3.5 w-3.5" />
-                {template.pages_count} pág.
-              </span>
-              {template.total_slots != null && template.total_slots > 0 && (
-                <span className="flex items-center gap-1">
-                  <Layout className="h-3.5 w-3.5" />
-                  {template.total_slots} cromos
+            <div className={`flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400 mt-auto ${compact ? '' : 'mb-3'}`}>
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex items-center gap-1 shrink-0">
+                  <FileText className="h-3.5 w-3.5" />
+                  {template.pages_count} pág.
+                </span>
+                {template.total_slots != null && template.total_slots > 0 && (
+                  <span className="flex items-center gap-1 shrink-0">
+                    <Layout className="h-3.5 w-3.5" />
+                    {template.total_slots} cromos
+                  </span>
+                )}
+              </div>
+
+              {categoryLabel && (
+                <span className="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border border-gray-200/80 dark:border-slate-700/80">
+                  {categoryLabel}
                 </span>
               )}
             </div>

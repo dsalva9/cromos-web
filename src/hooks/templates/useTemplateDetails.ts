@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { ItemFieldDefinition } from '@/types/v1.6.0';
+import { ItemFieldDefinition, TemplateCategory } from '@/types/v1.6.0';
 
 export interface TemplateSlot {
   id: string;
@@ -32,6 +32,7 @@ export interface TemplateDetails {
   is_featured?: boolean;
   featured_priority?: number | null;
   slug?: string | null;
+  category?: TemplateCategory;
   rating_avg: number;
   rating_count: number;
   copies_count: number;

@@ -4,6 +4,12 @@ import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { QUERY_KEYS } from '@/lib/queryKeys';
+import type { TemplateCategory } from '@/types/v1.6.0';
+export {
+  TEMPLATE_CATEGORIES,
+  isTemplateCategory,
+  type TemplateCategory,
+} from '@/types/v1.6.0';
 
 export type TemplateOriginFilter = 'official' | 'community' | 'all';
 
@@ -30,12 +36,14 @@ export interface Template {
   is_featured?: boolean;
   country_code?: string;
   slug?: string;
+  category?: TemplateCategory;
 }
 
 interface UseTemplatesParams {
   search?: string;
   sortBy?: 'recent' | 'rating' | 'popular';
   originFilter?: TemplateOriginFilter;
+  category?: TemplateCategory | null;
   limit?: number;
   countryCode?: string | null;
   initialData?: Template[];
@@ -59,6 +67,7 @@ export function useTemplates({
   search = '',
   sortBy = 'recent',
   originFilter = 'all',
+  category = null,
   limit = 12,
   countryCode,
   initialData,
@@ -101,7 +110,10 @@ export function useTemplates({
         initialData!.every((template) => !template.is_featured)));
 
   const isDefaultQuery =
-    deferredSearch === '' && sortBy === 'recent' && initialDataMatchesOrigin;
+    deferredSearch === '' &&
+    sortBy === 'recent' &&
+    !category &&
+    initialDataMatchesOrigin;
 
   const effectiveInitialData = isDefaultQuery && initialData
     ? { initialData: { pages: [initialData], pageParams: [0] } }
@@ -120,7 +132,8 @@ export function useTemplates({
       deferredSearch,
       sortBy,
       effectiveCountryCode,
-      originFilter
+      originFilter,
+      category
     ),
     queryFn: async ({ pageParam = 0 }) => {
       const { data, error: rpcError } = await supabase.rpc(
@@ -132,6 +145,7 @@ export function useTemplates({
           p_sort_by: sortBy,
           p_country_code: effectiveCountryCode ?? null,
           p_is_featured: pIsFeatured,
+          ...(category ? { p_category: category } : {}),
         }
       );
 
@@ -147,19 +161,24 @@ export function useTemplates({
     ...effectiveInitialData,
   });
 
-  // Fetch official / community / total counts keyed only on search + countryCode
-  // (never refetched on pagination loadMore, sortBy changes, or tab switches).
+  // Fetch official / community / total counts keyed on search + countryCode + category
+  // (never refetched on pagination loadMore, sortBy changes, or origin tab switches).
   const {
     data: countsData,
     refetch: refetchCounts,
   } = useQuery<PublicTemplateCounts | null>({
-    queryKey: QUERY_KEYS.templateCounts(deferredSearch, effectiveCountryCode),
+    queryKey: QUERY_KEYS.templateCounts(
+      deferredSearch,
+      effectiveCountryCode,
+      category
+    ),
     queryFn: async () => {
       const { data: rpcData, error: rpcError } = await supabase.rpc(
         'get_public_template_counts',
         {
           p_search: deferredSearch || null,
           p_country_code: effectiveCountryCode ?? null,
+          ...(category ? { p_category: category } : {}),
         }
       );
 
@@ -177,7 +196,7 @@ export function useTemplates({
       };
     },
     placeholderData: (previousData) => previousData,
-    ...(deferredSearch === '' && initialCounts && initialCounts.total > 0
+    ...(deferredSearch === '' && !category && initialCounts && initialCounts.total > 0
       ? { initialData: initialCounts }
       : {}),
   });
@@ -190,7 +209,7 @@ export function useTemplates({
 
   const counts: PublicTemplateCounts | null =
     countsData ??
-    (deferredSearch === '' && initialCounts && initialCounts.total > 0
+    (deferredSearch === '' && !category && initialCounts && initialCounts.total > 0
       ? initialCounts
       : null);
 

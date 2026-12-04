@@ -286,6 +286,7 @@ export type Database = {
       collection_templates: {
         Row: {
           author_id: string
+          category: string
           copies_count: number | null
           country_code: string
           created_at: string | null
@@ -311,6 +312,7 @@ export type Database = {
         }
         Insert: {
           author_id: string
+          category?: string
           copies_count?: number | null
           country_code?: string
           created_at?: string | null
@@ -336,6 +338,7 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          category?: string
           copies_count?: number | null
           country_code?: string
           created_at?: string | null
@@ -5163,6 +5166,7 @@ export type Database = {
       }
       get_public_template_counts: {
         Args: {
+          p_category?: string | null
           p_country_code?: string | null
           p_search?: string | null
         }
@@ -5635,6 +5639,7 @@ export type Database = {
       }
       list_public_templates: {
         Args: {
+          p_category?: string | null
           p_country_code?: string | null
           p_is_featured?: boolean | null
           p_limit?: number
@@ -5645,6 +5650,7 @@ export type Database = {
         Returns: {
           author_id: string
           author_nickname: string
+          category: string
           copies_count: number
           country_code: string
           created_at: string

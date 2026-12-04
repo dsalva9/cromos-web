@@ -3,6 +3,8 @@
 import { useState, useCallback, useEffect } from 'react';
 import {
     useTemplates,
+    isTemplateCategory,
+    type TemplateCategory,
     type TemplateOriginFilter,
     type PublicTemplateCounts,
 } from '@/hooks/templates/useTemplates';
@@ -33,6 +35,10 @@ function parseOriginTab(param: string | null): TemplateOriginFilter {
     return 'official';
 }
 
+function parseCategoryParam(param: string | null): TemplateCategory | null {
+    return isTemplateCategory(param) ? param : null;
+}
+
 export function TemplatesContent({
     initialTemplates,
     initialCounts = null,
@@ -41,18 +47,26 @@ export function TemplatesContent({
     const searchParams = useSearchParams();
     const initialSearch = searchParams.get('search') || '';
     const tabParam = searchParams.get('tab');
+    const categoryParam = searchParams.get('category');
 
     const [searchQuery, setSearchQuery] = useState(initialSearch);
     const [sortBy, setSortBy] = useState<SortOption>('recent');
     const [originFilter, setOriginFilter] = useState<TemplateOriginFilter>(() =>
         parseOriginTab(tabParam)
     );
+    const [categoryFilter, setCategoryFilter] = useState<TemplateCategory | null>(() =>
+        parseCategoryParam(categoryParam)
+    );
     const t = useTranslations('templates');
 
-    // Keep state in sync if URL ?tab= changes externally (e.g. navigation / back)
+    // Keep state in sync if URL ?tab= or ?category= changes externally (e.g. navigation / back)
     useEffect(() => {
         setOriginFilter(parseOriginTab(tabParam));
     }, [tabParam]);
+
+    useEffect(() => {
+        setCategoryFilter(parseCategoryParam(categoryParam));
+    }, [categoryParam]);
 
     const {
         templates: fetchedTemplates,
@@ -65,6 +79,7 @@ export function TemplatesContent({
         search: searchQuery,
         sortBy,
         originFilter,
+        category: categoryFilter,
         limit: 12,
         initialData: initialTemplates,
         initialOrigin: 'official',
@@ -72,7 +87,7 @@ export function TemplatesContent({
     });
 
     const effectiveCounts =
-        counts ?? (searchQuery.trim() === '' ? initialCounts : null);
+        counts ?? (searchQuery.trim() === '' && !categoryFilter ? initialCounts : null);
 
     const handleSearchChange = useCallback((value: string) => {
         setSearchQuery(value);
@@ -90,6 +105,19 @@ export function TemplatesContent({
                 url.searchParams.delete('tab');
             } else {
                 url.searchParams.set('tab', next);
+            }
+            window.history.replaceState(window.history.state, '', url.toString());
+        }
+    }, []);
+
+    const handleCategoryFilterChange = useCallback((next: TemplateCategory | null) => {
+        setCategoryFilter(next);
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            if (!next) {
+                url.searchParams.delete('category');
+            } else {
+                url.searchParams.set('category', next);
             }
             window.history.replaceState(window.history.state, '', url.toString());
         }
@@ -132,6 +160,8 @@ export function TemplatesContent({
                 onSortChange={handleSortChange}
                 originFilter={originFilter}
                 onOriginFilterChange={handleOriginFilterChange}
+                categoryFilter={categoryFilter}
+                onCategoryFilterChange={handleCategoryFilterChange}
                 counts={effectiveCounts}
             />
 
@@ -194,12 +224,23 @@ export function TemplatesContent({
                     icon={FolderOpen}
                     title={t('index.empty.searchTitle')}
                     description={
-                        searchQuery
+                        searchQuery || categoryFilter
                             ? t('index.empty.searchDescription')
                             : t('index.empty.quietDescription')
                     }
-                    actionLabel={user ? t('index.empty.action') : undefined}
-                    actionHref={user ? '/templates/create' : undefined}
+                    actionLabel={
+                        categoryFilter
+                            ? t('categories.showAll')
+                            : user
+                                ? t('index.empty.action')
+                                : undefined
+                    }
+                    actionHref={!categoryFilter && user ? '/templates/create' : undefined}
+                    onAction={
+                        categoryFilter
+                            ? () => handleCategoryFilterChange(null)
+                            : undefined
+                    }
                 />
             )}
         </>

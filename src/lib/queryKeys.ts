@@ -30,11 +30,33 @@ export const QUERY_KEYS = {
         search: string,
         sortBy: string,
         countryCode?: string | null,
-        originFilter?: string
+        originFilter?: string,
+        category?: string | null
     ) =>
-        ['templates', { search, sortBy, countryCode: countryCode ?? undefined, originFilter }] as const,
-    templateCounts: (search: string, countryCode?: string | null) =>
-        ['templates', 'counts', { search, countryCode: countryCode ?? undefined }] as const,
+        [
+            'templates',
+            {
+                search,
+                sortBy,
+                countryCode: countryCode ?? undefined,
+                originFilter,
+                category: category ?? undefined,
+            },
+        ] as const,
+    templateCounts: (
+        search: string,
+        countryCode?: string | null,
+        category?: string | null
+    ) =>
+        [
+            'templates',
+            'counts',
+            {
+                search,
+                countryCode: countryCode ?? undefined,
+                category: category ?? undefined,
+            },
+        ] as const,
     templatesAll: () => ['templates'] as const,
 
     /* ─── user collections ─── */
