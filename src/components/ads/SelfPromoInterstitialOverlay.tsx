@@ -45,21 +45,6 @@ export interface SelfPromoInterstitialOverlayProps {
 const SWIPE_DISTANCE_THRESHOLD = 50;
 const SWIPE_VELOCITY_THRESHOLD = 450;
 
-const slideVariants = {
-  enter: (direction: number) => ({
-    x: direction >= 0 ? 44 : -44,
-    opacity: 0,
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-  },
-  exit: (direction: number) => ({
-    x: direction >= 0 ? -44 : 44,
-    opacity: 0,
-  }),
-};
-
 function renderHighlightIcon(iconName?: string, className = 'h-4 w-4') {
   const normalized = (iconName || 'check').toLowerCase().trim();
   switch (normalized) {
@@ -125,10 +110,16 @@ export function SelfPromoInterstitialOverlay({
 
   const initialCountdown = Math.max(0, Number(campaign.countdown_seconds) || 0);
 
-  const [currentIndex, setCurrentIndex] = useState<number>(() =>
-    clampIndex(initialSlideIndex)
-  );
-  const [direction, setDirection] = useState<number>(1);
+  const [{ index: currentIndex, direction, hasNavigated }, setNavState] =
+    useState<{
+      index: number;
+      direction: number;
+      hasNavigated: boolean;
+    }>(() => ({
+      index: clampIndex(initialSlideIndex),
+      direction: 1,
+      hasNavigated: false,
+    }));
   const [secondsLeft, setSecondsLeft] = useState<number>(initialCountdown);
   const [isClosing, setIsClosing] = useState<boolean>(false);
   const [copyingTemplateId, setCopyingTemplateId] = useState<number | null>(
@@ -146,6 +137,9 @@ export function SelfPromoInterstitialOverlay({
   const bodyScrollRef = useRef<HTMLDivElement>(null);
 
   const currentSlide: SelfPromoSlide | undefined = slides[currentIndex];
+  const currentSlideIdRef = useRef<string | null>(currentSlide?.id ?? null);
+  currentSlideIdRef.current = currentSlide?.id ?? null;
+
   const canDismiss = secondsLeft <= 0 && copyingTemplateId === null;
   const canGoPrev = currentIndex > 0;
   const canGoNext = currentIndex < totalSlides - 1;
@@ -153,7 +147,16 @@ export function SelfPromoInterstitialOverlay({
   // Keep slide index in bounds if campaign slides or initialSlideIndex change (e.g., preview mode)
   useEffect(() => {
     if (previewMode) {
-      setCurrentIndex(clampIndex(initialSlideIndex));
+      const clamped = clampIndex(initialSlideIndex);
+      setNavState((prev) =>
+        prev.index === clamped
+          ? prev
+          : {
+              index: clamped,
+              direction: clamped >= prev.index ? 1 : -1,
+              hasNavigated: true,
+            }
+      );
     }
   }, [previewMode, initialSlideIndex, clampIndex]);
 
@@ -257,37 +260,50 @@ export function SelfPromoInterstitialOverlay({
         void recordSelfPromoEvent(
           campaign.id,
           'dismiss',
-          slideId ?? currentSlide?.id ?? null
+          slideId ?? currentSlideIdRef.current ?? null
         );
       }
       finishClose(false);
     },
-    [canDismiss, previewMode, campaign.id, currentSlide?.id, finishClose]
+    [canDismiss, previewMode, campaign.id, finishClose]
   );
 
   const goToSlide = useCallback(
     (nextIndex: number) => {
       const clamped = clampIndex(nextIndex);
-      if (clamped === currentIndex) return;
-      setDirection(clamped > currentIndex ? 1 : -1);
-      setCurrentIndex(clamped);
+      setNavState((prev) => {
+        if (clamped === prev.index) return prev;
+        return {
+          index: clamped,
+          direction: clamped > prev.index ? 1 : -1,
+          hasNavigated: true,
+        };
+      });
     },
-    [clampIndex, currentIndex]
+    [clampIndex]
   );
 
   const goNext = useCallback(() => {
-    if (currentIndex < totalSlides - 1) {
-      setDirection(1);
-      setCurrentIndex((prev) => Math.min(totalSlides - 1, prev + 1));
-    }
-  }, [currentIndex, totalSlides]);
+    setNavState((prev) => {
+      if (prev.index >= totalSlides - 1) return prev;
+      return {
+        index: prev.index + 1,
+        direction: 1,
+        hasNavigated: true,
+      };
+    });
+  }, [totalSlides]);
 
   const goPrev = useCallback(() => {
-    if (currentIndex > 0) {
-      setDirection(-1);
-      setCurrentIndex((prev) => Math.max(0, prev - 1));
-    }
-  }, [currentIndex]);
+    setNavState((prev) => {
+      if (prev.index <= 0) return prev;
+      return {
+        index: prev.index - 1,
+        direction: -1,
+        hasNavigated: true,
+      };
+    });
+  }, []);
 
   // Keyboard navigation (ArrowLeft / ArrowRight / Escape) & browser back button (popstate)
   useEffect(() => {
@@ -998,31 +1014,28 @@ export function SelfPromoInterstitialOverlay({
               {/* Scrollable Swipeable Slide Body */}
               <div
                 ref={bodyScrollRef}
-                className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 pb-4"
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 pb-4"
               >
-                <AnimatePresence mode="wait" custom={direction} initial={false}>
-                  <motion.div
-                    key={currentSlide.id || `slide-${currentIndex}`}
-                    custom={direction}
-                    variants={slideVariants}
-                    initial="enter"
-                    animate="center"
-                    exit="exit"
-                    transition={{ duration: 0.2, ease: 'easeOut' }}
-                    drag={
-                      totalSlides > 1 && copyingTemplateId === null
-                        ? 'x'
-                        : false
-                    }
-                    dragConstraints={{ left: 0, right: 0 }}
-                    dragElastic={0.18}
-                    dragDirectionLock
-                    onDragEnd={handleDragEnd}
-                    className={totalSlides > 1 ? 'touch-pan-y' : undefined}
-                  >
-                    {renderSlideBody(currentSlide)}
-                  </motion.div>
-                </AnimatePresence>
+                <motion.div
+                  key={currentSlide.id || `slide-${currentIndex}`}
+                  initial={
+                    hasNavigated
+                      ? { opacity: 0, x: direction >= 0 ? 28 : -28 }
+                      : false
+                  }
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  drag={
+                    totalSlides > 1 && copyingTemplateId === null ? 'x' : false
+                  }
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.18}
+                  dragDirectionLock
+                  onDragEnd={handleDragEnd}
+                  className={totalSlides > 1 ? 'touch-pan-y' : undefined}
+                >
+                  {renderSlideBody(currentSlide)}
+                </motion.div>
               </div>
 
               {/* Footer Strip inside Card */}
