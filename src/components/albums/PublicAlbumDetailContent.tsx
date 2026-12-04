@@ -1,53 +1,82 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import Link from '@/components/ui/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
-import type {
-  TemplateDetailsResponse,
-  TemplateSlot,
-} from '@/lib/templates/server-templates';
-import type { ItemFieldDefinition } from '@/types/v1.6.0';
-import { Star, UserPlus, FileText, Users, Share2, Check, Layout, ShieldCheck, Info } from 'lucide-react';
-
-function getVisibleCustomFields(
-  itemSchema: ItemFieldDefinition[] | null | undefined,
-  slotData: TemplateSlot['data']
-): Array<{ name: string; value: string }> {
-  if (!Array.isArray(itemSchema) || itemSchema.length === 0 || !slotData) {
-    return [];
-  }
-
-  return itemSchema.flatMap((field) => {
-    const value = slotData[field.name];
-    if (
-      value === undefined ||
-      value === null ||
-      (typeof value === 'string' && value.trim() === '')
-    ) {
-      return [];
-    }
-    return [{ name: field.name, value: String(value) }];
-  });
-}
+import {
+  AlbumPageSpread,
+  STICKER_GRID_CLASS,
+  type AlbumSpreadPageTab,
+} from '@/components/templates/AlbumPageSpread';
+import { StickerSlotCard } from '@/components/templates/StickerSlotCard';
+import type { TemplateDetailsResponse } from '@/lib/templates/server-templates';
+import {
+  Star,
+  UserPlus,
+  FileText,
+  Users,
+  Share2,
+  Check,
+  Layout,
+  ShieldCheck,
+  Info,
+  Eye,
+} from 'lucide-react';
 
 interface PublicAlbumDetailContentProps {
   data: TemplateDetailsResponse;
   templateId: number;
 }
 
-export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetailContentProps) {
+export function PublicAlbumDetailContent({
+  data,
+  templateId,
+}: PublicAlbumDetailContentProps) {
   const t = useTranslations('albumes.detail');
   const tTemplates = useTranslations('templates.detail');
   const tCard = useTranslations('templates.card');
+  const tSpread = useTranslations('templates.albumSpread');
   const { template, pages } = data;
   const [linkCopied, setLinkCopied] = useState(false);
 
+  // Default to Page 1 so SSR immediately renders all tab titles + Page 1's sticker empty-space cards
+  const [activePageId, setActivePageId] = useState<string>(() =>
+    pages[0] ? String(pages[0].id) : ''
+  );
+
   const isOfficial = template.is_featured === true;
   const totalSlots = pages.reduce((sum, p) => sum + p.slots_count, 0);
+
+  const resolvedActivePageId = useMemo(() => {
+    if (pages.length === 0) return '';
+    if (activePageId && pages.some((p) => String(p.id) === activePageId)) {
+      return activePageId;
+    }
+    return String(pages[0].id);
+  }, [pages, activePageId]);
+
+  const spreadPages: AlbumSpreadPageTab[] = useMemo(
+    () =>
+      pages.map((page) => ({
+        id: page.id,
+        pageNumber: page.page_number,
+        title: page.title,
+        type: page.type,
+        totalCount: page.slots?.length ?? page.slots_count ?? 0,
+      })),
+    [pages]
+  );
+
+  const activePage = useMemo(
+    () =>
+      pages.find((p) => String(p.id) === resolvedActivePageId) ??
+      pages[0] ??
+      null,
+    [pages, resolvedActivePageId]
+  );
 
   const handleCopyLink = async () => {
     try {
@@ -61,7 +90,7 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <div className="container mx-auto px-4 py-6 md:py-10">
         {/* Navigation */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between max-w-6xl mx-auto mb-6">
           <Link
             href="/albumes"
             className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gold transition-colors"
@@ -82,9 +111,10 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-8">
+        {/* Hero & CTA */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto mb-10">
+          {/* Main Hero Info */}
+          <div className="lg:col-span-2 space-y-6">
             {/* Cover Image */}
             <ModernCard className={isOfficial ? 'border-2 border-gold/60 ring-1 ring-gold/20' : undefined}>
               <ModernCardContent className="p-0">
@@ -141,10 +171,17 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
-                <span>{t('by')} <strong className="text-gray-900 dark:text-white">{template.author_nickname}</strong></span>
+                <span>
+                  {t('by')}{' '}
+                  <strong className="text-gray-900 dark:text-white">
+                    {template.author_nickname}
+                  </strong>
+                </span>
                 <div className="flex items-center gap-1">
                   <Star className="h-4 w-4 fill-gold text-gold" />
-                  <span className="font-bold text-gray-900 dark:text-white">{template.rating_avg.toFixed(1)}</span>
+                  <span className="font-bold text-gray-900 dark:text-white">
+                    {template.rating_avg.toFixed(1)}
+                  </span>
                   <span>({template.rating_count} {t('ratingsSuffix')})</span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -188,108 +225,6 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
                 </div>
               )}
             </div>
-
-            {/* Checklist */}
-            <div>
-              <h2 className="text-2xl font-black uppercase text-gray-900 dark:text-white tracking-tight border-b-4 border-gold pb-2 w-fit mb-6">
-                {t('checklist')}
-              </h2>
-              <div className="space-y-6">
-                {pages.map((page) => (
-                  <ModernCard key={page.id}>
-                    <ModernCardContent className="p-4 md:p-6">
-                      <h3 className="font-bold text-gray-900 dark:text-white mb-3">
-                        {t('page')} {page.page_number}: {page.title}
-                        <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
-                          ({page.slots_count} {t('stickers')})
-                        </span>
-                      </h3>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-                        {(page.slots ?? []).map((slot) => {
-                          const customFieldEntries = getVisibleCustomFields(
-                            template.item_schema,
-                            slot.data
-                          );
-
-                          return (
-                            <div
-                              key={slot.id}
-                              className={`px-3 py-2 rounded-lg text-sm flex flex-col ${
-                                slot.is_special
-                                  ? 'bg-gold/10 border border-gold/30 text-amber-900 dark:text-gold'
-                                  : 'bg-gray-100 dark:bg-gray-800 border border-transparent text-gray-700 dark:text-gray-300'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1 flex-wrap">
-                                <span
-                                  className={`font-mono font-bold text-xs shrink-0 ${
-                                    slot.is_special
-                                      ? 'text-amber-800 dark:text-gold'
-                                      : 'text-gray-600 dark:text-gray-400'
-                                  }`}
-                                >
-                                  #{slot.slot_number}
-                                  {slot.slot_variant || ''}
-                                </span>
-                                {slot.is_special && (
-                                  <span className="text-[10px] font-bold uppercase leading-tight bg-gold/25 text-amber-900 dark:bg-gold/20 dark:text-gold px-1.5 py-0.5 rounded shrink-0">
-                                    {t('special')}
-                                  </span>
-                                )}
-                              </div>
-                              <span
-                                className={`text-xs font-medium mt-0.5 block break-words ${
-                                  slot.is_special
-                                    ? 'text-amber-950 dark:text-gold'
-                                    : 'text-gray-900 dark:text-gray-100'
-                                }`}
-                              >
-                                {slot.label || `Cromo ${slot.slot_number}`}
-                              </span>
-                              {customFieldEntries.length > 0 && (
-                                <div
-                                  className={`mt-1.5 pt-1.5 border-t space-y-0.5 text-[11px] leading-snug ${
-                                    slot.is_special
-                                      ? 'border-gold/25'
-                                      : 'border-gray-200 dark:border-gray-700'
-                                  }`}
-                                >
-                                  {customFieldEntries.map((entry) => (
-                                    <div
-                                      key={entry.name}
-                                      className="break-words"
-                                    >
-                                      <span
-                                        className={
-                                          slot.is_special
-                                            ? 'font-medium text-amber-800/85 dark:text-gold/75'
-                                            : 'font-medium text-gray-500 dark:text-gray-400'
-                                        }
-                                      >
-                                        {entry.name}:
-                                      </span>{' '}
-                                      <span
-                                        className={
-                                          slot.is_special
-                                            ? 'text-amber-950 dark:text-amber-100'
-                                            : 'text-gray-700 dark:text-gray-300'
-                                        }
-                                      >
-                                        {entry.value}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </ModernCardContent>
-                  </ModernCard>
-                ))}
-              </div>
-            </div>
           </div>
 
           {/* Sidebar CTA */}
@@ -324,6 +259,51 @@ export function PublicAlbumDetailContent({ data, templateId }: PublicAlbumDetail
               </ModernCard>
             </div>
           </div>
+        </div>
+
+        {/* Concepto A Full-Width Read-Only Album Spread Checklist */}
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-wrap items-center gap-3 mb-5">
+            <h2 className="text-2xl font-black uppercase text-gray-900 dark:text-white tracking-tight border-b-4 border-gold pb-1.5 w-fit">
+              {t('checklist')}
+            </h2>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-200/85 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-stone-300/80 dark:border-slate-700">
+              <Eye className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+              {tSpread('previewBadge')}
+            </span>
+          </div>
+
+          {pages.length > 0 ? (
+            <AlbumPageSpread
+              pages={spreadPages}
+              activePageId={resolvedActivePageId}
+              onPageChange={setActivePageId}
+              sectionLabel={tSpread('sectionChecklist')}
+            >
+              {activePage && (activePage.slots?.length ?? 0) > 0 ? (
+                <div className={STICKER_GRID_CLASS}>
+                  {activePage.slots.map((slot) => (
+                    <StickerSlotCard
+                      key={slot.id}
+                      mode="preview"
+                      slot={slot}
+                      itemSchema={template.item_schema}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="py-10 text-center text-sm text-stone-500 dark:text-slate-400">
+                  <FileText className="w-10 h-10 text-stone-400 dark:text-slate-600 mx-auto mb-2" />
+                </div>
+              )}
+            </AlbumPageSpread>
+          ) : (
+            <ModernCard>
+              <ModernCardContent className="p-8 text-center">
+                <FileText className="w-12 h-12 text-gray-400 dark:text-gray-600 mx-auto mb-3" />
+              </ModernCardContent>
+            </ModernCard>
+          )}
         </div>
       </div>
     </div>

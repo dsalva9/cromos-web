@@ -26,8 +26,15 @@ export const QUERY_KEYS = {
     listingsAll: () => ['listings'] as const,
 
     /* ─── templates ─── */
-    templates: (search: string, sortBy: string, countryCode?: string) =>
-        ['templates', { search, sortBy, countryCode }] as const,
+    templates: (
+        search: string,
+        sortBy: string,
+        countryCode?: string | null,
+        originFilter?: string
+    ) =>
+        ['templates', { search, sortBy, countryCode: countryCode ?? undefined, originFilter }] as const,
+    templateCounts: (search: string, countryCode?: string | null) =>
+        ['templates', 'counts', { search, countryCode: countryCode ?? undefined }] as const,
     templatesAll: () => ['templates'] as const,
 
     /* ─── user collections ─── */

@@ -2,7 +2,10 @@ import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { siteConfig } from '@/config/site';
 import { routing } from '@/i18n/routing';
-import { getPublicTemplates } from '@/lib/templates/server-templates';
+import {
+  getPublicTemplates,
+  getPublicTemplateCounts,
+} from '@/lib/templates/server-templates';
 import { PublicAlbumsContent } from '@/components/albums/PublicAlbumsContent';
 
 export const revalidate = 60;
@@ -40,7 +43,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AlbumesPage({ params }: Props) {
   const { locale } = await params;
   const t = await getTranslations('albumes');
-  const initialTemplates = await getPublicTemplates({ limit: 18, sortBy: 'recent' });
+  const [initialTemplates, initialCounts] = await Promise.all([
+    getPublicTemplates({ limit: 18, sortBy: 'recent', isFeatured: true }),
+    getPublicTemplateCounts(),
+  ]);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -61,7 +67,10 @@ export default async function AlbumesPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PublicAlbumsContent initialTemplates={initialTemplates} />
+      <PublicAlbumsContent
+        initialTemplates={initialTemplates}
+        initialCounts={initialCounts}
+      />
     </>
   );
 }

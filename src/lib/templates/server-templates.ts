@@ -5,6 +5,14 @@ import { logger } from '@/lib/logger';
 import { isTransientNetworkError } from '@/lib/supabase/notifications';
 import type { ItemFieldDefinition } from '@/types/v1.6.0';
 
+export type TemplateOriginFilter = 'official' | 'community' | 'all';
+
+export interface PublicTemplateCounts {
+    official: number;
+    community: number;
+    total: number;
+}
+
 export interface Template {
     id: number;
     author_id: string;
@@ -20,28 +28,29 @@ export interface Template {
     created_at: string;
     deleted_at?: string | null;
     is_featured?: boolean;
+    country_code?: string;
     slug?: string;
 }
 
-interface GetTemplatesParams {
+export interface GetTemplatesParams {
     search?: string;
     sortBy?: 'recent' | 'rating' | 'popular';
     limit?: number;
     offset?: number;
+    countryCode?: string | null;
+    isFeatured?: boolean | null;
 }
 
-export async function getPublicTemplates(params: GetTemplatesParams = {}) {
-    const {
-        search = '',
-        sortBy = 'recent',
-        limit = 12,
-        offset = 0
-    } = params;
+const EMPTY_COUNTS: PublicTemplateCounts = {
+    official: 0,
+    community: 0,
+    total: 0,
+};
 
-    // Create a Supabase client for the server environment
+async function createTemplatesServerClient() {
     const cookieStore = await cookies();
 
-    const supabase = createServerClient(
+    return createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         {
@@ -70,26 +79,42 @@ export async function getPublicTemplates(params: GetTemplatesParams = {}) {
             },
         }
     );
+}
+
+export async function getPublicTemplates(params: GetTemplatesParams = {}) {
+    const {
+        search = '',
+        sortBy = 'recent',
+        limit = 12,
+        offset = 0,
+        countryCode,
+        isFeatured = null,
+    } = params;
+
+    const supabase = await createTemplatesServerClient();
 
     try {
-        // Check if user is logged in and get their country for sort priority
-        let userCountryCode: string | null = null;
-        const { data: { session } } = await supabase.auth.getSession();
+        // Resolve country for sort priority unless explicitly provided by caller
+        let userCountryCode: string | null = countryCode ?? null;
 
-        if (session?.user) {
-            const { data: profile } = await supabase
-                .from('profiles')
-                .select('country_code')
-                .eq('id', session.user.id)
-                .single();
+        if (countryCode === undefined) {
+            const { data: { session } } = await supabase.auth.getSession();
 
-            if (profile?.country_code) {
-                // Check feature flag before applying country sort
-                const { data: flagResult } = await supabase.rpc('check_feature_flag', {
-                    p_flag_id: 'multi_country',
-                });
-                if (flagResult === true) {
-                    userCountryCode = profile.country_code;
+            if (session?.user) {
+                const { data: profile } = await supabase
+                    .from('profiles')
+                    .select('country_code')
+                    .eq('id', session.user.id)
+                    .single();
+
+                if (profile?.country_code) {
+                    // Check feature flag before applying country sort
+                    const { data: flagResult } = await supabase.rpc('check_feature_flag', {
+                        p_flag_id: 'multi_country',
+                    });
+                    if (flagResult === true) {
+                        userCountryCode = profile.country_code;
+                    }
                 }
             }
         }
@@ -101,7 +126,8 @@ export async function getPublicTemplates(params: GetTemplatesParams = {}) {
                 p_offset: offset,
                 p_search: search || null,
                 p_sort_by: sortBy,
-                p_country_code: userCountryCode ?? null,
+                p_country_code: userCountryCode,
+                p_is_featured: isFeatured ?? null,
             }
         );
 
@@ -122,6 +148,50 @@ export async function getPublicTemplates(params: GetTemplatesParams = {}) {
             logger.error('Exception fetching public templates on server:', error);
         }
         return [];
+    }
+}
+
+export async function getPublicTemplateCounts(
+    search?: string,
+    countryCode?: string | null
+): Promise<PublicTemplateCounts> {
+    const supabase = await createTemplatesServerClient();
+
+    try {
+        const { data, error } = await supabase.rpc(
+            'get_public_template_counts',
+            {
+                p_search: search || null,
+                p_country_code: countryCode ?? null,
+            }
+        );
+
+        if (error) {
+            if (isTransientNetworkError(error)) {
+                logger.warnLocal('Transient network error fetching public template counts on server:', error);
+            } else {
+                logger.error('Error fetching public template counts on server:', error);
+            }
+            return { ...EMPTY_COUNTS };
+        }
+
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row) {
+            return { ...EMPTY_COUNTS };
+        }
+
+        return {
+            official: Number(row.official_count ?? 0),
+            community: Number(row.community_count ?? 0),
+            total: Number(row.total_count ?? 0),
+        };
+    } catch (error) {
+        if (isTransientNetworkError(error)) {
+            logger.warnLocal('Transient network error fetching public template counts on server:', error);
+        } else {
+            logger.error('Exception fetching public template counts on server:', error);
+        }
+        return { ...EMPTY_COUNTS };
     }
 }
 

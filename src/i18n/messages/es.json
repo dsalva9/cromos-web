@@ -564,7 +564,12 @@
       "sortLabel": "Ordenar por",
       "sortRecent": "Más recientes",
       "sortRating": "Mejor valoradas",
-      "sortPopular": "Más populares"
+      "sortPopular": "Más populares",
+      "officialTab": "Oficiales",
+      "communityTab": "Comunidad",
+      "allTab": "Todas",
+      "officialHelperBanner": "Plantillas oficiales gestionadas por CambioCromos · Estándar verificado para Matches automáticos",
+      "communityHelperBanner": "Colecciones creadas por la comunidad · Los Matches automáticos solo conectan a usuarios con la misma plantilla"
     },
     "dynamicFields": {
       "enterField": "Ingresar {field}",
@@ -1034,6 +1039,22 @@
       "destructiveConfirmDesc": "Vas a eliminar {pages} página(s) y {slots} cromo(s) que ya existían en esta plantilla ({copies} coleccionistas la siguen). El progreso guardado en los cromos eliminados se perderá. Los demás cromos no se verán afectados.",
       "destructiveConfirmCancel": "Cancelar",
       "destructiveConfirmProceed": "Guardar cambios igualmente"
+    },
+    "albumSpread": {
+      "sectionAlbum": "Sección del álbum",
+      "sectionChecklist": "Checklist oficial",
+      "pageCounter": "Pág. {current} / {total}",
+      "spacesCount": "{count} espacios",
+      "emptySpaceWatermark": "Espacio cromo",
+      "foilWatermark": "Brillo · Foil",
+      "variantLabel": "Variante {variant}",
+      "ownedStamp": "Tengo",
+      "dupesStamp": "×{count} repes",
+      "publishDupe": "Publicar repe",
+      "viewListing": "Ver anuncio",
+      "inMarketplaceShort": "En venta",
+      "usersWithDupeShort": "Con repe",
+      "previewBadge": "Vista previa · Solo lectura"
     }
   },
   "albumes": {

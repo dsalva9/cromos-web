@@ -1,11 +1,19 @@
 import { useMemo, useCallback, useState, useEffect } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { QUERY_KEYS } from '@/lib/queryKeys';
 
-interface Template {
+export type TemplateOriginFilter = 'official' | 'community' | 'all';
+
+export interface PublicTemplateCounts {
+  official: number;
+  community: number;
+  total: number;
+}
+
+export interface Template {
   id: number;
   author_id: string;
   author_nickname: string;
@@ -18,35 +26,51 @@ interface Template {
   pages_count: number;
   total_slots?: number;
   created_at: string;
+  deleted_at?: string | null;
   is_featured?: boolean;
   country_code?: string;
+  slug?: string;
 }
 
 interface UseTemplatesParams {
   search?: string;
   sortBy?: 'recent' | 'rating' | 'popular';
+  originFilter?: TemplateOriginFilter;
   limit?: number;
+  countryCode?: string | null;
   initialData?: Template[];
+  initialOrigin?: TemplateOriginFilter;
+  initialCounts?: PublicTemplateCounts | null;
 }
 
 /**
- * Hook for fetching and managing template listings with pagination.
+ * Hook for fetching and managing template listings with pagination and origin counts.
  *
- * Powered by React Query (`useInfiniteQuery`) — provides automatic caching,
+ * Powered by React Query (`useInfiniteQuery` + `useQuery`) — provides automatic caching,
  * deduplication, stale-while-revalidate, and background refetching.
+ *
+ * `originFilter` defaults to `'all'` to keep existing callers (e.g. Home `AlbumsShowcase`)
+ * backwards-compatible; catalog pages (`/templates`, `/albumes`) pass `originFilter`
+ * defaulting to `'official'`.
  *
  * Search input is debounced by 250ms to avoid excessive API calls.
  */
 export function useTemplates({
   search = '',
   sortBy = 'recent',
+  originFilter = 'all',
   limit = 12,
+  countryCode,
   initialData,
+  initialOrigin = 'official',
+  initialCounts,
 }: UseTemplatesParams = {}) {
   const supabase = useSupabaseClient();
   const { profile } = useProfileCompletion();
   const { enabled: multiCountryEnabled } = useFeatureFlag('multi_country');
-  const countryCode = multiCountryEnabled ? (profile?.country_code ?? 'ES') : undefined;
+  const profileCountryCode = multiCountryEnabled ? (profile?.country_code ?? 'ES') : undefined;
+  const effectiveCountryCode =
+    countryCode !== undefined ? (countryCode ?? undefined) : profileCountryCode;
 
   // Debounce search input by 250ms
   const [deferredSearch, setDeferredSearch] = useState(search);
@@ -58,9 +82,28 @@ export function useTemplates({
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Only use initialData when filters are at their defaults
-  const isDefaultQuery = deferredSearch === '' && sortBy === 'recent';
-  const effectiveInitialData = isDefaultQuery && initialData && initialData.length > 0
+  const pIsFeatured =
+    originFilter === 'official'
+      ? true
+      : originFilter === 'community'
+        ? false
+        : null;
+
+  // Only hydrate from SSR initialData when filters match the SSR defaults
+  // and the provided items match the active origin filter.
+  const initialDataMatchesOrigin =
+    Boolean(initialData && initialData.length > 0) &&
+    originFilter === initialOrigin &&
+    (originFilter === 'all' ||
+      (originFilter === 'official' &&
+        initialData!.every((template) => template.is_featured === true)) ||
+      (originFilter === 'community' &&
+        initialData!.every((template) => !template.is_featured)));
+
+  const isDefaultQuery =
+    deferredSearch === '' && sortBy === 'recent' && initialDataMatchesOrigin;
+
+  const effectiveInitialData = isDefaultQuery && initialData
     ? { initialData: { pages: [initialData], pageParams: [0] } }
     : {};
 
@@ -73,16 +116,22 @@ export function useTemplates({
     fetchNextPage,
     refetch,
   } = useInfiniteQuery({
-    queryKey: QUERY_KEYS.templates(deferredSearch, sortBy, countryCode),
+    queryKey: QUERY_KEYS.templates(
+      deferredSearch,
+      sortBy,
+      effectiveCountryCode,
+      originFilter
+    ),
     queryFn: async ({ pageParam = 0 }) => {
       const { data, error: rpcError } = await supabase.rpc(
         'list_public_templates',
         {
           p_limit: limit,
           p_offset: pageParam,
-          p_search: deferredSearch || undefined,
+          p_search: deferredSearch || null,
           p_sort_by: sortBy,
-          p_country_code: countryCode ?? undefined,
+          p_country_code: effectiveCountryCode ?? null,
+          p_is_featured: pIsFeatured,
         }
       );
 
@@ -98,11 +147,52 @@ export function useTemplates({
     ...effectiveInitialData,
   });
 
+  // Fetch official / community / total counts keyed only on search + countryCode
+  // (never refetched on pagination loadMore, sortBy changes, or tab switches).
+  const {
+    data: countsData,
+    refetch: refetchCounts,
+  } = useQuery<PublicTemplateCounts | null>({
+    queryKey: QUERY_KEYS.templateCounts(deferredSearch, effectiveCountryCode),
+    queryFn: async () => {
+      const { data: rpcData, error: rpcError } = await supabase.rpc(
+        'get_public_template_counts',
+        {
+          p_search: deferredSearch || null,
+          p_country_code: effectiveCountryCode ?? null,
+        }
+      );
+
+      if (rpcError) throw rpcError;
+
+      const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+      if (!row) {
+        return { official: 0, community: 0, total: 0 };
+      }
+
+      return {
+        official: Number(row.official_count ?? 0),
+        community: Number(row.community_count ?? 0),
+        total: Number(row.total_count ?? 0),
+      };
+    },
+    placeholderData: (previousData) => previousData,
+    ...(deferredSearch === '' && initialCounts && initialCounts.total > 0
+      ? { initialData: initialCounts }
+      : {}),
+  });
+
   // Flatten all pages into a single array
   const templates = useMemo(
     () => data?.pages.flat() ?? [],
     [data]
   );
+
+  const counts: PublicTemplateCounts | null =
+    countsData ??
+    (deferredSearch === '' && initialCounts && initialCounts.total > 0
+      ? initialCounts
+      : null);
 
   const loading = isLoading || isFetchingNextPage;
   const error = queryError
@@ -116,12 +206,18 @@ export function useTemplates({
     }
   }, [loading, hasMore, fetchNextPage]);
 
+  const handleRefetch = useCallback(() => {
+    refetch();
+    refetchCounts();
+  }, [refetch, refetchCounts]);
+
   return {
     templates,
+    counts,
     loading,
     error,
     hasMore,
     loadMore,
-    refetch: () => { refetch(); },
+    refetch: handleRefetch,
   };
 }

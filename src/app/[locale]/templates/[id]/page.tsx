@@ -26,13 +26,20 @@ import {
   Trash2,
   ShieldCheck,
   Info,
+  Eye,
 } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { toast } from 'sonner';
 import { createRipple } from '@/lib/animations';
 import { TemplateRatingSummary } from '@/components/templates/TemplateRatingSummary';
 import { TemplateRatingDialog } from '@/components/templates/TemplateRatingDialog';
 import { TemplateReviewList } from '@/components/templates/TemplateReviewList';
+import {
+  AlbumPageSpread,
+  STICKER_GRID_CLASS,
+  type AlbumSpreadPageTab,
+} from '@/components/templates/AlbumPageSpread';
+import { StickerSlotCard } from '@/components/templates/StickerSlotCard';
 import { ReportButton } from '@/components/social/ReportButton';
 import {
   Dialog,
@@ -53,6 +60,7 @@ export default function TemplateDetailsPage() {
   const { isAdmin } = useProfileCompletion();
   const tDetail = useTranslations('templates.detail');
   const tCard = useTranslations('templates.card');
+  const tSpread = useTranslations('templates.albumSpread');
   const templateId = params.id as string;
 
   const { data, loading, error } = useTemplateDetails(templateId);
@@ -78,6 +86,7 @@ export default function TemplateDetailsPage() {
   const [deleting, setDeleting] = useState(false);
   const [isAuthor, setIsAuthor] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [activePageId, setActivePageId] = useState<string>('');
   const ratingSectionRef = useRef<HTMLDivElement | null>(null);
 
   // Check if user is author
@@ -88,6 +97,36 @@ export default function TemplateDetailsPage() {
     };
     checkAuthor();
   }, [getIsAuthor]);
+
+  const pages = useMemo(() => data?.pages ?? [], [data?.pages]);
+
+  const resolvedActivePageId = useMemo(() => {
+    if (pages.length === 0) return '';
+    if (activePageId && pages.some((p) => String(p.id) === activePageId)) {
+      return activePageId;
+    }
+    return String(pages[0].id);
+  }, [pages, activePageId]);
+
+  const spreadPages: AlbumSpreadPageTab[] = useMemo(
+    () =>
+      pages.map((page) => ({
+        id: page.id,
+        pageNumber: page.page_number,
+        title: page.title,
+        type: page.type,
+        totalCount: page.slots?.length ?? page.slots_count ?? 0,
+      })),
+    [pages]
+  );
+
+  const activePage = useMemo(
+    () =>
+      pages.find((p) => String(p.id) === resolvedActivePageId) ??
+      pages[0] ??
+      null,
+    [pages, resolvedActivePageId]
+  );
 
   const scrollToRatings = () => {
     if (ratingSectionRef.current) {
@@ -128,7 +167,6 @@ export default function TemplateDetailsPage() {
 
   const handleRatingSubmit = async (rating: number, comment?: string) => {
     if (myRating) {
-      // Get the rating ID from the ratings list
       const userRatingObj = ratings.find(r => r.user_id === user?.id);
       if (userRatingObj) {
         await updateRating(String(userRatingObj.id), rating, comment);
@@ -164,7 +202,7 @@ export default function TemplateDetailsPage() {
       <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="w-12 h-12 text-gold animate-spin" />
-          <p className="text-slate-400">Cargando colección...</p>
+          <p className="text-slate-600 dark:text-slate-400">Cargando colección...</p>
         </div>
       </div>
     );
@@ -176,15 +214,15 @@ export default function TemplateDetailsPage() {
         <ModernCard className="max-w-md w-full">
           <ModernCardContent className="p-8 text-center space-y-4">
             <AlertCircle className="w-16 h-16 text-red-500 mx-auto" />
-            <h2 className="text-xl font-bold text-white">Error</h2>
-            <p className="text-slate-400">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Error</h2>
+            <p className="text-slate-600 dark:text-slate-400">
               {error?.message || 'No se pudo cargar la colección'}
             </p>
-            <p className="text-slate-400">
+            <p className="text-slate-600 dark:text-slate-400">
               Por favor contacta con{' '}
               <a
                 href={getSupportMailtoUrl()}
-                className="text-gold hover:text-yellow-400 underline"
+                className="text-amber-700 dark:text-gold hover:text-amber-800 dark:hover:text-yellow-400 underline"
               >
                 soporte@cambiocromos.com
               </a>
@@ -201,7 +239,7 @@ export default function TemplateDetailsPage() {
     );
   }
 
-  const { template, pages } = data;
+  const { template } = data;
   const totalSlots = pages.reduce((sum, page) => sum + page.slots_count, 0);
   const isOfficial = template.is_featured === true;
   const effectiveIsAuthor = isAuthor || (Boolean(user?.id) && template.author_id === user?.id);
@@ -213,7 +251,7 @@ export default function TemplateDetailsPage() {
         <div className="mb-6">
           <Link
             href="/templates"
-            className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-4"
+            className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors mb-4 font-medium"
           >
             <ArrowLeft className="w-4 h-4" />
             Volver a Colecciones
@@ -289,7 +327,7 @@ export default function TemplateDetailsPage() {
                       )}
                     </div>
                     {template.description && (
-                      <p className="text-slate-400">{template.description}</p>
+                      <p className="text-slate-600 dark:text-slate-400">{template.description}</p>
                     )}
                   </div>
 
@@ -298,21 +336,21 @@ export default function TemplateDetailsPage() {
                       type="button"
                       onClick={scrollToRatings}
                       aria-label="Ir a la sección de valoraciones"
-                      className="flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded"
+                      className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded"
                     >
                       <Star className="h-5 w-5 fill-gold text-gold" />
-                      <span className="font-bold text-white text-base">
+                      <span className="font-bold text-gray-900 dark:text-white text-base">
                         {template.rating_avg.toFixed(1)}
                       </span>
                       <span>({template.rating_count})</span>
                     </button>
 
-                    <div className="flex items-center gap-1.5 text-slate-400">
+                    <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                       <Copy className="h-5 w-5" />
                       <span>{template.copies_count} copias</span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-slate-400">
+                    <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                       <FileText className="h-5 w-5" />
                       <span>
                         {pages.length} páginas - {totalSlots} cromos
@@ -320,15 +358,15 @@ export default function TemplateDetailsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 text-slate-400">
-                    <div className="w-6 h-6 rounded-full bg-slate-700 flex items-center justify-center">
+                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center">
                       <User className="h-4 w-4" />
                     </div>
                     <span>
                       por{' '}
                       <Link
                         href={`/users/${template.author_id}`}
-                        className="text-gold hover:text-gold-light transition-colors underline"
+                        className="text-amber-700 dark:text-gold hover:text-amber-800 dark:hover:text-gold-light transition-colors underline font-medium"
                       >
                         {template.author_nickname}
                       </Link>
@@ -348,7 +386,7 @@ export default function TemplateDetailsPage() {
                     <h3 className="text-lg font-bold text-gray-900 dark:text-white">
                       Gestionar Colección
                     </h3>
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       Esta es tu colección. Puedes editarla o eliminarla.
                     </p>
                   </div>
@@ -379,7 +417,7 @@ export default function TemplateDetailsPage() {
                     <h3 className="text-lg font-bold text-gray-900 dark:text-white">
                       ¿Quieres esta colección?
                     </h3>
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       Copia esta colección a tu cuenta y comienza a
                       completarla
                     </p>
@@ -435,14 +473,14 @@ export default function TemplateDetailsPage() {
                 </>
               )}
 
-              <div className="pt-4 border-t border-slate-700 space-y-2 text-sm text-slate-400">
+              <div className="pt-4 border-t border-gray-200 dark:border-slate-700 space-y-2 text-sm text-slate-600 dark:text-slate-400">
                 <div className="flex justify-between">
                   <span>Páginas totales:</span>
-                  <span className="text-white font-medium">{pages.length}</span>
+                  <span className="text-gray-900 dark:text-white font-semibold">{pages.length}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Cromos totales:</span>
-                  <span className="text-white font-medium">{totalSlots}</span>
+                  <span className="text-gray-900 dark:text-white font-semibold">{totalSlots}</span>
                 </div>
               </div>
             </ModernCardContent>
@@ -476,96 +514,52 @@ export default function TemplateDetailsPage() {
           </div>
         ) : null}
 
-        {/* Pages Outline */}
+        {/* Concepto A Read-Only Album Spread Preview */}
         <div className="space-y-4 mb-12">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Contenido de la Colección</h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {pages.map(page => (
-              <ModernCard key={page.id} className="hover:border-gold/50 transition-colors">
-                <ModernCardContent className="p-4">
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs font-bold text-gold bg-gold/10 px-2 py-0.5 rounded">
-                            Pagina {page.page_number}
-                          </span>
-                          <span className="text-xs font-medium text-slate-500 bg-slate-700 px-2 py-0.5 rounded capitalize">
-                            {page.type}
-                          </span>
-                        </div>
-                        <h3 className="font-bold text-gray-900 dark:text-white">{page.title}</h3>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-slate-400">Cromos:</span>
-                      <span className="font-medium text-gray-900 dark:text-white">{page.slots_count}</span>
-                    </div>
-
-                    {/* Slots list */}
-                    <div className="pt-2 border-t border-slate-700">
-                      <div className="space-y-2">
-                        {page.slots.map(slot => (
-                          <div key={slot.id} className="bg-gray-100 dark:bg-slate-800/50 rounded-lg p-2">
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="text-slate-500 font-mono text-xs font-bold">#{slot.slot_number}</span>
-                              {slot.label && (
-                                <span
-                                  className={
-                                    slot.is_special ? 'text-yellow-500 font-medium text-sm' : 'text-slate-300 text-sm font-medium'
-                                  }
-                                >
-                                  {slot.label}
-                                </span>
-                              )}
-                              {slot.is_special && (
-                                <span className="text-[10px] bg-yellow-500/20 text-yellow-500 px-1.5 py-0.5 rounded ml-auto">
-                                  ESPECIAL
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Custom fields data */}
-                            {template.item_schema && template.item_schema.length > 0 && slot.data && Object.keys(slot.data).length > 0 && (
-                              <div className="mt-1.5 space-y-0.5 pl-2 border-l-2 border-gray-200 dark:border-slate-700">
-                                {template.item_schema.map(field => {
-                                  const value = slot.data[field.name];
-                                  if (value === undefined || value === null || value === '') return null;
-                                  return (
-                                    <div key={field.name} className="flex gap-2 text-[11px]">
-                                      <span className="text-slate-500 font-medium">{field.name}:</span>
-                                      <span className="text-slate-300">{String(value)}</span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {/* Panini metadata */}
-                            {(slot.slot_variant || slot.global_number) && (
-                              <div className="mt-1 text-[10px] text-slate-500 italic">
-                                {slot.slot_variant && <>Variante: {slot.slot_variant}</>}
-                                {slot.slot_variant && slot.global_number && <> • </>}
-                                {slot.global_number && <>Global #{slot.global_number}</>}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </ModernCardContent>
-              </ModernCard>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-2xl font-black uppercase tracking-tight text-gray-900 dark:text-white">
+                Contenido de la Colección
+              </h2>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-200/85 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-stone-300/80 dark:border-slate-700">
+                <Eye className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+                {tSpread('previewBadge')}
+              </span>
+            </div>
           </div>
 
-          {pages.length === 0 && (
+          {pages.length > 0 ? (
+            <AlbumPageSpread
+              pages={spreadPages}
+              activePageId={resolvedActivePageId}
+              onPageChange={setActivePageId}
+              sectionLabel={tSpread('sectionChecklist')}
+            >
+              {activePage && (activePage.slots?.length ?? 0) > 0 ? (
+                <div className={STICKER_GRID_CLASS}>
+                  {activePage.slots.map((slot) => (
+                    <StickerSlotCard
+                      key={slot.id}
+                      mode="preview"
+                      slot={slot}
+                      itemSchema={template.item_schema}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="py-10 text-center">
+                  <FileText className="w-10 h-10 text-stone-400 dark:text-slate-600 mx-auto mb-2" />
+                  <p className="text-sm text-stone-500 dark:text-slate-400">
+                    Esta página aún no tiene cromos
+                  </p>
+                </div>
+              )}
+            </AlbumPageSpread>
+          ) : (
             <ModernCard>
               <ModernCardContent className="p-8 text-center">
-                <FileText className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-                <p className="text-slate-400">Esta colección aún no tiene páginas</p>
+                <FileText className="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto mb-3" />
+                <p className="text-slate-600 dark:text-slate-400">Esta colección aún no tiene páginas</p>
               </ModernCardContent>
             </ModernCard>
           )}
@@ -587,11 +581,11 @@ export default function TemplateDetailsPage() {
                 <div className="space-y-6">
                   {/* No ratings yet - show call to action */}
                   <div className="text-center py-8">
-                    <Star className="h-16 w-16 text-slate-600 mx-auto mb-4" />
+                    <Star className="h-16 w-16 text-slate-400 dark:text-slate-600 mx-auto mb-4" />
                     <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
                       Esta colección aún no tiene valoraciones
                     </h3>
-                    <p className="text-slate-400 mb-6">
+                    <p className="text-slate-600 dark:text-slate-400 mb-6">
                       ¡Sé el primero en valorar esta colección!
                     </p>
                     {!effectiveIsAuthor && (
@@ -604,7 +598,7 @@ export default function TemplateDetailsPage() {
                       </Button>
                     )}
                     {effectiveIsAuthor && (
-                      <div className="text-sm text-slate-400 bg-slate-800 px-4 py-3 rounded-lg border border-slate-700 inline-block">
+                      <div className="text-sm text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 inline-block">
                         No puedes valorar tus propias colecciones
                       </div>
                     )}

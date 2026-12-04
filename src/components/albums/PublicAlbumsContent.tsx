@@ -1,30 +1,84 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import Link from '@/components/ui/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlbumShowcaseCard } from '@/components/home/AlbumShowcaseCard';
-import { useTemplates } from '@/hooks/templates/useTemplates';
+import { TemplateCardSkeleton } from '@/components/skeletons/TemplateCardSkeleton';
+import {
+  OfficialFilterToggle,
+  OfficialFilterHelperBanner,
+} from '@/components/templates/OfficialFilterToggle';
+import {
+  useTemplates,
+  type TemplateOriginFilter,
+  type PublicTemplateCounts,
+} from '@/hooks/templates/useTemplates';
 import { Template } from '@/lib/templates/server-templates';
 import { Search, ArrowRight, Loader2 } from 'lucide-react';
 
 interface PublicAlbumsContentProps {
   initialTemplates: Template[];
+  initialCounts?: PublicTemplateCounts | null;
 }
 
-export function PublicAlbumsContent({ initialTemplates }: PublicAlbumsContentProps) {
+function parseOriginTab(param: string | null): TemplateOriginFilter {
+  if (param === 'official' || param === 'community' || param === 'all') {
+    return param;
+  }
+  return 'official';
+}
+
+export function PublicAlbumsContent({
+  initialTemplates,
+  initialCounts = null,
+}: PublicAlbumsContentProps) {
   const t = useTranslations('albumes');
+  const tTemplates = useTranslations('templates');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'recent' | 'popular' | 'rating'>('recent');
+  const [originFilter, setOriginFilter] = useState<TemplateOriginFilter>('official');
 
-  const { templates, loading, hasMore, loadMore } = useTemplates({
+  // Support optional ?tab=official|community|all deep-linking without SSR Suspense bailout
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      setOriginFilter(parseOriginTab(tab));
+    };
+
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
+
+  const handleOriginFilterChange = useCallback((next: TemplateOriginFilter) => {
+    setOriginFilter(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (next === 'official') {
+        url.searchParams.delete('tab');
+      } else {
+        url.searchParams.set('tab', next);
+      }
+      window.history.replaceState(window.history.state, '', url.toString());
+    }
+  }, []);
+
+  const { templates, loading, hasMore, loadMore, counts } = useTemplates({
     search,
     sortBy,
+    originFilter,
     limit: 18,
     initialData: initialTemplates,
+    initialOrigin: 'official',
+    initialCounts,
   });
+
+  const effectiveCounts =
+    counts ?? (search.trim() === '' ? initialCounts : null);
 
   const sortOptions: { value: 'recent' | 'popular' | 'rating'; label: string }[] = [
     { value: 'recent', label: t('filters.sortRecent') },
@@ -45,36 +99,61 @@ export function PublicAlbumsContent({ initialTemplates }: PublicAlbumsContentPro
           </p>
         </div>
 
-        {/* Search & Filters */}
-        <div className="max-w-4xl mx-auto mb-8 space-y-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <Input
-              type="text"
-              placeholder={t('filters.searchPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 h-12 text-base border-2 border-gray-200 dark:border-gray-700 rounded-xl"
-            />
+        {/* Concepto A Unified Filter Toolbar */}
+        <div className="max-w-6xl mx-auto mb-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/90 p-3.5 sm:p-4 shadow-sm space-y-3">
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+            <div className="shrink-0">
+              <OfficialFilterToggle
+                value={originFilter}
+                onChange={handleOriginFilterChange}
+                counts={effectiveCounts}
+                showHelperBanner={false}
+              />
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 xl:max-w-2xl xl:justify-end">
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 dark:text-gray-400" />
+                <Input
+                  type="text"
+                  placeholder={t('filters.searchPlaceholder')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-10 text-sm bg-white dark:bg-gray-800 border-2 border-gray-900 dark:border-gray-600 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 rounded-xl"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {sortOptions.map((option) => (
+                  <Button
+                    key={option.value}
+                    variant={sortBy === option.value ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setSortBy(option.value)}
+                    className={
+                      sortBy === option.value
+                        ? 'h-10 bg-gold text-black hover:bg-gold-light font-bold border-2 border-black rounded-xl'
+                        : 'h-10 border-2 border-gray-200 dark:border-gray-700 font-medium rounded-xl'
+                    }
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="flex gap-2">
-            {sortOptions.map((option) => (
-              <Button
-                key={option.value}
-                variant={sortBy === option.value ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setSortBy(option.value)}
-                className={sortBy === option.value
-                  ? 'bg-gold text-black hover:bg-gold-light font-bold border-2 border-black'
-                  : 'border-2 border-gray-200 dark:border-gray-700 font-medium'
-                }
-              >
-                {option.label}
-              </Button>
+          <OfficialFilterHelperBanner value={originFilter} />
+        </div>
+
+        {/* Loading Skeletons */}
+        {loading && templates.length === 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <TemplateCardSkeleton key={i} />
             ))}
           </div>
-        </div>
+        )}
 
         {/* Grid */}
         {templates.length > 0 ? (
@@ -110,7 +189,9 @@ export function PublicAlbumsContent({ initialTemplates }: PublicAlbumsContentPro
               {loading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}
-              {loading ? 'Cargando...' : 'Cargar más'}
+              {loading
+                ? tTemplates('reviewList.loading')
+                : tTemplates('index.buttons.loadMore')}
             </Button>
           </div>
         )}

@@ -5161,6 +5161,17 @@ export type Database = {
         Args: { p_other_user_id: string; p_template_id?: number }
         Returns: Json
       }
+      get_public_template_counts: {
+        Args: {
+          p_country_code?: string | null
+          p_search?: string | null
+        }
+        Returns: {
+          community_count: number
+          official_count: number
+          total_count: number
+        }[]
+      }
       get_random_email_affiliate: {
         Args: never
         Returns: {
@@ -5624,10 +5635,11 @@ export type Database = {
       }
       list_public_templates: {
         Args: {
-          p_country_code?: string
+          p_country_code?: string | null
+          p_is_featured?: boolean | null
           p_limit?: number
           p_offset?: number
-          p_search?: string
+          p_search?: string | null
           p_sort_by?: string
         }
         Returns: {

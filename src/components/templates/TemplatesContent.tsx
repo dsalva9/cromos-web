@@ -1,7 +1,11 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
-import { useTemplates } from '@/hooks/templates/useTemplates';
+import { useState, useCallback, useEffect } from 'react';
+import {
+    useTemplates,
+    type TemplateOriginFilter,
+    type PublicTemplateCounts,
+} from '@/hooks/templates/useTemplates';
 import { TemplateCard } from '@/components/templates/TemplateCard';
 import { TemplateFilters } from '@/components/templates/TemplateFilters';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -17,49 +21,85 @@ import { useTranslations } from 'next-intl';
 
 interface TemplatesContentProps {
     initialTemplates: Template[];
+    initialCounts?: PublicTemplateCounts | null;
 }
 
 type SortOption = 'recent' | 'rating' | 'popular';
 
-export function TemplatesContent({ initialTemplates }: TemplatesContentProps) {
+function parseOriginTab(param: string | null): TemplateOriginFilter {
+    if (param === 'official' || param === 'community' || param === 'all') {
+        return param;
+    }
+    return 'official';
+}
+
+export function TemplatesContent({
+    initialTemplates,
+    initialCounts = null,
+}: TemplatesContentProps) {
     const { user } = useUser();
     const searchParams = useSearchParams();
     const initialSearch = searchParams.get('search') || '';
+    const tabParam = searchParams.get('tab');
+
     const [searchQuery, setSearchQuery] = useState(initialSearch);
     const [sortBy, setSortBy] = useState<SortOption>('recent');
+    const [originFilter, setOriginFilter] = useState<TemplateOriginFilter>(() =>
+        parseOriginTab(tabParam)
+    );
     const t = useTranslations('templates');
 
-    // Pass server data as initialData - hook will skip initial fetch if filters are at defaults
+    // Keep state in sync if URL ?tab= changes externally (e.g. navigation / back)
+    useEffect(() => {
+        setOriginFilter(parseOriginTab(tabParam));
+    }, [tabParam]);
+
     const {
         templates: fetchedTemplates,
         loading,
         error,
         hasMore,
-        loadMore
+        loadMore,
+        counts,
     } = useTemplates({
         search: searchQuery,
         sortBy,
+        originFilter,
         limit: 12,
         initialData: initialTemplates,
+        initialOrigin: 'official',
+        initialCounts,
     });
 
-    // Simple handlers - hook manages all state now
-    const handleSearchChange = (value: string) => {
+    const effectiveCounts =
+        counts ?? (searchQuery.trim() === '' ? initialCounts : null);
+
+    const handleSearchChange = useCallback((value: string) => {
         setSearchQuery(value);
-    };
+    }, []);
 
-    const handleSortChange = (value: SortOption) => {
+    const handleSortChange = useCallback((value: SortOption) => {
         setSortBy(value);
-    };
+    }, []);
 
-    // Hook now initializes with server data, so just use fetchedTemplates directly
-    // It will have initialTemplates on first render, then update on filter changes
+    const handleOriginFilterChange = useCallback((next: TemplateOriginFilter) => {
+        setOriginFilter(next);
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            if (next === 'official') {
+                url.searchParams.delete('tab');
+            } else {
+                url.searchParams.set('tab', next);
+            }
+            window.history.replaceState(window.history.state, '', url.toString());
+        }
+    }, []);
 
     return (
         <>
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
                 <div>
-                    <h1 className="text-3xl lg:text-4xl font-bold uppercase text-gray-900 dark:text-white mb-2">
+                    <h1 className="text-3xl lg:text-4xl font-black uppercase tracking-tight text-gray-900 dark:text-white mb-1.5">
                         {t('index.title')}
                     </h1>
                     <p className="text-gray-600 dark:text-gray-400">
@@ -90,6 +130,9 @@ export function TemplatesContent({ initialTemplates }: TemplatesContentProps) {
                 onSearchChange={handleSearchChange}
                 sortBy={sortBy}
                 onSortChange={handleSortChange}
+                originFilter={originFilter}
+                onOriginFilterChange={handleOriginFilterChange}
+                counts={effectiveCounts}
             />
 
             <ContextualTip

@@ -72,6 +72,20 @@
   --slot-missing-btn-text: #6b7280;
   --slot-missing-btn-hover: #e5e7eb;
 
+  /* Concepto A — Classic Sticker Album Paper & Well tokens */
+  --album-paper: #faf7f0;
+  --album-paper-dot: rgba(120, 106, 82, 0.06);
+  --album-paper-border: rgba(17, 24, 39, 0.14);
+  --album-tab-inactive-bg: #efeae0;
+  --album-tab-inactive-hover: #f5f1e7;
+  --album-well-bg: #efeae0;
+  --album-well-border: #cfc5b3;
+  --album-well-tick: #948977;
+  --album-well-ink: #847967;
+  --album-foil-bg: linear-gradient(145deg, #f5ecff 0%, #fff7dc 52%, #e8ecff 100%);
+  --album-foil-border: #c4b5fd;
+  --album-foil-tick: #8b5cf6;
+
   /* Border & Interaction */
   --border: #e5e7eb;
   --border-hover: #d1d5db;
@@ -152,6 +166,25 @@
   --slot-missing-btn-bg: #374151;
   --slot-missing-btn-text: #9ca3af;
   --slot-missing-btn-hover: #4b5563;
+
+  /* Concepto A — Classic Sticker Album Paper & Well tokens (dark) */
+  --album-paper: #1a1916;
+  --album-paper-dot: rgba(214, 200, 170, 0.05);
+  --album-paper-border: rgba(148, 163, 184, 0.28);
+  --album-tab-inactive-bg: #1e212b;
+  --album-tab-inactive-hover: #282c3a;
+  --album-well-bg: #23211d;
+  --album-well-border: #4a453b;
+  --album-well-tick: #968b76;
+  --album-well-ink: #a89d89;
+  --album-foil-bg: linear-gradient(
+    145deg,
+    rgba(109, 40, 217, 0.28) 0%,
+    rgba(234, 179, 8, 0.16) 52%,
+    rgba(79, 70, 229, 0.28) 100%
+  );
+  --album-foil-border: rgba(167, 139, 250, 0.55);
+  --album-foil-tick: #a78bfa;
 
   /* Border & Interaction */
   --border: #374151;
@@ -333,4 +366,48 @@
 }
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Concepto A — Classic Sticker Album Spread & Sticker Well classes
+   ═══════════════════════════════════════════════════════════════ */
+.album-paper-sheet {
+  background-color: var(--album-paper);
+  background-image: radial-gradient(var(--album-paper-dot) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+.sticker-well-empty {
+  background-color: var(--album-well-bg);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.06);
+}
+
+.dark .sticker-well-empty {
+  box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.35);
+}
+
+.sticker-well-foil {
+  background-image: var(--album-foil-bg);
+  box-shadow: inset 0 1px 3px rgb(139 92 246 / 0.12);
+}
+
+.sticker-pasted-gloss {
+  background-image: linear-gradient(
+    125deg,
+    rgb(255 255 255 / 0.24) 0%,
+    rgb(255 255 255 / 0.07) 34%,
+    transparent 50%,
+    rgb(255 255 255 / 0.11) 100%
+  );
+}
+
+.sticker-pasted-foil-gloss {
+  background-image: linear-gradient(
+    130deg,
+    rgb(255 255 255 / 0.3) 0%,
+    rgb(253 224 71 / 0.16) 28%,
+    rgb(196 181 253 / 0.16) 54%,
+    transparent 70%,
+    rgb(255 255 255 / 0.16) 100%
+  );
 }

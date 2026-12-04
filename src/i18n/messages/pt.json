@@ -535,7 +535,12 @@
       "sortLabel": "Ordenar por",
       "sortRecent": "Mais recentes",
       "sortRating": "Melhor avaliados",
-      "sortPopular": "Mais populares"
+      "sortPopular": "Mais populares",
+      "officialTab": "Oficiais",
+      "communityTab": "Comunidade",
+      "allTab": "Todas",
+      "officialHelperBanner": "Modelos oficiais gerenciados pela CambioCromos · Padrão verificado para Matches automáticos",
+      "communityHelperBanner": "Coleções criadas pela comunidade · Os Matches automáticos conectam apenas usuários que usam o mesmo modelo"
     },
     "dynamicFields": {
       "enterField": "Inserir {field}",
@@ -1005,6 +1010,22 @@
       "destructiveConfirmDesc": "Você está prestes a remover {pages} página(s) e {slots} figurinha(s) que já existiam neste modelo ({copies} colecionadores o seguem). O progresso salvo nas figurinhas removidas será perdido. As demais não serão afetadas.",
       "destructiveConfirmCancel": "Cancelar",
       "destructiveConfirmProceed": "Salvar alterações mesmo assim"
+    },
+    "albumSpread": {
+      "sectionAlbum": "Seção do álbum",
+      "sectionChecklist": "Checklist oficial",
+      "pageCounter": "Pág. {current} / {total}",
+      "spacesCount": "{count} espaços",
+      "emptySpaceWatermark": "Espaço figurinha",
+      "foilWatermark": "Brilho · Foil",
+      "variantLabel": "Variante {variant}",
+      "ownedStamp": "Tenho",
+      "dupesStamp": "×{count} repetidas",
+      "publishDupe": "Publicar repetida",
+      "viewListing": "Ver anúncio",
+      "inMarketplaceShort": "À venda",
+      "usersWithDupeShort": "Com repetida",
+      "previewBadge": "Pré-visualização · Somente leitura"
     }
   },
   "albumes": {

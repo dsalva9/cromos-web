@@ -535,7 +535,12 @@
       "sortLabel": "Sort by",
       "sortRecent": "Most recent",
       "sortRating": "Best rated",
-      "sortPopular": "Most popular"
+      "sortPopular": "Most popular",
+      "officialTab": "Official",
+      "communityTab": "Community",
+      "allTab": "All",
+      "officialHelperBanner": "Official templates managed by CambioCromos · Verified standard for automatic Matches",
+      "communityHelperBanner": "Community-created collections · Automatic Matches only connect users who share the exact same template"
     },
     "dynamicFields": {
       "enterField": "Enter {field}",
@@ -1005,6 +1010,22 @@
       "destructiveConfirmDesc": "You are about to remove {pages} existing page(s) and {slots} existing sticker(s) from this template ({copies} collectors follow it). Saved progress on removed stickers will be lost. All other stickers remain unaffected.",
       "destructiveConfirmCancel": "Cancel",
       "destructiveConfirmProceed": "Save changes anyway"
+    },
+    "albumSpread": {
+      "sectionAlbum": "Album section",
+      "sectionChecklist": "Official checklist",
+      "pageCounter": "Page {current} / {total}",
+      "spacesCount": "{count} spaces",
+      "emptySpaceWatermark": "Sticker space",
+      "foilWatermark": "Shine · Foil",
+      "variantLabel": "Variant {variant}",
+      "ownedStamp": "Have",
+      "dupesStamp": "×{count} dupes",
+      "publishDupe": "Publish dupe",
+      "viewListing": "View listing",
+      "inMarketplaceShort": "For sale",
+      "usersWithDupeShort": "With dupe",
+      "previewBadge": "Preview · Read-only"
     }
   },
   "albumes": {
