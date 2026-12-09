@@ -2389,6 +2389,17 @@
     "installPrompt": "📲 ¡Para una mejor experiencia, instala la app CambioCromos!",
     "googlePlay": "Google Play",
     "installApp": "Instalar App",
+    "alreadyInstalled": "Ya instalada",
+    "installModal": {
+      "title": "Instalar CambioCromos",
+      "description": "Instala nuestra app en tu dispositivo para un acceso rápido y una mejor experiencia.",
+      "iosIntro": "Para instalar la app en tu iPhone o iPad:",
+      "iosStep1": "1. Pulsa el botón <strong>Compartir</strong> en la barra inferior de Safari.",
+      "iosStep2": "2. Selecciona <strong>\"Añadir a pantalla de inicio\"</strong>.",
+      "androidIntro": "Para instalar la app en tu dispositivo Android:",
+      "androidStep1": "1. Toca el menú de opciones (tres puntos) en la esquina superior derecha de Chrome.",
+      "androidStep2": "2. Selecciona <strong>\"Instalar aplicación\"</strong> o \"Añadir a pantalla de inicio\"."
+    },
     "iosInstructions": "Pulsa el botón Compartir <icon/> y selecciona \"Añadir a pantalla de inicio\"",
     "notifyPrompt": "Activa las notificaciones para no perderte mensajes ni ofertas de intercambio.",
     "activate": "Activar",
@@ -2747,7 +2758,7 @@
   },
   "blog": {
     "metadata": {
-      "title": "Blog | CambioCromos",
+      "title": "Blog",
       "description": "Artículos, consejos y novedades sobre el mundo del coleccionismo de cromos deportivos."
     },
     "index": {

@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates['x-default'] = `${siteConfig.url}/${routing.defaultLocale}/blog/${slug}`;
 
     return {
-        title: `${content.title} | ${siteConfig.name}`,
+        title: content.title,
         description: content.summary,
         alternates: {
             canonical: url,
@@ -100,12 +100,12 @@ export default async function BlogArticlePage({ params }: Props) {
                     {t('article.backToBlog')}
                 </Link>
 
-                <article className="blog-article">
+                <article>
                     <h1 className="text-2xl md:text-3xl font-black uppercase mb-4 text-gray-900 dark:text-white !leading-tight">
                         {content.title}
                     </h1>
 
-                    <div className="flex items-center gap-3 text-sm text-gray-400 dark:text-gray-500 mb-8">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-400 dark:text-gray-500 mb-8">
                         <time dateTime={article.publishedAt}>
                             {t('article.publishedOn')}{' '}
                             {new Date(article.publishedAt).toLocaleDateString(
@@ -113,11 +113,14 @@ export default async function BlogArticlePage({ params }: Props) {
                                 { year: 'numeric', month: 'long', day: 'numeric' }
                             )}
                         </time>
-                        <span>·</span>
+                        <span aria-hidden="true">·</span>
                         <span>{t('article.by')} {article.author}</span>
                     </div>
 
-                    <div dangerouslySetInnerHTML={{ __html: content.body }} />
+                    <div
+                        className="blog-article"
+                        dangerouslySetInnerHTML={{ __html: content.body }}
+                    />
 
                     <BlogArticleCTA />
                 </article>

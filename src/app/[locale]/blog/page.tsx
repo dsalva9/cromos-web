@@ -49,7 +49,7 @@ export default async function BlogIndexPage({ params }: Props) {
     const blogJsonLd = {
         '@context': 'https://schema.org',
         '@type': 'Blog',
-        name: t('metadata.title'),
+        name: `${t('metadata.title')} | ${siteConfig.name}`,
         description: t('metadata.description'),
         url: `${siteConfig.url}/${locale}/blog`,
         publisher: {

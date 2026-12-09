@@ -2389,6 +2389,17 @@
     "installPrompt": "📲 Para uma melhor experiência, instale o app CambioCromos!",
     "googlePlay": "Google Play",
     "installApp": "Instalar App",
+    "alreadyInstalled": "Já instalado",
+    "installModal": {
+      "title": "Instalar CambioCromos",
+      "description": "Instale nosso app no seu dispositivo para acesso rápido e uma experiência melhor.",
+      "iosIntro": "Para instalar o app no seu iPhone ou iPad:",
+      "iosStep1": "1. Toque no botão <strong>Compartilhar</strong> na barra inferior do Safari.",
+      "iosStep2": "2. Selecione <strong>\"Adicionar à Tela de Início\"</strong>.",
+      "androidIntro": "Para instalar o app no seu dispositivo Android:",
+      "androidStep1": "1. Toque no menu de opções (três pontos) no canto superior direito do Chrome.",
+      "androidStep2": "2. Selecione <strong>\"Instalar aplicativo\"</strong> ou \"Adicionar à tela inicial\"."
+    },
     "iosInstructions": "Toque no botão Compartilhar <icon/> e selecione \"Adicionar à Tela de Início\"",
     "notifyPrompt": "Ative as notificações para não perder mensagens nem ofertas de troca.",
     "activate": "Ativar",
@@ -2747,7 +2758,7 @@
   },
   "blog": {
     "metadata": {
-      "title": "Blog | CambioCromos",
+      "title": "Blog",
       "description": "Artigos, dicas e novidades sobre o mundo do colecionismo de figurinhas esportivas."
     },
     "index": {
