@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import Link from '@/components/ui/link';
 import Image from 'next/image';
@@ -25,6 +26,7 @@ export default function SignupPage() {
   const [isClientError, setIsClientError] = useState(false);
   const [success, setSuccess] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(true);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
@@ -51,6 +53,10 @@ export default function SignupPage() {
     if (nextValue && error === termsErrorMessage) {
       setError('');
     }
+  };
+
+  const handleMarketingConsentToggle = (value: boolean | 'indeterminate') => {
+    setMarketingConsent(value === true);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -86,6 +92,9 @@ export default function SignupPage() {
         password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: {
+            marketing_consent: marketingConsent,
+          },
         },
       });
 
@@ -339,41 +348,69 @@ export default function SignupPage() {
               />
             </div>
 
-            <div className="rounded-md border-2 border-black bg-gray-50 dark:bg-gray-900 px-4 py-3">
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  id="terms"
-                  checked={termsAccepted}
-                  onCheckedChange={handleTermsToggle}
-                  className="mt-1"
-                  aria-describedby="terms-helper"
-                />
-                <div className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  <label
-                    htmlFor="terms"
-                    className="font-medium text-gray-900 dark:text-white cursor-pointer select-none"
-                  >
-                    {t('termsLabel')}
-                  </label>
-                  <p id="terms-helper" className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                    {t('termsHelperPre')}{' '}
-                    <Link
-                      href="/legal/terms"
-                      target="_blank"
-                      className="font-semibold text-gold hover:text-yellow-400 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-white rounded-sm"
+            <div className="space-y-3">
+              <div className="rounded-md border-2 border-black bg-gray-50 dark:bg-gray-900 px-4 py-3">
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id="terms"
+                    checked={termsAccepted}
+                    onCheckedChange={handleTermsToggle}
+                    className="mt-1"
+                    aria-describedby="terms-helper"
+                  />
+                  <div className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                    <label
+                      htmlFor="terms"
+                      className="font-medium text-gray-900 dark:text-white cursor-pointer select-none"
                     >
-                      {t('termsLink')}
-                    </Link>{' '}
-                    {t('termsAnd')}{' '}
-                    <Link
-                      href="/legal/privacy"
-                      target="_blank"
-                      className="font-semibold text-gold hover:text-yellow-400 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-white rounded-sm"
+                      {t('termsLabel')}
+                    </label>
+                    <p id="terms-helper" className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                      {t('termsHelperPre')}{' '}
+                      <Link
+                        href="/legal/terms"
+                        target="_blank"
+                        className="font-semibold text-gold hover:text-yellow-400 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-white rounded-sm"
+                      >
+                        {t('termsLink')}
+                      </Link>{' '}
+                      {t('termsAnd')}{' '}
+                      <Link
+                        href="/legal/privacy"
+                        target="_blank"
+                        className="font-semibold text-gold hover:text-yellow-400 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-white rounded-sm"
+                      >
+                        {t('privacyLink')}
+                      </Link>
+                      .
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-md border-2 border-black bg-gray-50 dark:bg-gray-900 px-4 py-3">
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id="marketing-consent"
+                    checked={marketingConsent}
+                    onCheckedChange={handleMarketingConsentToggle}
+                    className="mt-1"
+                    aria-describedby="marketing-consent-helper"
+                  />
+                  <div className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                    <Label
+                      htmlFor="marketing-consent"
+                      className="font-medium text-gray-900 dark:text-white cursor-pointer select-none leading-relaxed"
                     >
-                      {t('privacyLink')}
-                    </Link>
-                    .
-                  </p>
+                      {t('marketingConsentLabel')}
+                    </Label>
+                    <p
+                      id="marketing-consent-helper"
+                      className="mt-1 text-xs text-gray-600 dark:text-gray-400"
+                    >
+                      {t('marketingConsentHelper')}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

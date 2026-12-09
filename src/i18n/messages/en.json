@@ -43,6 +43,8 @@
       "termsLink": "Terms of Service",
       "termsAnd": "and the",
       "privacyLink": "Privacy Policy",
+      "marketingConsentLabel": "I agree to receive communications and updates",
+      "marketingConsentHelper": "I want to receive newsletters, platform updates, and promotions by email. You can unsubscribe at any time.",
       "submitButton": "Create Account",
       "loading": "Creating account...",
       "hasAccount": "Already have an account?",
@@ -1551,7 +1553,7 @@
     },
     "newsletter": {
       "title": "Newsletter",
-      "description": "Export new subscriber emails by date range",
+      "description": "Export confirmed users with commercial email consent by date range",
       "startDate": "Start Date",
       "endDate": "End Date",
       "includeDate": "Include this date",
@@ -2007,6 +2009,15 @@
       "matchDefaultTitle": "Match Chat"
     },
     "notifications": {
+      "marketing": {
+        "title": "Commercial communications and updates",
+        "description": "Receive newsletters, platform updates, new features, and promotions by email. You can withdraw your consent at any time without affecting your account.",
+        "toggleLabel": "I agree to receive commercial communications and updates",
+        "enabledSuccess": "Commercial communications and updates enabled",
+        "disabledSuccess": "Commercial communications and updates disabled",
+        "errorLoad": "Error loading commercial communications preference",
+        "errorSave": "Error updating commercial communications preference"
+      },
       "matrix": {
         "restore": "Restore defaults",
         "cancel": "Cancel",
@@ -2410,7 +2421,7 @@
     },
     "privacy": {
       "title": "Privacy Policy",
-      "lastUpdated": "Last updated: March 2026",
+      "lastUpdated": "Last updated: December 2026",
       "intro": "At Cambiocromos.com, we take your privacy very seriously. This policy describes how we collect, use, and protect your personal information, in compliance with the General Data Protection Regulation (GDPR) and LOPDGDD.",
       "section1Title": "1. Data Controller",
       "section1Desc": "The data controller is the Cambiocromos.com administration team. For any privacy-related issues, you can contact our Data Protection Officer at:",
@@ -2433,11 +2444,17 @@
       "section5Li1": "<strong>Supabase:</strong> Database and authentication provider.",
       "section5Li2": "<strong>Google Analytics:</strong> For anonymous web traffic analysis.",
       "section5Li3": "<strong>OneSignal:</strong> For sending push notifications.",
-      "section6Title": "6. Data Retention",
+      "communicationsTitle": "6. Commercial Communications and Newsletter Management",
+      "communicationsP1": "When the user has given their consent, CambioCromos may use their email address to send newsletters, platform news, information about new features, and promotional communications.",
+      "communicationsP2": "To manage these mailings we use Mailrelay (Weblegal, S.L.), which acts as a data processor and processes data following our instructions.",
+      "communicationsP3": "Data relating to interaction with emails, such as opens, clicks, and unsubscribes, may also be processed for the purposes and on the legal bases that apply in accordance with data protection regulations.",
+      "communicationsP4": "Users may withdraw their consent and request to unsubscribe from commercial communications at any time using the link included in the emails.",
+      "communicationsP5": "Withdrawing consent to receive commercial communications will not affect the use of your CambioCromos account.",
+      "section6Title": "7. Data Retention",
       "section6Intro": "We will keep your data as long as your account remains active. If you decide to delete your account:",
       "section6Li1": "Your direct personal data (email, profile) will be deleted or anonymized immediately or after a 30-day grace period to prevent accidental deletions.",
       "section6Li2": "Database backups are automatically deleted according to our retention cycle (maximum 90 days).",
-      "section7Title": "7. Your Rights",
+      "section7Title": "8. Your Rights",
       "section7Intro": "As a user, you have the right to:",
       "section7Li1": "<strong>Access</strong> your data and know what information we hold.",
       "section7Li2": "<strong>Rectify</strong> incorrect or incomplete data from your profile.",
@@ -2466,7 +2483,7 @@
     },
     "terms": {
       "title": "Terms of Service",
-      "lastUpdated": "Last updated: March 2026",
+      "lastUpdated": "Last updated: December 2026",
       "section1Title": "1. Acceptance of Terms",
       "section1Desc": "Welcome to Cambiocromos.com. By accessing, registering or using our platform, you (\"User\") agree to be legally bound by these Terms of Service (\"Terms\"). If you do not agree with any part of these terms, you must not use our services.",
       "alertTitle": "Service exclusively for adults over 18",
@@ -2491,9 +2508,13 @@
       "section4Li3": "<strong>Zero Tolerance:</strong> We do not tolerate harassment, insults, or abusive behavior. We have tools to <strong>Report</strong> and <strong>Block</strong> users. Any verified report of abuse will result in immediate suspension of the offending account.",
       "section5Title": "5. Disclaimer",
       "section5Desc": "Cambiocromos.com acts solely as a technological intermediary. We are not a party to any exchange or sale transaction between users. We do not guarantee the veracity of the listings, the quality of the stickers, or the fulfillment of agreements between users. You release Cambiocromos.com from any claim, demand, or damage related to disputes with other users.",
-      "section6Title": "6. Modifications",
+      "communicationsTitle": "6. Electronic Communications",
+      "communicationsP1": "CambioCromos may send users communications related to the operation of the platform, such as technical notices, account notifications, service changes, and communications necessary to provide the features offered.",
+      "communicationsP2": "Commercial communications, news, promotions, and offers will only be sent when the user has given their consent or another legal basis permits it in accordance with applicable regulations.",
+      "communicationsP3": "Users may withdraw their consent or unsubscribe from commercial communications at any time and free of charge.",
+      "section6Title": "7. Modifications",
       "section6Desc": "We reserve the right to modify these terms at any time. Modifications will take effect immediately upon publication. Continued use of the service implies acceptance of the new terms.",
-      "section7Title": "7. Contact",
+      "section7Title": "8. Contact",
       "section7Desc": "To report violations or legal inquiries, contact us at:"
     },
     "faq": {

@@ -2,12 +2,17 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 /**
  * Supabase Edge Function: sync-resend-contact
  * Lightweight single-contact sync to Resend.
- * Called by database triggers (fire-and-forget) when users confirm email or are soft-deleted.
+ * Called by database triggers (fire-and-forget) when users confirm email,
+ * change marketing consent, or are soft-deleted.
  * Also callable manually for individual contact operations.
  */
 
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
 const RESEND_SEGMENT_ID = Deno.env.get('RESEND_SEGMENT_ID'); // "CambioCromos Users" segment
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
 interface SyncPayload {
   action: 'create' | 'unsubscribe';
@@ -46,6 +51,43 @@ Deno.serve(async (req) => {
     console.log(`[sync-resend-contact] ${action}: ${email} (${user_id})`);
 
     if (action === 'create') {
+      // Defensively verify explicit marketing consent before syncing to Resend
+      if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+        console.error('[sync-resend-contact] Supabase service credentials not configured');
+        return new Response(
+          JSON.stringify({ error: 'Supabase service credentials not configured' }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('marketing_consent, deleted_at, is_suspended')
+        .eq('id', user_id)
+        .maybeSingle();
+
+      if (profileError) {
+        console.error('[sync-resend-contact] Failed to verify marketing consent:', profileError);
+        return new Response(
+          JSON.stringify({ error: 'Failed to verify marketing consent', details: profileError.message }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (
+        !profile ||
+        profile.marketing_consent !== true ||
+        profile.deleted_at !== null ||
+        profile.is_suspended === true
+      ) {
+        console.log(`[sync-resend-contact] Skipped create for ${email} (${user_id}): no_marketing_consent`);
+        return new Response(
+          JSON.stringify({ success: true, skipped: true, reason: 'no_marketing_consent' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       // Create contact in Resend (upserts by email)
       const contactPayload: Record<string, unknown> = {
         email,

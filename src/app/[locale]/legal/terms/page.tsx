@@ -76,6 +76,11 @@ export default function TermsPage() {
             <h2>{t('section5Title')}</h2>
             <p>{t('section5Desc')}</p>
 
+            <h2>{t('communicationsTitle')}</h2>
+            <p>{t('communicationsP1')}</p>
+            <p>{t('communicationsP2')}</p>
+            <p>{t('communicationsP3')}</p>
+
             <h2>{t('section6Title')}</h2>
             <p>{t('section6Desc')}</p>
 

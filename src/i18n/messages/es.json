@@ -72,6 +72,8 @@
       "termsLink": "Términos de servicio",
       "termsAnd": "y la",
       "privacyLink": "Política de privacidad",
+      "marketingConsentLabel": "Acepto recibir comunicaciones y novedades",
+      "marketingConsentHelper": "Quiero recibir newsletters, novedades sobre la plataforma y promociones por correo electrónico. Puedes darte de baja en cualquier momento.",
       "submitButton": "Crear Cuenta",
       "loading": "Creando cuenta...",
       "hasAccount": "¿Ya tienes cuenta?",
@@ -1580,7 +1582,7 @@
     },
     "newsletter": {
       "title": "Newsletter",
-      "description": "Exportar emails de nuevos suscriptores por rango de fechas",
+      "description": "Exportar emails de usuarios confirmados con consentimiento comercial por rango de fechas",
       "startDate": "Fecha de inicio",
       "endDate": "Fecha de fin",
       "includeDate": "Incluir esta fecha",
@@ -1871,6 +1873,15 @@
       "legal": "Legal"
     },
     "notifications": {
+      "marketing": {
+        "title": "Comunicaciones comerciales y novedades",
+        "description": "Recibir newsletters, novedades sobre la plataforma, nuevas funcionalidades y promociones por correo electrónico. Puedes retirar tu consentimiento en cualquier momento sin que afecte a tu cuenta.",
+        "toggleLabel": "Acepto recibir comunicaciones comerciales y novedades",
+        "enabledSuccess": "Has activado las comunicaciones comerciales y novedades",
+        "disabledSuccess": "Has desactivado las comunicaciones comerciales y novedades",
+        "errorLoad": "Error al cargar la preferencia de comunicaciones comerciales",
+        "errorSave": "Error al actualizar la preferencia de comunicaciones comerciales"
+      },
       "matrix": {
         "restore": "Restaurar valores por defecto",
         "cancel": "Cancelar",
@@ -2410,7 +2421,7 @@
     },
     "privacy": {
       "title": "Política de Privacidad",
-      "lastUpdated": "Última actualización: marzo de 2026",
+      "lastUpdated": "Última actualización: diciembre de 2026",
       "intro": "En Cambiocromos.com, nos tomamos muy en serio tu privacidad. Esta política describe cómo recopilamos, utilizamos y protegemos tu información personal, en cumplimiento con el Reglamento General de Protección de Datos (RGPD) y la LOPDGDD.",
       "section1Title": "1. Responsable del Tratamiento",
       "section1Desc": "El responsable del tratamiento de los datos es el equipo de administración de Cambiocromos.com. Para cualquier cuestión relativa a la privacidad, puedes contactar con nuestro Delegado de Protección de Datos en:",
@@ -2433,11 +2444,17 @@
       "section5Li1": "<strong>Supabase:</strong> Proveedor de base de datos y autenticación.",
       "section5Li2": "<strong>Google Analytics:</strong> Para análisis anónimo de tráfico web.",
       "section5Li3": "<strong>OneSignal:</strong> Para el envío de notificaciones push.",
-      "section6Title": "6. Conservación de Datos",
+      "communicationsTitle": "6. Comunicaciones comerciales y gestión de newsletters",
+      "communicationsP1": "Cuando el usuario haya prestado su consentimiento, CambioCromos podrá utilizar su dirección de correo electrónico para enviar newsletters, novedades sobre la plataforma, información sobre nuevas funcionalidades y comunicaciones promocionales.",
+      "communicationsP2": "Para gestionar estos envíos utilizamos Mailrelay (Weblegal, S.L.), que actúa como encargado del tratamiento y procesa los datos siguiendo nuestras instrucciones.",
+      "communicationsP3": "También podrán tratarse datos relativos a la interacción con los correos electrónicos, como aperturas, clics y bajas, con las finalidades y sobre las bases jurídicas que correspondan conforme a la normativa de protección de datos.",
+      "communicationsP4": "El usuario podrá retirar su consentimiento y solicitar la baja de las comunicaciones comerciales en cualquier momento mediante el enlace incluido en los correos electrónicos.",
+      "communicationsP5": "La retirada del consentimiento para recibir comunicaciones comerciales no afectará a la utilización de la cuenta de CambioCromos.",
+      "section6Title": "7. Conservación de Datos",
       "section6Intro": "Mantendremos tus datos mientras tu cuenta permanezca activa. Si decides eliminar tu cuenta:",
       "section6Li1": "Tus datos personales directos (email, perfil) serán eliminados o anonimizados de inmediato o tras un periodo de gracia de 30 días para evitar eliminaciones accidentales.",
       "section6Li2": "Las copias de seguridad de la base de datos se eliminan automáticamente según nuestro ciclo de retención (máximo 90 días).",
-      "section7Title": "7. Tus Derechos",
+      "section7Title": "8. Tus Derechos",
       "section7Intro": "Como usuario, tienes derecho a:",
       "section7Li1": "<strong>Acceder</strong> a tus datos y saber qué información tenemos.",
       "section7Li2": "<strong>Rectificar</strong> datos incorrectos o incompletos desde tu perfil.",
@@ -2466,7 +2483,7 @@
     },
     "terms": {
       "title": "Términos de Servicio",
-      "lastUpdated": "Última actualización: marzo de 2026",
+      "lastUpdated": "Última actualización: diciembre de 2026",
       "section1Title": "1. Aceptación de los Términos",
       "section1Desc": "Bienvenido a Cambiocromos.com. Al acceder, registrarse o utilizar nuestra plataforma, usted (\"Usuario\") acepta estar legalmente vinculado por estos Términos de Servicio (\"Términos\"). Si no está de acuerdo con alguna parte de estos términos, no debe utilizar nuestros servicios.",
       "alertTitle": "Servicio exclusivo para mayores de 18 años",
@@ -2491,9 +2508,13 @@
       "section4Li3": "<strong>Tolerancia Cero:</strong> No toleramos el acoso, los insultos ni el comportamiento abusivo. Disponemos de herramientas para <strong>Reportar</strong> y <strong>Bloquear</strong> usuarios. Cualquier reporte verificado de abuso resultará en la suspensión inmediata de la cuenta infractora.",
       "section5Title": "5. Exención de Responsabilidad",
       "section5Desc": "Cambiocromos.com actúa únicamente como intermediario tecnológico. No somos parte en ninguna transacción de intercambio o venta entre usuarios. No garantizamos la veracidad de los anuncios, la calidad de los cromos ni el cumplimiento de los acuerdos entre usuarios. Usted libera a Cambiocromos.com de cualquier reclamación, demanda o daño relacionado con disputas con otros usuarios.",
-      "section6Title": "6. Modificaciones",
+      "communicationsTitle": "6. Comunicaciones electrónicas",
+      "communicationsP1": "CambioCromos podrá enviar a los usuarios comunicaciones relacionadas con el funcionamiento de la plataforma, tales como avisos técnicos, notificaciones de cuenta, cambios en el servicio y comunicaciones necesarias para la prestación de las funcionalidades ofrecidas.",
+      "communicationsP2": "El envío de comunicaciones comerciales, novedades, promociones y ofertas se realizará únicamente cuando el usuario haya otorgado su consentimiento o exista otra base jurídica que lo permita conforme a la normativa aplicable.",
+      "communicationsP3": "El usuario podrá retirar su consentimiento o darse de baja de las comunicaciones comerciales en cualquier momento y de forma gratuita.",
+      "section6Title": "7. Modificaciones",
       "section6Desc": "Nos reservamos el derecho de modificar estos términos en cualquier momento. Las modificaciones entrarán en vigor inmediatamente después de su publicación. El uso continuado del servicio implica la aceptación de los nuevos términos.",
-      "section7Title": "7. Contacto",
+      "section7Title": "8. Contacto",
       "section7Desc": "Para reportar infracciones o consultas legales, contáctenos en:"
     },
     "faq": {

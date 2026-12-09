@@ -69,6 +69,13 @@ export default function PrivacyPage() {
                 <li dangerouslySetInnerHTML={{ __html: t('section5Li3') }}></li>
             </ul>
 
+            <h2>{t('communicationsTitle')}</h2>
+            <p>{t('communicationsP1')}</p>
+            <p>{t('communicationsP2')}</p>
+            <p>{t('communicationsP3')}</p>
+            <p>{t('communicationsP4')}</p>
+            <p>{t('communicationsP5')}</p>
+
             <h2>{t('section6Title')}</h2>
             <p>{t('section6Intro')}</p>
             <ul>

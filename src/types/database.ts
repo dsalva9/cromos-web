@@ -1968,6 +1968,9 @@ export type Database = {
           locale: string
           login_streak_days: number | null
           longest_login_streak: number | null
+          marketing_consent: boolean
+          marketing_consent_at: string | null
+          marketing_consent_source: string | null
           nickname: string | null
           notification_preferences: Json | null
           onesignal_player_id: string[] | null
@@ -2007,6 +2010,9 @@ export type Database = {
           locale?: string
           login_streak_days?: number | null
           longest_login_streak?: number | null
+          marketing_consent?: boolean
+          marketing_consent_at?: string | null
+          marketing_consent_source?: string | null
           nickname?: string | null
           notification_preferences?: Json | null
           onesignal_player_id?: string[] | null
@@ -2046,6 +2052,9 @@ export type Database = {
           locale?: string
           login_streak_days?: number | null
           longest_login_streak?: number | null
+          marketing_consent?: boolean
+          marketing_consent_at?: string | null
+          marketing_consent_source?: string | null
           nickname?: string | null
           notification_preferences?: Json | null
           onesignal_player_id?: string[] | null
@@ -6084,6 +6093,13 @@ export type Database = {
         Returns: undefined
       }
       update_login_streak: { Args: { p_user_id: string }; Returns: undefined }
+      update_marketing_consent: {
+        Args: { p_consent: boolean; p_source?: string }
+        Returns: {
+          marketing_consent: boolean
+          marketing_consent_at: string
+        }[]
+      }
       update_marketplace_alert: {
         Args: {
           p_alert_id: number
