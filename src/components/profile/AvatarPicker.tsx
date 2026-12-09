@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { AVATAR_PRESETS } from '@/constants/avatars';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,31 @@ export function AvatarPicker({
   const [uploadPreview, setUploadPreview] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Keep internal selection highlight in sync with the controlled currentAvatarUrl prop
+  // so the UI never shows a stale selection or "Eliminar avatar" when cleared externally.
+  useEffect(() => {
+    if (!currentAvatarUrl) {
+      setSelectedPresetId(null);
+      setUploadPreview(null);
+      return;
+    }
+
+    const matchingPreset = AVATAR_PRESETS.find(
+      preset =>
+        preset.publicPath === currentAvatarUrl ||
+        currentAvatarUrl.endsWith(preset.publicPath)
+    );
+    if (matchingPreset) {
+      setSelectedPresetId(matchingPreset.id);
+      setUploadPreview(null);
+    } else {
+      setSelectedPresetId(null);
+      if (!currentAvatarUrl.startsWith('blob:')) {
+        setUploadPreview(null);
+      }
+    }
+  }, [currentAvatarUrl]);
 
   const handlePresetSelect = (presetId: string, publicPath: string) => {
     setSelectedPresetId(presetId);
@@ -190,7 +215,7 @@ export function AvatarPicker({
                 />
                 <button
                   type="button"
-                  onClick={() => setUploadPreview(null)}
+                  onClick={handleRemoveAvatar}
                   className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1.5 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500"
                   aria-label="Eliminar vista previa"
                 >

@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -117,6 +118,7 @@ export function ProfileCompletionProvider({
   children: React.ReactNode;
 }) {
   const { user, loading: authLoading } = useUser();
+  const userId = user?.id ?? null;
   const supabase = useSupabaseClient();
   const [profile, setProfile] = useState<UserProfile | null>(() => {
     if (safeStorage.getItem('cc_is_pro') === 'true') {
@@ -140,24 +142,36 @@ export function ProfileCompletionProvider({
   // This prevents transient false readings during re-fetch after profile save.
   // Initialise from localStorage so the flag survives full-page navigations.
   const [completedLock, setCompletedLock] = useState(() => readCompletedLock());
+  const completedLockRef = useRef(completedLock);
   /** Track whether the first profile fetch has resolved. */
   const [initialFetchDone, setInitialFetchDone] = useState(false);
+  /** User ID that the current `profile` / `initialFetchDone` state belongs to. */
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const activeUserIdRef = useRef<string | null>(userId);
+  const prevUserIdRef = useRef<string | null>(userId);
+  const fetchSeqRef = useRef(0);
 
   /** Helper to durably set the completed lock (state + localStorage). */
   const lockComplete = useCallback(() => {
+    completedLockRef.current = true;
     setCompletedLock(true);
     writeCompletedLock(true);
   }, []);
 
   /** Helper to clear the completed lock (sign-out / profile genuinely incomplete). */
   const unlockComplete = useCallback(() => {
+    completedLockRef.current = false;
     setCompletedLock(false);
     writeCompletedLock(false);
   }, []);
 
   const fetchProfile = useCallback(async () => {
-    if (!user) {
+    const requestedUserId = userId;
+    const seq = ++fetchSeqRef.current;
+
+    if (!requestedUserId) {
       setProfile(null);
+      setLoadedUserId(null);
       setLoading(false);
       safeStorage.removeItem('cc_is_pro');
       return;
@@ -165,16 +179,22 @@ export function ProfileCompletionProvider({
 
     // If profile is already locked as complete, skip loading=true
     // to avoid a transient isComplete=false flicker while re-fetching.
-    if (!completedLock) {
+    if (!completedLockRef.current) {
       setLoading(true);
     }
 
     try {
       // Single query for ALL profile data - eliminates redundant queries
-      const { data, error } = await (supabase.from as any)('profiles')
+      const { data, error } = await supabase
+        .from('profiles')
         .select('nickname, postcode, avatar_url, is_admin, suspended_at, deleted_at, country_code, is_patron, is_pro, pro_expires_at')
-        .eq('id', user.id)
+        .eq('id', requestedUserId)
         .maybeSingle();
+
+      // Ignore stale responses if user signed out, switched accounts, or a newer fetch started
+      if (seq !== fetchSeqRef.current || activeUserIdRef.current !== requestedUserId) {
+        return;
+      }
 
       if (error) throw error;
 
@@ -216,36 +236,60 @@ export function ProfileCompletionProvider({
         unlockComplete();
       }
     } catch (error) {
+      if (seq !== fetchSeqRef.current || activeUserIdRef.current !== requestedUserId) {
+        return;
+      }
       if (isAuthOrTransientError(error)) {
         logger.warnLocal('Auth/session transient error fetching profile:', error);
       } else {
         logger.error('Error fetching profile', error);
       }
       // Don't clear profile if locked — preserve optimistic state
-      if (!completedLock) {
+      if (!completedLockRef.current) {
         setProfile(null);
       }
     } finally {
-      setLoading(false);
-      setInitialFetchDone(true);
+      if (seq === fetchSeqRef.current && activeUserIdRef.current === requestedUserId) {
+        setLoadedUserId(requestedUserId);
+        setLoading(false);
+        setInitialFetchDone(true);
+      }
     }
-  }, [supabase, user, completedLock, lockComplete, unlockComplete]);
+  }, [supabase, userId, lockComplete, unlockComplete]);
 
   useEffect(() => {
+    activeUserIdRef.current = userId;
+
     const loadProfile = async () => {
       if (authLoading) {
         setLoading(true);
         return;
       }
 
-      if (!user) {
+      if (!userId) {
+        fetchSeqRef.current += 1;
+        prevUserIdRef.current = null;
         setProfile(null);
+        setLoadedUserId(null);
         setLoading(false);
-        // Clear the persisted lock when the user signs out
+        // Clear persisted lock & pro hint when the user signs out
         unlockComplete();
+        safeStorage.removeItem('cc_is_pro');
         setInitialFetchDone(false);
         return;
       }
+
+      // Direct account switch (userA -> userB without intermediate null):
+      // immediately clear previous user's state, lock, and cached pro flag.
+      if (prevUserIdRef.current !== null && prevUserIdRef.current !== userId) {
+        fetchSeqRef.current += 1;
+        unlockComplete();
+        safeStorage.removeItem('cc_is_pro');
+        setProfile(null);
+        setLoadedUserId(null);
+        setInitialFetchDone(false);
+      }
+      prevUserIdRef.current = userId;
 
       try {
         await fetchProfile();
@@ -259,7 +303,7 @@ export function ProfileCompletionProvider({
     };
 
     void loadProfile();
-  }, [authLoading, fetchProfile, user, unlockComplete]);
+  }, [authLoading, fetchProfile, userId, unlockComplete]);
 
   const updateProfile = useCallback(
     (changes: Partial<UserProfile>) => {
@@ -290,22 +334,37 @@ export function ProfileCompletionProvider({
     lockComplete();
   }, [lockComplete]);
 
-  const rawIsComplete = computeIsComplete(profile);
-  // completedLock is sticky: once true, isComplete stays true
-  const isComplete = completedLock || rawIsComplete;
+  // When the authenticated user changes (sign-out or account switch), immediately
+  // hide the previous user's profile/completion state before child effects run,
+  // while preserving cold-start cc_is_pro / completedLock when loadedUserId is null.
+  const isStaleUser = loadedUserId !== null && loadedUserId !== userId;
+  const exposedProfile = isStaleUser ? null : profile;
+  const exposedInitialFetchDone = isStaleUser ? false : initialFetchDone;
+  const exposedLoading = isStaleUser ? Boolean(userId) : loading;
+  const rawIsComplete = computeIsComplete(exposedProfile);
+  // completedLock is sticky: once true, isComplete stays true (for the active user)
+  const isComplete = isStaleUser ? false : completedLock || rawIsComplete;
 
   const contextValue = useMemo<ProfileCompletionContextValue>(
     () => ({
-      profile,
+      profile: exposedProfile,
       isComplete,
-      isAdmin: profile?.is_admin ?? false,
-      loading,
-      initialFetchDone,
+      isAdmin: exposedProfile?.is_admin ?? false,
+      loading: exposedLoading,
+      initialFetchDone: exposedInitialFetchDone,
       refresh: fetchProfile,
       updateProfile,
       markComplete,
     }),
-    [fetchProfile, initialFetchDone, isComplete, loading, markComplete, profile, updateProfile]
+    [
+      exposedInitialFetchDone,
+      exposedLoading,
+      exposedProfile,
+      fetchProfile,
+      isComplete,
+      markComplete,
+      updateProfile,
+    ]
   );
 
   return (

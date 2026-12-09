@@ -19,6 +19,18 @@ export function resolveAvatarUrl(
     return value;
   }
 
+  // Local object URL created in the current browser origin (e.g. unsaved upload preview)
+  if (value.startsWith('blob:')) {
+    if (
+      typeof window !== 'undefined' &&
+      window.location?.origin &&
+      value.startsWith(`blob:${window.location.origin}/`)
+    ) {
+      return value;
+    }
+    return null;
+  }
+
   // Preset avatar (Next.js public path)
   if (value.startsWith('/avatars/') || isPresetAvatar(value)) {
     return value;

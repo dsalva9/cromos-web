@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AuthGuard from '@/components/AuthGuard';
 import { useUser, useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
@@ -24,7 +24,7 @@ function CompleteProfileContent() {
   const { user } = useUser();
   const supabase = useSupabaseClient();
   const router = useRouter();
-  const { profile, updateProfile, refresh, markComplete } = useProfileCompletion();
+  const { profile, initialFetchDone, updateProfile, refresh, markComplete } = useProfileCompletion();
   const { enabled: multiCountryEnabled } = useFeatureFlag('multi_country');
   const t = useTranslations('profile.completar');
   const tErrors = useTranslations('auth.errors');
@@ -38,6 +38,7 @@ function CompleteProfileContent() {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const seededUserIdRef = useRef<string | null>(null);
 
   const previewAvatarUrl = useMemo(
     () => resolveAvatarUrl(formAvatarPath, supabase),
@@ -50,27 +51,43 @@ function CompleteProfileContent() {
     [formCountryCode]
   );
 
-  // Seed form fields from ProfileCompletionProvider context (no extra query needed)
+  // Seed form fields ONCE per user after the initial profile fetch settles,
+  // so background auth/profile refreshes never wipe in-progress user edits.
   useEffect(() => {
-    if (!user || !profile) return;
+    if (!user) {
+      seededUserIdRef.current = null;
+      setLoadingProfile(true);
+      return;
+    }
+    if (seededUserIdRef.current && seededUserIdRef.current !== user.id) {
+      seededUserIdRef.current = null;
+      setLoadingProfile(true);
+    }
+    if (!initialFetchDone || !profile) return;
+    if (seededUserIdRef.current === user.id) return;
 
+    seededUserIdRef.current = user.id;
     setFormNickname(profile.nickname ?? '');
     // Clear default/placeholder postcode so new users must enter their own
     const isDefaultPostcode = !profile.postcode || profile.postcode === '28001';
     setFormPostcode(isDefaultPostcode ? '' : (profile.postcode ?? ''));
     setFormCountryCode(profile.country_code ?? 'ES');
     setFormAvatarPath(profile.avatar_url ?? null);
+    setAvatarBlob(null);
+    setErrorMessage(null);
     setLoadingProfile(false);
-  }, [user, profile]);
+  }, [user, profile, initialFetchDone]);
 
   const handleAvatarSelection = (selection: AvatarSelection) => {
     if (selection.type === 'preset') {
       setFormAvatarPath(selection.value);
       setAvatarBlob(null);
+      setErrorMessage(null);
     } else if (selection.type === 'upload') {
       setAvatarBlob({ blob: selection.value, fileName: selection.fileName });
       const previewUrl = URL.createObjectURL(selection.value);
       setFormAvatarPath(previewUrl);
+      setErrorMessage(null);
     } else if (selection.type === 'remove') {
       setFormAvatarPath(null);
       setAvatarBlob(null);
@@ -108,7 +125,7 @@ function CompleteProfileContent() {
       return;
     }
 
-    if (!formAvatarPath && !avatarBlob) {
+    if (!formAvatarPath?.trim() && !avatarBlob) {
       setErrorMessage(t('errors.missingAvatar'));
       return;
     }
@@ -204,7 +221,12 @@ function CompleteProfileContent() {
       if (error && typeof error === 'object' && 'code' in error) {
         const dbError = error as { code: string; message?: string };
         if (dbError.code === 'P0001' && dbError.message?.toLowerCase().includes('postcode')) {
-          setErrorMessage(t('errors.invalidPostcode'));
+          setErrorMessage(
+            t('errors.invalidPostcode', {
+              label: postcodeRule.label,
+              placeholder: postcodeRule.placeholder,
+            })
+          );
           isValidationError = true;
         } else if (dbError.code === '23505') {
           setErrorMessage(t('errors.nicknameTaken'));
@@ -256,7 +278,10 @@ function CompleteProfileContent() {
                 <Input
                   id="nickname"
                   value={formNickname}
-                  onChange={event => setFormNickname(event.target.value)}
+                  onChange={event => {
+                    setFormNickname(event.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
                   maxLength={50}
                   placeholder={t('usernamePlaceholder')}
                   required
@@ -294,7 +319,10 @@ function CompleteProfileContent() {
                 <Input
                   id="postcode"
                   value={formPostcode}
-                  onChange={event => setFormPostcode(event.target.value)}
+                  onChange={event => {
+                    setFormPostcode(event.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
                   maxLength={postcodeRule.maxLength}
                   placeholder={postcodeRule.placeholder}
                   inputMode={formCountryCode === 'AR' || formCountryCode === 'BR' ? 'text' : 'numeric'}

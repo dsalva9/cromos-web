@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 import { setPasswordRecoveryFlag, clearPasswordRecoveryFlag } from '@/components/auth/PasswordRecoveryGuard';
@@ -39,6 +39,31 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
 
 
   useEffect(() => {
+    // Preserve previous user object reference when auth events (e.g. getSession,
+    // TOKEN_REFRESHED, tab refocus SIGNED_IN) emit the same unchanged user,
+    // avoiding cascading refetches and form resets in downstream consumers.
+    const updateUserIfChanged = (nextUser: User | null, force = false) => {
+      setUser(prev => {
+        if (force) return nextUser;
+        if (!prev && !nextUser) return prev;
+        if (
+          prev &&
+          nextUser &&
+          prev.id === nextUser.id &&
+          prev.email === nextUser.email &&
+          prev.updated_at === nextUser.updated_at &&
+          prev.email_confirmed_at === nextUser.email_confirmed_at &&
+          JSON.stringify(prev.user_metadata ?? null) ===
+            JSON.stringify(nextUser.user_metadata ?? null) &&
+          JSON.stringify(prev.app_metadata ?? null) ===
+            JSON.stringify(nextUser.app_metadata ?? null)
+        ) {
+          return prev;
+        }
+        return nextUser;
+      });
+    };
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(
@@ -64,7 +89,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
         const currentUser = session?.user ?? null;
 
         // Set user IMMEDIATELY - no blocking
-        setUser(currentUser);
+        updateUserIfChanged(currentUser, event === 'USER_UPDATED');
         setLoading(false);
 
         // Signal to CSS that auth has resolved (enables fade-in of auth-dependent UI)
@@ -99,7 +124,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
         const currentUser = session?.user ?? null;
 
         // Set user IMMEDIATELY
-        setUser(currentUser);
+        updateUserIfChanged(currentUser, false);
         setLoading(false);
 
         // Signal to CSS that auth has resolved
@@ -128,8 +153,13 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
     };
   }, [supabase]);
 
+  const contextValue = useMemo<SupabaseContext>(
+    () => ({ supabase, user, loading, wasAuthed }),
+    [supabase, user, loading, wasAuthed]
+  );
+
   return (
-    <Context.Provider value={{ supabase, user, loading, wasAuthed }}>
+    <Context.Provider value={contextValue}>
       {children}
     </Context.Provider>
   );
