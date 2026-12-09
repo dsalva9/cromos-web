@@ -15,6 +15,8 @@ import { article13 } from './articles/empezar-coleccion-cromos';
 import { article14 } from './articles/intercambiar-cromos-completar-coleccion';
 import { article15 } from './articles/cartas-coleccionables-miles-aficionados';
 import { article16 } from './articles/todo-sobre-colecciones-futbol';
+import { article17 } from './articles/cartas-pokemon-mas-caras-y-raras';
+import { article18 } from './articles/cartas-pokemon-repetidas-conseguir-faltan';
 
 const allArticles: BlogArticle[] = [
   article1,
@@ -33,6 +35,8 @@ const allArticles: BlogArticle[] = [
   article14,
   article15,
   article16,
+  article17,
+  article18,
 ];
 
 export function getAllArticles(): BlogArticle[] {
