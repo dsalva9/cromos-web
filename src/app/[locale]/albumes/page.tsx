@@ -7,10 +7,36 @@ import {
   getPublicTemplateCounts,
 } from '@/lib/templates/server-templates';
 import { PublicAlbumsContent } from '@/components/albums/PublicAlbumsContent';
+import {
+  getDefaultOriginForWorld,
+  isTemplateCategory,
+  isTemplateSortOption,
+  type TemplateCategory,
+  type TemplateOriginFilter,
+  type TemplateSortOption,
+} from '@/types/templates';
 
 export const revalidate = 60;
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{
+    category?: string;
+    tab?: string;
+    search?: string;
+    sort?: string;
+  }>;
+};
+
+function parseOriginParam(
+  tab: string | undefined,
+  category: TemplateCategory | null
+): TemplateOriginFilter {
+  if (tab === 'official' || tab === 'community' || tab === 'all') {
+    return tab;
+  }
+  return getDefaultOriginForWorld(category);
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -32,12 +58,43 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function AlbumesPage({ params }: Props) {
-  const { locale } = await params;
+export default async function AlbumesPage({ params, searchParams }: Props) {
+  const [{ locale }, sp] = await Promise.all([params, searchParams]);
   const t = await getTranslations({ locale, namespace: 'albumes' });
+
+  const rawCategory = sp.category ?? null;
+  const hasExplicitCategoryParam = rawCategory !== null;
+  const initialCategory: TemplateCategory | null = isTemplateCategory(
+    rawCategory
+  )
+    ? rawCategory
+    : null;
+  const initialOrigin = parseOriginParam(sp.tab, initialCategory);
+  const initialSortBy: TemplateSortOption = isTemplateSortOption(sp.sort)
+    ? sp.sort
+    : 'recent';
+  const initialSearch = sp.search?.trim() || '';
+
+  const isFeaturedFilter =
+    initialOrigin === 'official'
+      ? true
+      : initialOrigin === 'community'
+        ? false
+        : null;
+
   const [initialTemplates, initialCounts] = await Promise.all([
-    getPublicTemplates({ limit: 18, sortBy: 'recent', isFeatured: true }),
-    getPublicTemplateCounts(),
+    getPublicTemplates({
+      limit: 18,
+      sortBy: initialSortBy as 'recent' | 'rating' | 'popular',
+      search: initialSearch,
+      isFeatured: isFeaturedFilter,
+      category: initialCategory,
+    }),
+    getPublicTemplateCounts(
+      initialSearch || undefined,
+      undefined,
+      initialCategory
+    ),
   ]);
 
   const jsonLd = {
@@ -62,6 +119,11 @@ export default async function AlbumesPage({ params }: Props) {
       <PublicAlbumsContent
         initialTemplates={initialTemplates}
         initialCounts={initialCounts}
+        initialCategory={initialCategory}
+        initialOrigin={initialOrigin}
+        initialSearch={initialSearch}
+        initialSortBy={initialSortBy}
+        hasExplicitCategoryParam={hasExplicitCategoryParam}
       />
     </>
   );

@@ -5,13 +5,19 @@ import { useProfileCompletion } from '@/components/providers/ProfileCompletionPr
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { QUERY_KEYS } from '@/lib/queryKeys';
 import type { TemplateCategory } from '@/types/v1.6.0';
+import type {
+  TemplateLiquidityMetrics,
+  TemplateOriginFilter,
+  TemplateSortOption,
+} from '@/types/templates';
 export {
   TEMPLATE_CATEGORIES,
   isTemplateCategory,
   type TemplateCategory,
-} from '@/types/v1.6.0';
-
-export type TemplateOriginFilter = 'official' | 'community' | 'all';
+  type TemplateOriginFilter,
+  type TemplateSortOption,
+  type TemplateLiquidityMetrics,
+} from '@/types/templates';
 
 export interface PublicTemplateCounts {
   official: number;
@@ -19,7 +25,7 @@ export interface PublicTemplateCounts {
   total: number;
 }
 
-export interface Template {
+export interface Template extends TemplateLiquidityMetrics {
   id: number;
   author_id: string;
   author_nickname: string;
@@ -41,13 +47,16 @@ export interface Template {
 
 interface UseTemplatesParams {
   search?: string;
-  sortBy?: 'recent' | 'rating' | 'popular';
+  sortBy?: TemplateSortOption;
   originFilter?: TemplateOriginFilter;
   category?: TemplateCategory | null;
   limit?: number;
   countryCode?: string | null;
   initialData?: Template[];
   initialOrigin?: TemplateOriginFilter;
+  initialCategory?: TemplateCategory | null;
+  initialSearch?: string;
+  initialSortBy?: TemplateSortOption;
   initialCounts?: PublicTemplateCounts | null;
 }
 
@@ -72,6 +81,9 @@ export function useTemplates({
   countryCode,
   initialData,
   initialOrigin = 'official',
+  initialCategory = null,
+  initialSearch = '',
+  initialSortBy = 'recent',
   initialCounts,
 }: UseTemplatesParams = {}) {
   const supabase = useSupabaseClient();
@@ -110,9 +122,9 @@ export function useTemplates({
         initialData!.every((template) => !template.is_featured)));
 
   const isDefaultQuery =
-    deferredSearch === '' &&
-    sortBy === 'recent' &&
-    !category &&
+    deferredSearch === initialSearch &&
+    sortBy === initialSortBy &&
+    category === initialCategory &&
     initialDataMatchesOrigin;
 
   const effectiveInitialData = isDefaultQuery && initialData
@@ -151,7 +163,7 @@ export function useTemplates({
 
       if (rpcError) throw rpcError;
 
-      return (data || []) as Template[];
+      return (data || []) as unknown as Template[];
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
@@ -196,7 +208,10 @@ export function useTemplates({
       };
     },
     placeholderData: (previousData) => previousData,
-    ...(deferredSearch === '' && !category && initialCounts && initialCounts.total > 0
+    ...(deferredSearch === initialSearch &&
+    category === initialCategory &&
+    initialCounts &&
+    initialCounts.total > 0
       ? { initialData: initialCounts }
       : {}),
   });
@@ -209,7 +224,10 @@ export function useTemplates({
 
   const counts: PublicTemplateCounts | null =
     countsData ??
-    (deferredSearch === '' && !category && initialCounts && initialCounts.total > 0
+    (deferredSearch === initialSearch &&
+    category === initialCategory &&
+    initialCounts &&
+    initialCounts.total > 0
       ? initialCounts
       : null);
 

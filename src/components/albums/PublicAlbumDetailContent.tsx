@@ -24,7 +24,15 @@ import {
   ShieldCheck,
   Info,
   Eye,
+  Store,
+  Sparkles,
 } from 'lucide-react';
+import {
+  COLLECTORS_COLD_START_THRESHOLD,
+  isCardWorld,
+  isNewCollection,
+  shouldShowRating,
+} from '@/types/templates';
 
 interface PublicAlbumDetailContentProps {
   data: TemplateDetailsResponse;
@@ -49,6 +57,14 @@ export function PublicAlbumDetailContent({
 
   const isOfficial = template.is_featured === true;
   const totalSlots = pages.reduce((sum, p) => sum + p.slots_count, 0);
+  const showRating = shouldShowRating(template.rating_count);
+  const showCollectorCount =
+    (template.copies_count ?? 0) >= COLLECTORS_COLD_START_THRESHOLD;
+  const showNewBadge =
+    !showCollectorCount && isNewCollection(template.created_at);
+  const itemUnitLabel = isCardWorld(template.category)
+    ? tCard('cards')
+    : t('stickers');
 
   const resolvedActivePageId = useMemo(() => {
     if (pages.length === 0) return '';
@@ -171,31 +187,59 @@ export function PublicAlbumDetailContent({
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
-                <span>
-                  {t('by')}{' '}
-                  <strong className="text-gray-900 dark:text-white">
-                    {template.author_nickname}
-                  </strong>
-                </span>
-                <div className="flex items-center gap-1">
-                  <Star className="h-4 w-4 fill-gold text-gold" />
-                  <span className="font-bold text-gray-900 dark:text-white">
-                    {template.rating_avg.toFixed(1)}
+                {!isOfficial && template.author_nickname && (
+                  <span>
+                    {t('by')}{' '}
+                    <strong className="text-gray-900 dark:text-white">
+                      {template.author_nickname}
+                    </strong>
                   </span>
-                  <span>({template.rating_count} {t('ratingsSuffix')})</span>
-                </div>
+                )}
+                {showRating && (
+                  <div className="flex items-center gap-1">
+                    <Star className="h-4 w-4 fill-gold text-gold" />
+                    <span className="font-bold text-gray-900 dark:text-white font-mono tabular-nums">
+                      {template.rating_avg.toFixed(1)}
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      ({template.rating_count} {t('ratingsSuffix')})
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center gap-1">
                   <FileText className="h-4 w-4" />
-                  <span>{pages.length} {t('pages')}</span>
+                  <span>
+                    <span className="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">
+                      {pages.length}
+                    </span>{' '}
+                    {t('pages')}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1">
                   <Layout className="h-4 w-4" />
-                  <span>{totalSlots} {t('stickers')}</span>
+                  <span>
+                    <span className="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">
+                      {totalSlots}
+                    </span>{' '}
+                    {itemUnitLabel}
+                  </span>
                 </div>
-                <div className="flex items-center gap-1">
-                  <Users className="h-4 w-4" />
-                  <span>{template.copies_count} {t('collectors')}</span>
-                </div>
+                {showCollectorCount ? (
+                  <div className="flex items-center gap-1">
+                    <Users className="h-4 w-4" />
+                    <span>
+                      <span className="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">
+                        {template.copies_count}
+                      </span>{' '}
+                      {t('collectors')}
+                    </span>
+                  </div>
+                ) : showNewBadge ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    {tCard('newCollection')}
+                  </span>
+                ) : null}
               </div>
 
               {/* Official vs Community Matches Callout */}
@@ -240,11 +284,21 @@ export function PublicAlbumDetailContent({
                   </p>
                   <Button
                     asChild
-                    className="w-full bg-gold hover:bg-yellow-400 text-black font-bold border-2 border-black shadow-lg text-base h-12"
+                    className="w-full bg-[#FFC000] hover:bg-amber-400 text-black font-bold border-2 border-black shadow-lg text-base h-12"
                   >
                     <Link href={`/signup?redirect=/templates/${templateId}`}>
                       <UserPlus className="mr-2 h-5 w-5" />
                       {t('copyButton')}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="w-full border-2 border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/60 font-bold h-11"
+                  >
+                    <Link href={`/explorar?template_id=${templateId}`}>
+                      <Store className="mr-2 h-4 w-4" />
+                      {tTemplates('viewMarketplaceAds')}
                     </Link>
                   </Button>
                   <div className="text-center">

@@ -47,7 +47,7 @@ export function MyCreatedTemplatesContent({ templates }: MyCreatedTemplatesConte
 
                 {/* Templates Grid */}
                 {templates.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 mt-6">
                         {templates.map((template, index) => (
                             <div
                                 key={template.id}

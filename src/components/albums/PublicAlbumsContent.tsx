@@ -1,34 +1,57 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import Link from '@/components/ui/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { AlbumShowcaseCard } from '@/components/home/AlbumShowcaseCard';
-import { TemplateCardSkeleton } from '@/components/skeletons/TemplateCardSkeleton';
+import { TemplateCardSkeleton } from '@/components/templates/TemplateCardSkeleton';
 import { OfficialFilterToggle } from '@/components/templates/OfficialFilterToggle';
 import { CategoryFilterPills } from '@/components/templates/CategoryFilterPills';
+import { ContextualTip } from '@/components/ui/ContextualTip';
 import {
   useTemplates,
   isTemplateCategory,
+  type Template,
   type TemplateCategory,
   type TemplateOriginFilter,
+  type TemplateSortOption,
   type PublicTemplateCounts,
 } from '@/hooks/templates/useTemplates';
-import { Template } from '@/lib/templates/server-templates';
-import { Search, ArrowRight, Loader2 } from 'lucide-react';
+import {
+  getDefaultOriginForWorld,
+  isTemplateSortOption,
+  readPreferredWorldFromStorage,
+} from '@/types/templates';
+import { Template as ServerTemplate } from '@/lib/templates/server-templates';
+import { Search, ArrowRight, Loader2, Lightbulb, Compass } from 'lucide-react';
 
 interface PublicAlbumsContentProps {
-  initialTemplates: Template[];
+  initialTemplates: ServerTemplate[];
   initialCounts?: PublicTemplateCounts | null;
+  initialCategory?: TemplateCategory | null;
+  initialOrigin?: TemplateOriginFilter;
+  initialSearch?: string;
+  initialSortBy?: TemplateSortOption;
+  hasExplicitCategoryParam?: boolean;
 }
 
-function parseOriginTab(param: string | null): TemplateOriginFilter {
+function parseOriginTab(
+  param: string | null,
+  category: TemplateCategory | null
+): TemplateOriginFilter {
   if (param === 'official' || param === 'community' || param === 'all') {
     return param;
   }
-  return 'official';
+  return getDefaultOriginForWorld(category);
 }
 
 function parseCategoryParam(param: string | null): TemplateCategory | null {
@@ -38,50 +61,120 @@ function parseCategoryParam(param: string | null): TemplateCategory | null {
 export function PublicAlbumsContent({
   initialTemplates,
   initialCounts = null,
+  initialCategory = null,
+  initialOrigin,
+  initialSearch = '',
+  initialSortBy = 'recent',
+  hasExplicitCategoryParam = false,
 }: PublicAlbumsContentProps) {
   const t = useTranslations('albumes');
   const tTemplates = useTranslations('templates');
-  const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<'recent' | 'popular' | 'rating'>('recent');
-  const [originFilter, setOriginFilter] = useState<TemplateOriginFilter>('official');
-  const [categoryFilter, setCategoryFilter] = useState<TemplateCategory | null>(null);
+  const resolvedInitialOrigin =
+    initialOrigin ?? getDefaultOriginForWorld(initialCategory);
 
-  // Support optional ?tab= and ?category= deep-linking without SSR Suspense bailout
+  const [search, setSearch] = useState(initialSearch);
+  const [sortBy, setSortBy] = useState<TemplateSortOption>(initialSortBy);
+  const [originFilter, setOriginFilter] = useState<TemplateOriginFilter>(
+    resolvedInitialOrigin
+  );
+  const [categoryFilter, setCategoryFilter] = useState<TemplateCategory | null>(
+    initialCategory
+  );
+  const originManuallySelectedRef = useRef<boolean>(false);
+  const appliedStoredWorldRef = useRef<boolean>(false);
+
+  // Support optional ?tab=, ?category=, ?sort= deep-linking + localStorage world fallback
   useEffect(() => {
     const syncFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
       const category = params.get('category');
-      setOriginFilter(parseOriginTab(tab));
-      setCategoryFilter(parseCategoryParam(category));
+      const sort = params.get('sort');
+
+      let nextCategory: TemplateCategory | null =
+        category !== null ? parseCategoryParam(category) : initialCategory;
+
+      if (
+        !appliedStoredWorldRef.current &&
+        !hasExplicitCategoryParam &&
+        category === null &&
+        initialCategory === null
+      ) {
+        appliedStoredWorldRef.current = true;
+        const storedWorld = readPreferredWorldFromStorage();
+        if (storedWorld && storedWorld !== 'all' && isTemplateCategory(storedWorld)) {
+          nextCategory = storedWorld;
+        }
+      }
+
+      setCategoryFilter(nextCategory);
+
+      if (tab !== null) {
+        originManuallySelectedRef.current = true;
+        setOriginFilter(parseOriginTab(tab, nextCategory));
+      } else if (!originManuallySelectedRef.current) {
+        setOriginFilter(getDefaultOriginForWorld(nextCategory));
+      }
+
+      if (isTemplateSortOption(sort)) {
+        setSortBy(sort);
+      }
     };
 
     syncFromUrl();
     window.addEventListener('popstate', syncFromUrl);
     return () => window.removeEventListener('popstate', syncFromUrl);
-  }, []);
+  }, [hasExplicitCategoryParam, initialCategory]);
 
-  const handleOriginFilterChange = useCallback((next: TemplateOriginFilter) => {
-    setOriginFilter(next);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      if (next === 'official') {
-        url.searchParams.delete('tab');
-      } else {
-        url.searchParams.set('tab', next);
+  const handleOriginFilterChange = useCallback(
+    (next: TemplateOriginFilter) => {
+      originManuallySelectedRef.current = true;
+      setOriginFilter(next);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        const defaultForCurrentWorld = getDefaultOriginForWorld(categoryFilter);
+        if (next === defaultForCurrentWorld) {
+          url.searchParams.delete('tab');
+        } else {
+          url.searchParams.set('tab', next);
+        }
+        window.history.replaceState(window.history.state, '', url.toString());
       }
-      window.history.replaceState(window.history.state, '', url.toString());
-    }
-  }, []);
+    },
+    [categoryFilter]
+  );
 
-  const handleCategoryFilterChange = useCallback((next: TemplateCategory | null) => {
-    setCategoryFilter(next);
+  const handleCategoryFilterChange = useCallback(
+    (next: TemplateCategory | null) => {
+      setCategoryFilter(next);
+      const nextDefaultOrigin = getDefaultOriginForWorld(next);
+      if (!originManuallySelectedRef.current) {
+        setOriginFilter(nextDefaultOrigin);
+      }
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (!next) {
+          url.searchParams.set('category', 'all');
+        } else {
+          url.searchParams.set('category', next);
+        }
+        if (!originManuallySelectedRef.current) {
+          url.searchParams.delete('tab');
+        }
+        window.history.replaceState(window.history.state, '', url.toString());
+      }
+    },
+    []
+  );
+
+  const handleSortChange = useCallback((next: TemplateSortOption) => {
+    setSortBy(next);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      if (!next) {
-        url.searchParams.delete('category');
+      if (next === 'recent') {
+        url.searchParams.delete('sort');
       } else {
-        url.searchParams.set('category', next);
+        url.searchParams.set('sort', next);
       }
       window.history.replaceState(window.history.state, '', url.toString());
     }
@@ -93,45 +186,51 @@ export function PublicAlbumsContent({
     originFilter,
     category: categoryFilter,
     limit: 18,
-    initialData: initialTemplates,
-    initialOrigin: 'official',
+    initialData: initialTemplates as Template[],
+    initialOrigin: resolvedInitialOrigin,
+    initialCategory,
+    initialSearch,
+    initialSortBy,
     initialCounts,
   });
 
   const effectiveCounts =
-    counts ?? (search.trim() === '' && !categoryFilter ? initialCounts : null);
-
-  const sortOptions: { value: 'recent' | 'popular' | 'rating'; label: string }[] = [
-    { value: 'recent', label: t('filters.sortRecent') },
-    { value: 'popular', label: t('filters.sortPopular') },
-    { value: 'rating', label: t('filters.sortRating') },
-  ];
+    counts ??
+    (search.trim() === initialSearch && categoryFilter === initialCategory
+      ? initialCounts
+      : null);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <div className="container mx-auto px-4 py-8 md:py-12">
         {/* Header */}
-        <div className="max-w-4xl mx-auto text-center mb-8">
-          <h1 className="text-3xl md:text-5xl font-black uppercase text-gray-900 dark:text-white tracking-tight mb-4">
+        <div className="max-w-4xl mx-auto text-center mb-6">
+          <h1 className="text-3xl md:text-5xl font-black uppercase text-gray-900 dark:text-white tracking-tight mb-3">
             {t('meta.jsonLdName')}
           </h1>
-          <p className="text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
+          <p className="text-base sm:text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
             {t('meta.description')}
           </p>
+          <div className="mt-3 flex justify-center">
+            <Link
+              href="/elegir-mundo"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+            >
+              <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {tTemplates('index.buttons.changeWorld')}
+            </Link>
+          </div>
         </div>
 
-        {/* Concepto A Unified Filter Toolbar */}
-        <div className="max-w-6xl mx-auto mb-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/90 p-3.5 sm:p-4 shadow-sm">
-          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-            <div className="shrink-0">
-              <OfficialFilterToggle
-                value={originFilter}
-                onChange={handleOriginFilterChange}
-                counts={effectiveCounts}
-              />
-            </div>
+        {/* World Tabs at TOP + Unified Search / Origin / Sort Toolbar */}
+        <div className="max-w-6xl mx-auto space-y-3 mb-5">
+          <CategoryFilterPills
+            value={categoryFilter}
+            onChange={handleCategoryFilterChange}
+          />
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 xl:max-w-2xl xl:justify-end">
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/90 p-3.5 sm:p-4 shadow-sm">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
               <div className="relative flex-1 min-w-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 dark:text-gray-400" />
                 <Input
@@ -143,51 +242,66 @@ export function PublicAlbumsContent({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                {sortOptions.map((option) => (
-                  <Button
-                    key={option.value}
-                    variant={sortBy === option.value ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setSortBy(option.value)}
-                    className={
-                      sortBy === option.value
-                        ? 'h-10 bg-gold text-black hover:bg-gold-light font-bold border-2 border-black rounded-xl'
-                        : 'h-10 border-2 border-gray-200 dark:border-gray-700 font-medium rounded-xl'
-                    }
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <div className="shrink-0">
+                  <OfficialFilterToggle
+                    value={originFilter}
+                    onChange={handleOriginFilterChange}
+                    counts={effectiveCounts}
+                  />
+                </div>
+
+                <Select
+                  value={sortBy}
+                  onValueChange={(v) => handleSortChange(v as TemplateSortOption)}
+                >
+                  <SelectTrigger
+                    aria-label={tTemplates('filters.sortLabel')}
+                    className="w-full sm:w-44 h-10 rounded-xl bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white font-medium shrink-0"
                   >
-                    {option.label}
-                  </Button>
-                ))}
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="recent">
+                      {tTemplates('filters.sortRecent')}
+                    </SelectItem>
+                    <SelectItem value="active">
+                      {tTemplates('filters.sortActive')}
+                    </SelectItem>
+                    <SelectItem value="popular">
+                      {tTemplates('filters.sortPopular')}
+                    </SelectItem>
+                    <SelectItem value="rating">
+                      {tTemplates('filters.sortRating')}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-            <CategoryFilterPills
-              value={categoryFilter}
-              onChange={handleCategoryFilterChange}
-            />
-          </div>
+          <ContextualTip
+            tipId="tip-collections-marketplace-match-v1"
+            icon={Lightbulb}
+            title={tTemplates('index.liquidityTip.title')}
+            description={tTemplates('index.liquidityTip.description')}
+          />
         </div>
 
         {/* Loading Skeletons */}
         {loading && templates.length === 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 max-w-6xl mx-auto">
             {Array.from({ length: 6 }).map((_, i) => (
               <TemplateCardSkeleton key={i} />
             ))}
           </div>
         )}
 
-        {/* Grid */}
+        {/* 2-Column Desktop Grid */}
         {templates.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 max-w-6xl mx-auto">
             {templates.map((template) => (
-              <AlbumShowcaseCard
-                key={template.id}
-                template={template}
-              />
+              <AlbumShowcaseCard key={template.id} template={template} />
             ))}
           </div>
         ) : !loading ? (
@@ -218,7 +332,7 @@ export function PublicAlbumsContent({
               disabled={loading}
               variant="outline"
               size="lg"
-              className="border-2 border-gray-300 dark:border-gray-600 font-bold"
+              className="border-2 border-gray-300 dark:border-gray-600 font-bold rounded-xl"
             >
               {loading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -241,7 +355,7 @@ export function PublicAlbumsContent({
           <Button
             asChild
             size="lg"
-            className="bg-gold hover:bg-yellow-400 text-black font-bold border-2 border-black shadow-xl"
+            className="bg-[#FFC000] hover:bg-amber-400 text-black font-bold border-2 border-black shadow-xl"
           >
             <Link href="/signup">
               {t('cta.button')} <ArrowRight className="ml-2 h-5 w-5" />

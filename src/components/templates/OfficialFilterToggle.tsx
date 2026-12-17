@@ -30,6 +30,11 @@ export function OfficialFilterToggle({
     icon?: 'official' | 'community';
   }> = [
     {
+      key: 'all',
+      label: t('allTab'),
+      count: counts?.total,
+    },
+    {
       key: 'official',
       label: t('officialTab'),
       count: counts?.official,
@@ -40,11 +45,6 @@ export function OfficialFilterToggle({
       label: t('communityTab'),
       count: counts?.community,
       icon: 'community',
-    },
-    {
-      key: 'all',
-      label: t('allTab'),
-      count: counts?.total,
     },
   ];
 

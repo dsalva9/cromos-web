@@ -5,33 +5,35 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export function TemplateCardSkeleton() {
   return (
-    <ModernCard className="h-full border border-gray-200/60 dark:border-slate-700/50 shadow-sm">
-      <ModernCardContent className="p-0">
-        {/* Image Skeleton */}
-        <div className="relative aspect-video bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-800 animate-pulse" />
-
-        {/* Content */}
-        <div className="p-4 space-y-3">
-          {/* Title */}
-          <Skeleton className="h-6 w-3/4" />
-          <Skeleton className="h-6 w-1/2" />
-
-          {/* Description */}
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-
-          {/* Stats */}
-          <div className="flex items-center gap-4">
-            <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-4 w-12" />
-            <Skeleton className="h-4 w-24" />
+    <ModernCard className="h-full rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
+      <ModernCardContent className="p-3.5 sm:p-4 flex flex-col h-full">
+        {/* Top Horizontal Row */}
+        <div className="flex items-start gap-3 sm:gap-4">
+          <Skeleton className="w-20 h-24 sm:w-24 sm:h-28 shrink-0 rounded-xl" />
+          <div className="flex-1 min-w-0 space-y-2">
+            <div className="flex items-center gap-1.5">
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-5 w-24 rounded-full" />
+            </div>
+            <Skeleton className="h-5 w-4/5" />
+            <Skeleton className="h-5 w-3/5" />
+            <div className="flex items-center gap-3 pt-0.5">
+              <Skeleton className="h-3.5 w-16" />
+              <Skeleton className="h-3.5 w-20" />
+            </div>
           </div>
+        </div>
 
-          {/* Author */}
-          <Skeleton className="h-4 w-32" />
+        {/* 2-Column Liquidity Strip */}
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          <Skeleton className="h-12 rounded-xl" />
+          <Skeleton className="h-12 rounded-xl" />
+        </div>
 
-          {/* Button */}
-          <Skeleton className="h-9 w-full rounded-md" />
+        {/* 2-Button Footer */}
+        <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+          <Skeleton className="h-10 rounded-xl" />
+          <Skeleton className="h-10 rounded-xl" />
         </div>
       </ModernCardContent>
     </ModernCard>
@@ -40,7 +42,7 @@ export function TemplateCardSkeleton() {
 
 export function TemplateGridSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
       {Array.from({ length: count }).map((_, i) => (
         <TemplateCardSkeleton key={i} />
       ))}

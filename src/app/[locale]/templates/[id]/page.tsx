@@ -27,7 +27,16 @@ import {
   ShieldCheck,
   Info,
   Eye,
+  Store,
+  Sparkles,
+  Users,
 } from 'lucide-react';
+import {
+  COLLECTORS_COLD_START_THRESHOLD,
+  isCardWorld,
+  isNewCollection,
+  shouldShowRating,
+} from '@/types/templates';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { toast } from 'sonner';
 import { createRipple } from '@/lib/animations';
@@ -243,6 +252,11 @@ export default function TemplateDetailsPage() {
   const totalSlots = pages.reduce((sum, page) => sum + page.slots_count, 0);
   const isOfficial = template.is_featured === true;
   const effectiveIsAuthor = isAuthor || (Boolean(user?.id) && template.author_id === user?.id);
+  const showRating = shouldShowRating(template.rating_count);
+  const showCollectorCount = (template.copies_count ?? 0) >= COLLECTORS_COLD_START_THRESHOLD;
+  const showNewBadge = !showCollectorCount && isNewCollection(template.created_at);
+  const cardWorld = isCardWorld(template.category);
+  const itemUnitLabel = cardWorld ? tCard('cards') : tCard('stickers');
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-900">
@@ -331,47 +345,70 @@ export default function TemplateDetailsPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    <button
-                      type="button"
-                      onClick={scrollToRatings}
-                      aria-label="Ir a la sección de valoraciones"
-                      className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded"
-                    >
-                      <Star className="h-5 w-5 fill-gold text-gold" />
-                      <span className="font-bold text-gray-900 dark:text-white text-base">
-                        {template.rating_avg.toFixed(1)}
-                      </span>
-                      <span>({template.rating_count})</span>
-                    </button>
+                  <div className="flex flex-wrap items-center gap-4 text-sm">
+                    {showRating && (
+                      <button
+                        type="button"
+                        onClick={scrollToRatings}
+                        aria-label="Ir a la sección de valoraciones"
+                        className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded"
+                      >
+                        <Star className="h-5 w-5 fill-gold text-gold" />
+                        <span className="font-bold text-gray-900 dark:text-white text-base font-mono tabular-nums">
+                          {template.rating_avg.toFixed(1)}
+                        </span>
+                        <span className="font-mono tabular-nums">({template.rating_count})</span>
+                      </button>
+                    )}
 
-                    <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                      <Copy className="h-5 w-5" />
-                      <span>{template.copies_count} copias</span>
-                    </div>
+                    {showCollectorCount ? (
+                      <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                        <Users className="h-5 w-5" />
+                        <span>
+                          <span className="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">
+                            {template.copies_count}
+                          </span>{' '}
+                          {tCard('collectorsLabel')}
+                        </span>
+                      </div>
+                    ) : showNewBadge ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        {tCard('newCollection')}
+                      </span>
+                    ) : null}
 
                     <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                       <FileText className="h-5 w-5" />
                       <span>
-                        {pages.length} páginas - {totalSlots} cromos
+                        <span className="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">
+                          {pages.length}
+                        </span>{' '}
+                        {tCard('pages')} ·{' '}
+                        <span className="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">
+                          {totalSlots}
+                        </span>{' '}
+                        {itemUnitLabel}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center">
-                      <User className="h-4 w-4" />
+                  {!isOfficial && template.author_nickname && (
+                    <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+                        <User className="h-4 w-4" />
+                      </div>
+                      <span>
+                        {tCard('by')}{' '}
+                        <Link
+                          href={`/users/${template.author_id}`}
+                          className="text-amber-700 dark:text-gold hover:text-amber-800 dark:hover:text-gold-light transition-colors underline font-medium"
+                        >
+                          {template.author_nickname}
+                        </Link>
+                      </span>
                     </div>
-                    <span>
-                      por{' '}
-                      <Link
-                        href={`/users/${template.author_id}`}
-                        className="text-amber-700 dark:text-gold hover:text-amber-800 dark:hover:text-gold-light transition-colors underline font-medium"
-                      >
-                        {template.author_nickname}
-                      </Link>
-                    </span>
-                  </div>
+                  )}
                 </div>
               </div>
             </ModernCardContent>
@@ -473,14 +510,27 @@ export default function TemplateDetailsPage() {
                 </>
               )}
 
+              <Link
+                href={`/marketplace?template_id=${templateId}`}
+                className="block"
+              >
+                <Button
+                  variant="outline"
+                  className="w-full border-2 border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/60 font-bold"
+                >
+                  <Store className="mr-2 h-4 w-4" />
+                  {tDetail('viewMarketplaceAds')}
+                </Button>
+              </Link>
+
               <div className="pt-4 border-t border-gray-200 dark:border-slate-700 space-y-2 text-sm text-slate-600 dark:text-slate-400">
                 <div className="flex justify-between">
-                  <span>Páginas totales:</span>
-                  <span className="text-gray-900 dark:text-white font-semibold">{pages.length}</span>
+                  <span>{tDetail('totalPagesLabel')}</span>
+                  <span className="text-gray-900 dark:text-white font-semibold font-mono tabular-nums">{pages.length}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Cromos totales:</span>
-                  <span className="text-gray-900 dark:text-white font-semibold">{totalSlots}</span>
+                  <span>{cardWorld ? tDetail('totalCardsLabel') : tDetail('totalStickersLabel')}</span>
+                  <span className="text-gray-900 dark:text-white font-semibold font-mono tabular-nums">{totalSlots}</span>
                 </div>
               </div>
             </ModernCardContent>
@@ -570,7 +620,7 @@ export default function TemplateDetailsPage() {
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Valoraciones</h2>
           <ModernCard>
             <ModernCardContent className="p-6">
-              {summary ? (
+              {summary && shouldShowRating(summary.rating_count) ? (
                 <TemplateRatingSummary
                   summary={summary}
                   onRateClick={handleRateClick}
@@ -583,10 +633,14 @@ export default function TemplateDetailsPage() {
                   <div className="text-center py-8">
                     <Star className="h-16 w-16 text-slate-400 dark:text-slate-600 mx-auto mb-4" />
                     <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                      Esta colección aún no tiene valoraciones
+                      {summary && summary.rating_count > 0
+                        ? tDetail('fewRatingsTitle')
+                        : 'Esta colección aún no tiene valoraciones'}
                     </h3>
                     <p className="text-slate-600 dark:text-slate-400 mb-6">
-                      ¡Sé el primero en valorar esta colección!
+                      {summary && summary.rating_count > 0
+                        ? tDetail('fewRatingsDesc')
+                        : '¡Sé el primero en valorar esta colección!'}
                     </p>
                     {!effectiveIsAuthor && (
                       <Button
@@ -594,7 +648,7 @@ export default function TemplateDetailsPage() {
                         className="bg-gold text-black hover:bg-gold-light font-medium px-6"
                       >
                         <Star className="mr-2 h-4 w-4" />
-                        Valorar colección
+                        {myRating ? 'Actualizar valoración' : 'Valorar colección'}
                       </Button>
                     )}
                     {effectiveIsAuthor && (

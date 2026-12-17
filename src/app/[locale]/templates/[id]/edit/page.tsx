@@ -28,6 +28,7 @@ import { createClient } from '@/lib/supabase/client';
 import { logger } from '@/lib/logger';
 import { useTranslations } from 'next-intl';
 import type { Json } from '@/types/database';
+import { isTemplateCategory } from '@/types/templates';
 
 function parsePositiveId(value: string | number | undefined | null): number | undefined {
   if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
@@ -98,6 +99,9 @@ export default function TemplateEditPage() {
       description: data.template.description || '',
       image_url: data.template.image_url || '',
       is_public: data.template.is_public,
+      category: isTemplateCategory(data.template.category)
+        ? data.template.category
+        : 'football',
       terms_accepted: data.template.is_public,
       item_schema: itemSchema,
       pages: data.pages.map(page => {
@@ -155,17 +159,19 @@ export default function TemplateEditPage() {
 
       const pagesPayload = buildSaveTemplatePagesPayload(validPages);
 
+      const saveRpcArgs = {
+        p_template_id: Number(templateId),
+        p_title: formData.title.trim(),
+        p_description: formData.description.trim(),
+        p_image_url: formData.image_url.trim(),
+        p_is_public: formData.is_public,
+        p_item_schema: (formData.item_schema || []) as unknown as Json,
+        p_pages: pagesPayload,
+        p_category: formData.category,
+      };
       const { error: saveError } = await supabase.rpc(
         'save_template_structure',
-        {
-          p_template_id: Number(templateId),
-          p_title: formData.title.trim(),
-          p_description: formData.description.trim(),
-          p_image_url: formData.image_url.trim(),
-          p_is_public: formData.is_public,
-          p_item_schema: (formData.item_schema || []) as unknown as Json,
-          p_pages: pagesPayload,
-        }
+        saveRpcArgs
       );
 
       if (saveError) throw saveError;

@@ -19,6 +19,7 @@ import { AlertTriangle, Edit, Eye, EyeOff, FileText } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import type { ItemFieldDefinition } from '@/types/v1.6.0';
+import { isTemplateCategory, type TemplateCategory } from '@/types/templates';
 import type { WizardPageData } from './TemplateCreationWizard';
 
 interface TemplateReviewFormProps {
@@ -27,6 +28,7 @@ interface TemplateReviewFormProps {
     description: string;
     image_url: string;
     is_public: boolean;
+    category?: TemplateCategory;
     item_schema?: ItemFieldDefinition[];
     pages: WizardPageData[];
     terms_accepted?: boolean;
@@ -51,6 +53,7 @@ export function TemplateReviewForm({
 }: TemplateReviewFormProps) {
   const t = useTranslations('templates.reviewForm');
   const tBasic = useTranslations('templates.wizard.basicForm');
+  const tCategories = useTranslations('templates.categories');
   const [isEditing, setIsEditing] = useState({
     title: false,
     description: false,
@@ -100,6 +103,20 @@ export function TemplateReviewForm({
               <p className="text-gray-900 dark:text-white">{data.title || t('noTitle')}</p>
             )}
           </div>
+
+          {/* World / Category */}
+          {data.category && isTemplateCategory(data.category) && (
+            <div className="space-y-1.5">
+              <Label className="text-gray-900 dark:text-white">
+                {tBasic('categoryLabel')}
+              </Label>
+              <div>
+                <Badge className="bg-[#FFC000] text-black border border-black font-bold">
+                  {tCategories(data.category)}
+                </Badge>
+              </div>
+            </div>
+          )}
 
           {/* Description */}
           <div className="space-y-2">

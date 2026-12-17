@@ -51,9 +51,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const totalPages = result.data.pages.length;
 
   const title = `${template.title} — ${t('detail.meta.titleSuffix')}`;
+  const authorLabel = template.is_featured
+    ? siteConfig.name
+    : template.author_nickname;
   const description = t('detail.meta.descriptionTemplate', {
     title: template.title,
-    author: template.author_nickname,
+    author: authorLabel,
     pages: totalPages.toString(),
     slots: totalSlots.toString(),
   });
@@ -120,14 +123,21 @@ export default async function AlbumDetailPage({ params }: Props) {
     image: hasValidImageUrl ? template.image_url : `${siteConfig.url}/assets/LogoBlanco.png`,
     url: `${siteConfig.url}/${locale}/albumes/${slug}`,
     dateCreated: template.created_at,
-    ...(template.author_nickname
+    ...(template.is_featured
       ? {
           author: {
-            '@type': 'Person',
-            name: template.author_nickname,
+            '@type': 'Organization',
+            name: siteConfig.name,
           },
         }
-      : {}),
+      : template.author_nickname
+        ? {
+            author: {
+              '@type': 'Person',
+              name: template.author_nickname,
+            },
+          }
+        : {}),
     isPartOf: {
       '@type': 'WebSite',
       name: siteConfig.name,

@@ -2,32 +2,15 @@
 
 import { useRouter } from '@/hooks/use-router';
 import { useCreateTemplate } from '@/hooks/templates/useCreateTemplate';
-import { TemplateCreationWizard } from '@/components/templates/TemplateCreationWizard';
+import {
+  TemplateCreationWizard,
+  type TemplateData,
+} from '@/components/templates/TemplateCreationWizard';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import Link from '@/components/ui/link';
 import AuthGuard from '@/components/AuthGuard';
 import { logger } from '@/lib/logger';
-
-interface TemplateData {
-  title: string;
-  description: string;
-  image_url: string;
-  is_public: boolean;
-  item_schema?: Array<{
-    name: string;
-    type: 'text' | 'number' | 'checkbox' | 'select';
-    required: boolean;
-    options?: string[];
-  }>;
-  pages: Array<{
-    title: string;
-    type: 'team' | 'special';
-    slots: Array<{
-      data: Record<string, string | number | boolean>;
-    }>;
-  }>;
-}
 
 export default function CreateTemplatePage() {
   const router = useRouter();

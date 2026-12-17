@@ -13,6 +13,11 @@ import {
   type TemplateBasicInfoData,
 } from '@/lib/validations/template.schemas';
 import { ItemFieldDefinition } from '@/types/v1.6.0';
+import {
+  isTemplateCategory,
+  readPreferredWorldFromStorage,
+  type TemplateCategory,
+} from '@/types/templates';
 import { useTranslations } from 'next-intl';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 
@@ -40,6 +45,7 @@ export interface TemplateData {
   description: string;
   image_url: string;
   is_public: boolean;
+  category: TemplateCategory;
   terms_accepted?: boolean;
   item_schema?: ItemFieldDefinition[];
   pages: WizardPageData[];
@@ -80,19 +86,24 @@ export function TemplateCreationWizard({
     pages: false,
   });
 
-  const [templateData, setTemplateData] = useState<TemplateData>(() =>
-    initialData
-      ? initialData
-      : {
-          title: '',
-          description: '',
-          image_url: '',
-          is_public: !profileLoading && initialFetchDone ? isAdmin : false,
-          terms_accepted: false,
-          item_schema: [],
-          pages: [],
-        }
-  );
+  const [templateData, setTemplateData] = useState<TemplateData>(() => {
+    if (initialData) return initialData;
+    const storedWorld = readPreferredWorldFromStorage();
+    const defaultCategory: TemplateCategory =
+      storedWorld && storedWorld !== 'all' && isTemplateCategory(storedWorld)
+        ? storedWorld
+        : 'football';
+    return {
+      title: '',
+      description: '',
+      image_url: '',
+      is_public: !profileLoading && initialFetchDone ? isAdmin : false,
+      category: defaultCategory,
+      terms_accepted: false,
+      item_schema: [],
+      pages: [],
+    };
+  });
 
   // Sync default is_public once profile loading finishes for NEW templates
   // (non-admins default to false, admins default to true) unless manually toggled.

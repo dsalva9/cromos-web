@@ -13,13 +13,34 @@ import {
   Globe,
   AlertTriangle,
   Check,
+  Trophy,
+  Sparkles,
+  Star,
+  Medal,
+  Layers,
 } from 'lucide-react';
+import type { ComponentType } from 'react';
 import Image from 'next/image';
 import type { TemplateBasicInfoData } from '@/lib/validations/template.schemas';
+import {
+  TEMPLATE_CATEGORIES,
+  type TemplateCategory,
+} from '@/types/templates';
 import { CameraCaptureModal } from '@/components/marketplace/CameraCaptureModal';
 import { processImageBeforeUpload, isQRCodeError } from '@/lib/images/processImageBeforeUpload';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
+
+const WORLD_ICONS: Record<
+  TemplateCategory,
+  ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+> = {
+  football: Trophy,
+  pokemon: Sparkles,
+  kiosco: Star,
+  sports: Medal,
+  tcg: Layers,
+};
 
 interface TemplateBasicInfoFormProps {
   data: {
@@ -27,6 +48,7 @@ interface TemplateBasicInfoFormProps {
     description: string;
     image_url: string;
     is_public: boolean;
+    category?: TemplateCategory;
   };
   onChange: (
     data: Partial<{
@@ -34,6 +56,7 @@ interface TemplateBasicInfoFormProps {
       description: string;
       image_url: string;
       is_public: boolean;
+      category: TemplateCategory;
     }>
   ) => void;
   errors?: Partial<Record<keyof TemplateBasicInfoData, string>>;
@@ -48,6 +71,8 @@ export function TemplateBasicInfoForm({
   isEditMode = false,
 }: TemplateBasicInfoFormProps) {
   const t = useTranslations('templates.wizard.basicForm');
+  const tCategories = useTranslations('templates.categories');
+  const selectedCategory: TemplateCategory = data.category ?? 'football';
   const [imagePreview, setImagePreview] = useState<string | null>(
     data.image_url || null
   );
@@ -133,6 +158,53 @@ export function TemplateBasicInfoForm({
               {errors.title}
             </p>
           )}
+        </div>
+
+        {/* World / Category Picker */}
+        <div className="space-y-2.5">
+          <div>
+            <Label className="text-gray-900 dark:text-white text-sm font-semibold">
+              {t('categoryLabel')}
+            </Label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              {t('categoryHelp')}
+            </p>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label={t('categoryLabel')}
+            className="grid grid-cols-2 sm:grid-cols-3 gap-2"
+          >
+            {TEMPLATE_CATEGORIES.map((category) => {
+              const Icon = WORLD_ICONS[category];
+              const isSelected = selectedCategory === category;
+
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => onChange({ category })}
+                  className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs sm:text-sm transition-all cursor-pointer border-2 ${
+                    isSelected
+                      ? 'border-black bg-[#FFC000] text-black font-bold shadow-xs'
+                      : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-medium hover:border-gray-400 dark:hover:border-gray-500'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isSelected
+                        ? 'text-black stroke-[2.5]'
+                        : 'text-gray-500 dark:text-gray-400'
+                    }`}
+                    aria-hidden={true}
+                  />
+                  <span className="truncate">{tCategories(category)}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Description */}

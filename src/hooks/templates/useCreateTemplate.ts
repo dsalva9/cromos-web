@@ -3,7 +3,11 @@ import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import type { Json } from '@/types/database';
-import type { ItemFieldDefinition } from '@/types/v1.6.0';
+import {
+  isTemplateCategory,
+  type ItemFieldDefinition,
+  type TemplateCategory,
+} from '@/types/v1.6.0';
 
 export interface TemplateSlotInput {
   id?: number;
@@ -27,6 +31,7 @@ export interface TemplateCreateInput {
   description: string;
   image_url: string;
   is_public: boolean;
+  category?: TemplateCategory;
   item_schema?: ItemFieldDefinition[];
   pages: TemplatePageInput[];
 }
@@ -146,17 +151,24 @@ export function useCreateTemplate() {
       const trimmedTitle = templateData.title.trim();
       const trimmedDescription = templateData.description.trim();
       const trimmedImageUrl = templateData.image_url.trim();
+      const effectiveCategory: TemplateCategory = isTemplateCategory(
+        templateData.category
+      )
+        ? templateData.category
+        : 'football';
 
       // Step 1: Create private template shell first so a failure in Step 2
       // never leaks an empty public template into /templates or /albumes
+      const createRpcArgs = {
+        p_title: trimmedTitle,
+        p_description: trimmedDescription || undefined,
+        p_image_url: trimmedImageUrl || undefined,
+        p_is_public: false,
+        p_category: effectiveCategory,
+      };
       const { data: templateId, error: templateError } = await supabase.rpc(
         'create_template',
-        {
-          p_title: trimmedTitle,
-          p_description: trimmedDescription || undefined,
-          p_image_url: trimmedImageUrl || undefined,
-          p_is_public: false,
-        }
+        createRpcArgs
       );
 
       if (templateError || typeof templateId !== 'number') {
@@ -167,17 +179,19 @@ export function useCreateTemplate() {
       // Step 2: Persist item_schema + all pages and first-class slot fields atomically
       const pagesPayload = buildSaveTemplatePagesPayload(validPages);
 
+      const structureRpcArgs = {
+        p_template_id: templateId,
+        p_title: trimmedTitle,
+        p_description: trimmedDescription,
+        p_image_url: trimmedImageUrl,
+        p_is_public: templateData.is_public,
+        p_item_schema: (templateData.item_schema || []) as unknown as Json,
+        p_pages: pagesPayload,
+        p_category: effectiveCategory,
+      };
       const { error: structureError } = await supabase.rpc(
         'save_template_structure',
-        {
-          p_template_id: templateId,
-          p_title: trimmedTitle,
-          p_description: trimmedDescription,
-          p_image_url: trimmedImageUrl,
-          p_is_public: templateData.is_public,
-          p_item_schema: (templateData.item_schema || []) as unknown as Json,
-          p_pages: pagesPayload,
-        }
+        structureRpcArgs
       );
 
       if (structureError) {

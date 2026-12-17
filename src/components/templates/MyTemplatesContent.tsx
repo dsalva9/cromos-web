@@ -19,6 +19,7 @@ import { useMarketplaceAvailabilityCounts } from '@/hooks/marketplace/useMarketp
 import { useTranslations } from 'next-intl';
 import { useUser } from '@/components/providers/SupabaseProvider';
 import { TradeQRModal } from '@/components/qr/TradeQRModal';
+import { CollectionsMobileToggle } from '@/components/templates/CollectionsMobileToggle';
 
 interface MyTemplatesContentProps {
     copies: TemplateCopy[];
@@ -45,6 +46,9 @@ export function MyTemplatesContent({ copies }: MyTemplatesContentProps) {
         <>
             <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
             <div className="container mx-auto px-4 py-8 md:py-12">
+                {/* Option B Mobile Segmented Toggle: [Explorar | Mis álbumes] */}
+                <CollectionsMobileToggle active="my-albums" />
+
                 {/* Header */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
                     <div>
