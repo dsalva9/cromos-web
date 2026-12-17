@@ -26,12 +26,12 @@ export function useUsersWithDuplicateSlot(slotId: number | null, copyId: number)
   const supabase = useSupabaseClient();
   const { user } = useUser();
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.usersWithDuplicateSlot(slotId, copyId),
     queryFn: async (): Promise<UserWithDuplicateSlot[]> => {
       if (!slotId || !copyId) return [];
 
-      const { data: result, error: rpcError } = await (supabase.rpc as any)(
+      const { data: result, error: rpcError } = await supabase.rpc(
         'find_users_with_duplicate_slot',
         {
           p_slot_id: slotId,
@@ -57,10 +57,19 @@ export function useUsersWithDuplicateSlot(slotId: number | null, copyId: number)
     staleTime: 60 * 1000, // 1 minute
   });
 
+  const errorMessage = error
+    ? error instanceof Error
+      ? error.message
+      : typeof error === 'object' && 'message' in error
+        ? String((error as { message?: unknown }).message)
+        : 'Unknown error'
+    : null;
+
   return {
     users: data ?? [],
     loading: isLoading,
-    error: error ? (error instanceof Error ? error.message : 'Unknown error') : null,
+    isFetching,
+    error: errorMessage,
     refetch,
   };
 }

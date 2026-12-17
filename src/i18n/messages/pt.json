@@ -670,7 +670,10 @@
       "youOfferCount": "Você oferece {count}",
       "viewTrade": "Ver troca",
       "sortByMatches": "Coincidências",
-      "sortByDistance": "Distância"
+      "sortByDistance": "Distância",
+      "errorTitle": "Não foi possível carregar os utilizadores",
+      "errorDesc": "Ocorreu um problema ao procurar utilizadores com este cromo. Tente novamente.",
+      "retry": "Tentar novamente"
     },
     "listings": {
       "buttonLabel": "Listagens",

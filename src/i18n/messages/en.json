@@ -670,7 +670,10 @@
       "youOfferCount": "You offer {count}",
       "viewTrade": "View trade",
       "sortByMatches": "Matches",
-      "sortByDistance": "Distance"
+      "sortByDistance": "Distance",
+      "errorTitle": "Couldn't load users",
+      "errorDesc": "There was a problem looking up users with this sticker. Please try again.",
+      "retry": "Retry"
     },
     "listings": {
       "buttonLabel": "Listings",

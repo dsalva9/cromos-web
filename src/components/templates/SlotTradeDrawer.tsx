@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Users, ArrowLeftRight, MapPin, Loader2, Sparkles, Inbox } from 'lucide-react';
+import { Users, ArrowLeftRight, MapPin, Loader2, Sparkles, Inbox, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface SlotTradeDrawerProps {
   open: boolean;
@@ -78,7 +78,7 @@ export function SlotTradeDrawer({
   const isMobile = useIsMobile();
   const [sortBy, setSortBy] = useState<'matches' | 'distance'>('matches');
 
-  const { users, loading, error } = useUsersWithDuplicateSlot(
+  const { users, loading, isFetching, error, refetch } = useUsersWithDuplicateSlot(
     open && slot ? slot.slot_id : null,
     Number(copyId)
   );
@@ -194,8 +194,27 @@ export function SlotTradeDrawer({
             <span className="text-sm font-medium">{t('loading')}</span>
           </div>
         ) : error ? (
-          <div className="text-center py-8 text-sm text-red-500">
-            {error}
+          <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
+            <div className="w-12 h-12 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-500 dark:text-red-400 mb-3">
+              <AlertCircle className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-medium text-gray-800 dark:text-gray-200 mb-1">
+              {t('errorTitle')}
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 max-w-xs">
+              {t('errorDesc')}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="text-xs font-semibold gap-1.5"
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5", isFetching && "animate-spin")} />
+              {t('retry')}
+            </Button>
           </div>
         ) : sortedUsers.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 px-4 text-center">

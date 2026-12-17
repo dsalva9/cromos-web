@@ -699,7 +699,10 @@
       "youOfferCount": "Le ofreces {count}",
       "viewTrade": "Ver intercambio",
       "sortByMatches": "Coincidencias",
-      "sortByDistance": "Distancia"
+      "sortByDistance": "Distancia",
+      "errorTitle": "No pudimos cargar los usuarios",
+      "errorDesc": "Hubo un problema al buscar usuarios con este cromo. Inténtalo de nuevo.",
+      "retry": "Reintentar"
     },
     "listings": {
       "buttonLabel": "Listados",
