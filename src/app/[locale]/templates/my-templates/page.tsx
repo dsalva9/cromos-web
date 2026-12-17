@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Mis Colecciones Creadas | Cambio Cromos',
+  title: 'Mis Colecciones Creadas',
   description: 'Gestiona las colecciones que has creado, edita su contenido y controla su visibilidad.',
 };
 

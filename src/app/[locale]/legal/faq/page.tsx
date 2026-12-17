@@ -1,33 +1,38 @@
 import { Metadata } from 'next';
 import { siteConfig } from '@/config/site';
-import { useTranslations } from 'next-intl';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
 import PWAInstallButton from '@/components/pwa/PWAInstallButton';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import GooglePlayLink from '@/components/pwa/GooglePlayLink';
 
-export async function generateMetadata({ params: { locale } }: { params: { locale: string } }): Promise<Metadata> {
+type Props = {
+    params: Promise<{ locale: string }>;
+};
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+    const { locale } = await params;
     const t = await getTranslations({ locale, namespace: 'legal.faq' });
-    const url = `${siteConfig.url}/legal/faq`;
+    const url = `${siteConfig.url}/${locale}/legal/faq`;
 
     return {
         title: t('title'),
         description: t('metaDescription'),
-        alternates: {
-            canonical: url,
-        },
+        alternates: buildLocalizedAlternates(locale, '/legal/faq'),
         openGraph: {
             title: `${t('title')} | ${siteConfig.name}`,
             description: t('metaDescription'),
-            url: url,
+            url,
             siteName: siteConfig.name,
-            locale: locale === 'en' ? 'en_US' : locale === 'pt' ? 'pt_BR' : 'es_ES',
+            locale: getOgLocale(locale),
             type: 'website',
         },
     };
 }
 
-export default function FAQPage() {
-    const t = useTranslations('legal.faq');
+export default async function FAQPage({ params }: Props) {
+    const { locale } = await params;
+    setRequestLocale(locale);
+    const t = await getTranslations({ locale, namespace: 'legal.faq' });
 
     const questions = [
         { q: t('q1'), a: t('a1') },

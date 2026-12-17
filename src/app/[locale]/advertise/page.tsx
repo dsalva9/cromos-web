@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { siteConfig } from '@/config/site';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { AdvertiseClient } from './AdvertiseClient';
 
@@ -15,15 +16,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return {
         title: t('metaTitle'),
         description: t('metaDescription'),
-        alternates: {
-            canonical: url,
-        },
+        alternates: buildLocalizedAlternates(locale, '/advertise'),
         openGraph: {
             title: `${t('metaTitle')} | ${siteConfig.name}`,
             description: t('metaDescription'),
-            url: url,
+            url,
             siteName: siteConfig.name,
-            locale: locale === 'en' ? 'en_US' : locale === 'pt' ? 'pt_BR' : 'es_ES',
+            locale: getOgLocale(locale),
             type: 'website',
         },
     };

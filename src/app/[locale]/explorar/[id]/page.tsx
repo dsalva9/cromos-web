@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { siteConfig } from '@/config/site';
+import { getOgLocale } from '@/lib/seo/alternates';
 import { Listing } from '@/types/v1.6.0';
 import { ListingDetailContent } from '@/components/marketplace/ListingDetailContent';
 
@@ -88,8 +89,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale, id } = await params;
   const t = await getTranslations({ locale, namespace: 'explorar.detail' });
   const listing = await getListingById(id);
-  // Normalize URL: strip www for consistent canonical URLs
-  const baseUrl = siteConfig.url;
+  const listingUrl = `${siteConfig.url}/${locale}/explorar/${id}`;
 
   if (!listing) {
     return {
@@ -97,7 +97,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description: t('meta.notFoundDesc'),
       robots: { index: false, follow: true },
       alternates: {
-        canonical: `${baseUrl}/explorar/${id}`,
+        canonical: listingUrl,
       },
     };
   }
@@ -125,13 +125,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description,
     robots: { index: false, follow: true },
     alternates: {
-      canonical: `${baseUrl}/explorar/${id}`,
+      canonical: listingUrl,
     },
     openGraph: {
       title,
       description,
-      url: `${baseUrl}/explorar/${id}`,
+      url: listingUrl,
       siteName: siteConfig.name,
+      locale: getOgLocale(locale),
       type: 'website',
       ...(listing.image_url && (listing.image_url.startsWith('http://') || listing.image_url.startsWith('https://'))
         ? { images: [{ url: listing.image_url }] }
@@ -146,10 +147,11 @@ export default async function PublicListingDetailPage({ params }: PageProps) {
   const listing = await getListingById(id);
 
   if (!listing) {
-    return <ListingDetailContent listing={null} error="${t('meta.notFoundTitle')}" />;
+    return <ListingDetailContent listing={null} error={t('meta.notFoundTitle')} />;
   }
 
   const baseUrl = siteConfig.url;
+  const listingUrl = `${baseUrl}/${locale}/explorar/${id}`;
   const hasValidImageUrl =
     !!listing.image_url &&
     (listing.image_url.startsWith('http://') || listing.image_url.startsWith('https://'));
@@ -159,7 +161,7 @@ export default async function PublicListingDetailPage({ params }: PageProps) {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: listing.title,
-    url: `${baseUrl}/explorar/${id}`,
+    url: listingUrl,
     description: listing.description || `${t('meta.jsonLdDescFallbackSticker')} ${listing.title}${listing.collection_name ? ` ${t('meta.jsonLdDescFallbackFrom')} ${listing.collection_name}` : ''}`,
     image: hasValidImageUrl ? listing.image_url : `${baseUrl}/assets/LogoBlanco.png`,
     ...(listing.collection_name ? { category: listing.collection_name } : {}),
@@ -175,7 +177,7 @@ export default async function PublicListingDetailPage({ params }: PageProps) {
       availability: listing.status === 'active'
         ? 'https://schema.org/InStock'
         : 'https://schema.org/SoldOut',
-      url: `${baseUrl}/explorar/${id}`,
+      url: listingUrl,
     };
   }
 

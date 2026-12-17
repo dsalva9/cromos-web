@@ -1,7 +1,6 @@
 import { getMarketplaceData } from '@/lib/marketplace/server-listings';
 import { MarketplaceContent } from '@/components/marketplace/MarketplaceContent';
 import { Metadata } from 'next';
-import { siteConfig } from '@/config/site';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 // Revalidate every 30 seconds - enables ISR caching for faster page loads
@@ -15,8 +14,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: t('title'),
     description: t('description'),
-    alternates: {
-      canonical: `${siteConfig.url}/marketplace`,
+    robots: {
+      index: false,
+      follow: false,
     },
   };
 }

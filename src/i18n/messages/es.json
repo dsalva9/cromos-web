@@ -215,7 +215,7 @@
   },
   "marketplace": {
     "metadata": {
-      "title": "Marketplace | Cambio Cromos",
+      "title": "Marketplace",
       "description": "Compra, vende e intercambia cromos con la comunidad. Encuentra los cromos que te faltan y completa tus colecciones."
     },
     "index": {
@@ -1077,7 +1077,7 @@
   },
   "albumes": {
     "meta": {
-      "title": "Álbumes y Colecciones de Cromos | CambioCromos",
+      "title": "Álbumes y Colecciones de Cromos",
       "description": "Explora álbumes de cromos y colecciones: fútbol, Panini, LaLiga, cartas Pokémon, baloncesto y más. Checklist completo de cada álbum con todos los cromos.",
       "jsonLdName": "Álbumes y Colecciones de Cromos"
     },
@@ -1598,6 +1598,12 @@
       "successDownload": "{count} emails exportados correctamente",
       "errorFetch": "Error al obtener suscriptores",
       "subscribersFound": "{count} suscriptores encontrados"
+    }
+  },
+  "home": {
+    "meta": {
+      "title": "CambioCromos — Intercambia cromos deportivos",
+      "description": "CambioCromos es la plataforma gratuita para coleccionar, organizar tus álbumes e intercambiar cromos deportivos con otros coleccionistas."
     }
   },
   "landing": {
@@ -2933,7 +2939,7 @@
         "title": "Antes de empezar",
         "description": "Para encontrar matches necesitas tener al menos una colección activa con cromos completados. Ve a 'Mis colecciones', elige una plantilla, marca tus cromos como tenidos o repetidos, ¡y vuelve aquí para descubrir intercambios!"
       },
-      "metaTitle": "Buscar Intercambios | CambioCromos",
+      "metaTitle": "Buscar Intercambios",
       "metaDesc": "Encuentra coleccionistas con los que puedas intercambiar cromos. Filtra por colección, rareza, equipo y distancia.",
       "noMatchesRadius": "No hay matches en este radio",
       "increaseRadius": "¿Quieres ampliar la búsqueda?",

@@ -1,22 +1,47 @@
 import type { Metadata } from 'next';
 import { siteConfig } from '@/config/site';
 
-export const metadata: Metadata = {
-    title: 'Crear Cuenta',
-    description:
-        'Crea tu cuenta en CambioCromos y empieza a coleccionar e intercambiar cromos deportivos con la comunidad.',
-    alternates: {
-        canonical: `${siteConfig.url}/signup`,
-    },
-    openGraph: {
+const SIGNUP_METADATA: Record<string, { title: string; description: string }> = {
+    es: {
         title: 'Crear Cuenta',
         description:
             'Crea tu cuenta en CambioCromos y empieza a coleccionar e intercambiar cromos deportivos con la comunidad.',
-        url: `${siteConfig.url}/signup`,
-        siteName: siteConfig.name,
-        type: 'website',
+    },
+    en: {
+        title: 'Create Account',
+        description:
+            'Create your CambioCromos account and start collecting and trading sports stickers with the community.',
+    },
+    pt: {
+        title: 'Criar Conta',
+        description:
+            'Crie a sua conta na CambioCromos e comece a colecionar e trocar cromos desportivos com a comunidade.',
     },
 };
+
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+    const { locale } = await params;
+    const meta = SIGNUP_METADATA[locale] ?? SIGNUP_METADATA.es;
+
+    return {
+        title: meta.title,
+        description: meta.description,
+        robots: {
+            index: false,
+            follow: false,
+        },
+        openGraph: {
+            title: meta.title,
+            description: meta.description,
+            siteName: siteConfig.name,
+            type: 'website',
+        },
+    };
+}
 
 export default function SignupLayout({
     children,

@@ -1,31 +1,36 @@
 import { Metadata } from 'next';
 import { siteConfig } from '@/config/site';
-import { useTranslations } from 'next-intl';
-import { getTranslations } from 'next-intl/server';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 
-export async function generateMetadata({ params: { locale } }: { params: { locale: string } }): Promise<Metadata> {
+type Props = {
+    params: Promise<{ locale: string }>;
+};
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+    const { locale } = await params;
     const t = await getTranslations({ locale, namespace: 'legal.contact' });
-    const url = `${siteConfig.url}/legal/contact`;
+    const url = `${siteConfig.url}/${locale}/legal/contact`;
 
     return {
         title: t('title'),
         description: t('metaDescription'),
-        alternates: {
-            canonical: url,
-        },
+        alternates: buildLocalizedAlternates(locale, '/legal/contact'),
         openGraph: {
             title: `${t('title')} | ${siteConfig.name}`,
             description: t('metaDescription'),
-            url: url,
+            url,
             siteName: siteConfig.name,
-            locale: locale === 'en' ? 'en_US' : locale === 'pt' ? 'pt_BR' : 'es_ES',
+            locale: getOgLocale(locale),
             type: 'website',
         },
     };
 }
 
-export default function ContactPage() {
-    const t = useTranslations('legal.contact');
+export default async function ContactPage({ params }: Props) {
+    const { locale } = await params;
+    setRequestLocale(locale);
+    const t = await getTranslations({ locale, namespace: 'legal.contact' });
 
     const reasons = [
         t('reason1'),

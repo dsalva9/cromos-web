@@ -29,18 +29,13 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
-  alternates: {
-    canonical: siteConfig.url,
-  },
   openGraph: {
     title: {
       default: `${siteConfig.name} — Intercambia cromos deportivos`,
       template: `%s | ${siteConfig.name}`,
     },
     description: siteConfig.description,
-    url: siteConfig.url,
     siteName: siteConfig.name,
-    locale: 'es_ES',
     type: 'website',
     images: [
       {

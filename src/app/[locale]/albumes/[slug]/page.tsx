@@ -4,7 +4,7 @@ import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import { siteConfig } from '@/config/site';
 import { getPublicTemplateBySlug, getSlugByNumericId } from '@/lib/templates/server-templates';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { routing } from '@/i18n/routing';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
 import { PublicAlbumDetailContent } from '@/components/albums/PublicAlbumDetailContent';
 
 export const revalidate = 60;
@@ -28,8 +28,8 @@ async function resolveTemplate(slug: string, locale: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const t = await getTranslations('albumes');
-  const baseUrl = `${siteConfig.url}/${locale}`;
+  const t = await getTranslations({ locale, namespace: 'albumes' });
+  const albumUrl = `${siteConfig.url}/${locale}/albumes/${slug}`;
 
   // For numeric slugs, don't generate rich metadata (they'll redirect)
   if (/^\d+$/.test(slug)) {
@@ -62,12 +62,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? template.image_url
     : `${siteConfig.url}/assets/LogoBlanco.png`;
 
-  const languages: Record<string, string> = {};
-  for (const l of routing.locales) {
-    languages[l] = `${siteConfig.url}/${l}/albumes/${slug}`;
-  }
-  languages['x-default'] = `${siteConfig.url}/${routing.defaultLocale}/albumes/${slug}`;
-
   // Only index albums with sufficient content (>= 10 stickers) to prevent
   // Google Search Console "Duplicate, Google chose different canonical than user"
   // and thin-content indexing penalties on incomplete user test templates.
@@ -77,15 +71,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     robots: { index: isIndexable, follow: true },
-    alternates: {
-      canonical: `${baseUrl}/albumes/${slug}`,
-      languages,
-    },
+    alternates: isIndexable
+      ? buildLocalizedAlternates(locale, `/albumes/${slug}`)
+      : { canonical: albumUrl },
     openGraph: {
       title,
       description,
-      url: `${baseUrl}/albumes/${slug}`,
+      url: albumUrl,
       siteName: siteConfig.name,
+      locale: getOgLocale(locale),
       type: 'website',
       images: [{ url: ogImage }],
     },

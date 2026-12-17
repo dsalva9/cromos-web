@@ -186,7 +186,7 @@
   },
   "marketplace": {
     "metadata": {
-      "title": "Marketplace | Cambio Cromos",
+      "title": "Marketplace",
       "description": "Compre, venda e troque cromos com a comunidade. Encontre os cromos que lhe faltam e complete as suas coleções."
     },
     "index": {
@@ -1048,7 +1048,7 @@
   },
   "albumes": {
     "meta": {
-      "title": "Álbuns e Coleções de Cromos | CambioCromos",
+      "title": "Álbuns e Coleções de Cromos",
       "description": "Explore álbuns de cromos e coleções: futebol, Panini, LaLiga, cartas Pokémon, basquete e mais. Checklist completo de cada álbum com todos os cromos.",
       "jsonLdName": "Álbuns e Coleções de Cromos"
     },
@@ -1599,6 +1599,12 @@
   },
   "language": {
     "change": "Mudar idioma"
+  },
+  "home": {
+    "meta": {
+      "title": "CambioCromos — Troque figurinhas esportivas",
+      "description": "CambioCromos é a plataforma gratuita para colecionar, gerenciar seus álbuns e trocar figurinhas esportivas com outros colecionadores."
+    }
   },
   "landing": {
     "hero": {
@@ -2933,7 +2939,7 @@
         "title": "Antes de começar",
         "description": "Para encontrar matches você precisa ter pelo menos uma coleção ativa com figurinhas preenchidas. Vá em 'Minhas Coleções', escolha um modelo, marque suas figurinhas como tidas ou repetidas, e volte aqui para descobrir trocas!"
       },
-      "metaTitle": "Buscar Trocas | CambioCromos",
+      "metaTitle": "Buscar Trocas",
       "metaDesc": "Encontre colecionadores com quem você possa trocar figurinhas. Filtre por coleção, raridade, equipe e distância.",
       "noMatchesRadius": "Nenhum match encontrado neste raio",
       "increaseRadius": "Quer ampliar a busca?",

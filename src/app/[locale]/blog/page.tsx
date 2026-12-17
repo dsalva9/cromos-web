@@ -1,8 +1,8 @@
 import { Metadata } from 'next';
 import { siteConfig } from '@/config/site';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
 import { getTranslations } from 'next-intl/server';
 import { getAllArticles } from '@/lib/blog';
-import { routing } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import Link from '@/components/ui/link';
 import { BookOpen } from 'lucide-react';
@@ -16,25 +16,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const t = await getTranslations({ locale, namespace: 'blog' });
     const url = `${siteConfig.url}/${locale}/blog`;
 
-    const alternates: Record<string, string> = {};
-    for (const loc of routing.locales) {
-        alternates[loc] = `${siteConfig.url}/${loc}/blog`;
-    }
-    alternates['x-default'] = `${siteConfig.url}/${routing.defaultLocale}/blog`;
-
     return {
         title: t('metadata.title'),
         description: t('metadata.description'),
-        alternates: {
-            canonical: url,
-            languages: alternates,
-        },
+        alternates: buildLocalizedAlternates(locale, '/blog'),
         openGraph: {
             title: t('metadata.title'),
             description: t('metadata.description'),
             url,
             siteName: siteConfig.name,
-            locale: locale === 'en' ? 'en_US' : locale === 'pt' ? 'pt_BR' : 'es_ES',
+            locale: getOgLocale(locale),
             type: 'website',
         },
     };

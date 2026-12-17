@@ -1,7 +1,8 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { siteConfig } from '@/config/site';
-import { getTranslations } from 'next-intl/server';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getArticleBySlug, getArticleSlugs } from '@/lib/blog';
 import { routing } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
@@ -28,25 +29,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const content = article.content[loc] || article.content.es;
     const url = `${siteConfig.url}/${locale}/blog/${slug}`;
 
-    const alternates: Record<string, string> = {};
-    for (const l of routing.locales) {
-        alternates[l] = `${siteConfig.url}/${l}/blog/${slug}`;
-    }
-    alternates['x-default'] = `${siteConfig.url}/${routing.defaultLocale}/blog/${slug}`;
-
     return {
         title: content.title,
         description: content.summary,
-        alternates: {
-            canonical: url,
-            languages: alternates,
-        },
+        alternates: buildLocalizedAlternates(locale, `/blog/${slug}`),
         openGraph: {
             title: content.title,
             description: content.summary,
             url,
             siteName: siteConfig.name,
-            locale: locale === 'en' ? 'en_US' : locale === 'pt' ? 'pt_BR' : 'es_ES',
+            locale: getOgLocale(locale),
             type: 'article',
             publishedTime: article.publishedAt,
             authors: [article.author],
@@ -56,6 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BlogArticlePage({ params }: Props) {
     const { locale, slug } = await params;
+    setRequestLocale(locale);
     const article = getArticleBySlug(slug);
     if (!article) notFound();
 

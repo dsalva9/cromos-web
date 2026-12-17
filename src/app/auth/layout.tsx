@@ -1,5 +1,10 @@
+import type { Metadata } from 'next';
 import { SupabaseProvider } from '@/components/providers/SupabaseProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 /**
  * Auth callback layout — minimal provider wrapper.

@@ -10,7 +10,7 @@ import { Metadata } from 'next';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Colecciones Comunitarias | Cambio Cromos',
+  title: 'Colecciones Comunitarias',
   description: 'Descubre y copia miles de colecciones de cromos creadas por la comunidad. Inicia tu propia colección hoy.',
 };
 

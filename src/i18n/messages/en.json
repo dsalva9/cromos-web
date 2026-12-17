@@ -186,7 +186,7 @@
   },
   "marketplace": {
     "metadata": {
-      "title": "Marketplace | Cambio Cromos",
+      "title": "Marketplace",
       "description": "Buy, sell and trade stickers with the community. Find your missing stickers and complete your collections."
     },
     "index": {
@@ -1048,7 +1048,7 @@
   },
   "albumes": {
     "meta": {
-      "title": "Sticker Albums & Collections | CambioCromos",
+      "title": "Sticker Albums & Collections",
       "description": "Browse sticker albums and collections: football, Panini, LaLiga, Pokémon cards, basketball and more. Complete checklist for every album.",
       "jsonLdName": "Sticker Albums & Collections"
     },
@@ -1600,6 +1600,12 @@
   "language": {
     "change": "Change language"
   },
+  "home": {
+    "meta": {
+      "title": "CambioCromos — Trade Sports Stickers & Cards",
+      "description": "CambioCromos is the free platform to collect, manage your albums, and trade sports stickers with other collectors like you."
+    }
+  },
   "landing": {
     "hero": {
       "badge": "The #1 Sticker Trading Platform",
@@ -1682,7 +1688,7 @@
   },
   "explorar": {
     "meta": {
-      "title": "Explorar Cromos",
+      "title": "Explore Stickers",
       "description": "Explore stickers available for trade and sale. Find the stickers you need in the most active collectors community in Spain.",
       "jsonLdName": "Explore Stickers — Cambiocromos"
     },
@@ -2933,7 +2939,7 @@
         "title": "Before you start",
         "description": "To find matches you need at least one active collection with stickers filled in. Go to 'My Collections', pick a template, mark your stickers as owned or duplicates, and come back here to discover trades!"
       },
-      "metaTitle": "Find Trades | CambioCromos",
+      "metaTitle": "Find Trades",
       "metaDesc": "Find collectors you can trade stickers with. Filter by collection, rarity, team, and distance.",
       "noMatchesRadius": "No matches found within this radius",
       "increaseRadius": "Want to expand your search?",

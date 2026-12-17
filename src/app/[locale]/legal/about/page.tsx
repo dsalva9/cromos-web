@@ -1,34 +1,38 @@
 import { Metadata } from 'next';
 import { siteConfig } from '@/config/site';
-import { useTranslations } from 'next-intl';
-import { getTranslations } from 'next-intl/server';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import PWAInstallButton from '@/components/pwa/PWAInstallButton';
 import GooglePlayLink from '@/components/pwa/GooglePlayLink';
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+type Props = {
+    params: Promise<{ locale: string }>;
+};
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { locale } = await params;
     const t = await getTranslations({ locale, namespace: 'legal.about' });
-    const url = `${siteConfig.url}/legal/about`;
+    const url = `${siteConfig.url}/${locale}/legal/about`;
 
     return {
         title: t('title'),
         description: t('metaDescription'),
-        alternates: {
-            canonical: url,
-        },
+        alternates: buildLocalizedAlternates(locale, '/legal/about'),
         openGraph: {
             title: `${t('title')} | ${siteConfig.name}`,
             description: t('metaDescription'),
-            url: url,
+            url,
             siteName: siteConfig.name,
-            locale: locale === 'en' ? 'en_US' : locale === 'pt' ? 'pt_BR' : 'es_ES',
+            locale: getOgLocale(locale),
             type: 'website',
         },
     };
 }
 
-export default function AboutPage() {
-    const t = useTranslations('legal.about');
+export default async function AboutPage({ params }: Props) {
+    const { locale } = await params;
+    setRequestLocale(locale);
+    const t = await getTranslations({ locale, namespace: 'legal.about' });
 
     return (
         <div className="prose dark:prose-invert max-w-none">

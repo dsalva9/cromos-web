@@ -1,5 +1,4 @@
-﻿import { useTranslations } from 'next-intl';
-import { getMyTemplateCopies } from '@/lib/templates/server-my-templates';
+﻿import { getMyTemplateCopies } from '@/lib/templates/server-my-templates';
 import { MyTemplatesContent } from '@/components/templates/MyTemplatesContent';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
@@ -9,7 +8,7 @@ import { Metadata } from 'next';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Mis Álbumes | Cambio Cromos',
+  title: 'Mis Álbumes',
   description: 'Gestiona tus colecciones de cromos, revisa tu progreso y organiza tus álbumes.',
 };
 

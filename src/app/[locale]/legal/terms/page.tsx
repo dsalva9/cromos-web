@@ -1,33 +1,37 @@
 import { Metadata } from 'next';
 import { siteConfig } from '@/config/site';
+import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
 import { getSupportMailtoUrl } from '@/lib/utils';
-import { getTranslations } from 'next-intl/server';
-import { useTranslations } from 'next-intl';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 
+type Props = {
+    params: Promise<{ locale: string }>;
+};
 
-export async function generateMetadata({ params: { locale } }: { params: { locale: string } }): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+    const { locale } = await params;
     const t = await getTranslations({ locale, namespace: 'legal.terms' });
-    const url = `${siteConfig.url}/legal/terms`;
-    
+    const url = `${siteConfig.url}/${locale}/legal/terms`;
+
     return {
         title: t('title'),
         description: t('section1Desc').substring(0, 150) + '...',
-        alternates: {
-            canonical: url,
-        },
+        alternates: buildLocalizedAlternates(locale, '/legal/terms'),
         openGraph: {
             title: `${t('title')} | ${siteConfig.name}`,
             description: t('section1Desc').substring(0, 150) + '...',
-            url: url,
+            url,
             siteName: siteConfig.name,
-            locale: locale === 'en' ? 'en_US' : locale === 'pt' ? 'pt_BR' : 'es_ES',
+            locale: getOgLocale(locale),
             type: 'website',
         },
     };
 }
 
-export default function TermsPage() {
-    const t = useTranslations('legal.terms');
+export default async function TermsPage({ params }: Props) {
+    const { locale } = await params;
+    setRequestLocale(locale);
+    const t = await getTranslations({ locale, namespace: 'legal.terms' });
 
     return (
         <div className="prose dark:prose-invert max-w-none">
