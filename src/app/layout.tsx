@@ -25,13 +25,13 @@ export const metadata: Metadata = {
     apple: '/icons/icon-192x192.png',
   },
   title: {
-    default: `${siteConfig.name} — Intercambia cromos deportivos`,
+    default: `${siteConfig.name} — Intercambia cromos y cartas coleccionables`,
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
   openGraph: {
     title: {
-      default: `${siteConfig.name} — Intercambia cromos deportivos`,
+      default: `${siteConfig.name} — Intercambia cromos y cartas coleccionables`,
       template: `%s | ${siteConfig.name}`,
     },
     description: siteConfig.description,
@@ -42,14 +42,14 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: `${siteConfig.name} — Intercambia cromos deportivos`,
+        alt: `${siteConfig.name} — Intercambia cromos y cartas coleccionables`,
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
     title: {
-      default: `${siteConfig.name} — Intercambia cromos deportivos`,
+      default: `${siteConfig.name} — Intercambia cromos y cartas coleccionables`,
       template: `%s | ${siteConfig.name}`,
     },
     description: siteConfig.description,

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import AuthGuard from '@/components/AuthGuard';
 import { useUser, useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
@@ -20,14 +21,42 @@ import { isWeb } from '@/lib/platform';
 import { getSupportMailtoUrl } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 
+function resolveSafeDeepLink(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  // Only allow safe internal relative paths (prevent open redirects)
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+  const stripped = trimmed.replace(/^\/(es|en|pt)(?=\/|$)/, '') || '/';
+  if (
+    stripped === '/' ||
+    stripped === '/marketplace' ||
+    stripped.startsWith('/login') ||
+    stripped.startsWith('/signup') ||
+    stripped.startsWith('/register') ||
+    stripped.startsWith('/profile/completar')
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
 function CompleteProfileContent() {
   const { user } = useUser();
   const supabase = useSupabaseClient();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { profile, initialFetchDone, updateProfile, refresh, markComplete } = useProfileCompletion();
   const { enabled: multiCountryEnabled } = useFeatureFlag('multi_country');
   const t = useTranslations('profile.completar');
   const tErrors = useTranslations('auth.errors');
+
+  const postCompletionUrl = useMemo(() => {
+    const deepLink =
+      resolveSafeDeepLink(searchParams.get('next')) ??
+      resolveSafeDeepLink(searchParams.get('returnUrl')) ??
+      resolveSafeDeepLink(searchParams.get('redirectTo'));
+    return deepLink ?? '/elegir-mundo?onboarding=1';
+  }, [searchParams]);
 
   const [formNickname, setFormNickname] = useState('');
   const [formPostcode, setFormPostcode] = useState('');
@@ -213,7 +242,7 @@ function CompleteProfileContent() {
       if (isWeb() && typeof window !== 'undefined' && window.innerWidth < 768) {
         setShowInstallModal(true);
       } else {
-        router.push('/marketplace');
+        router.push(postCompletionUrl);
       }
     } catch (error) {
       // Extract user-friendly error from Supabase DB errors
@@ -374,7 +403,7 @@ function CompleteProfileContent() {
         open={showInstallModal}
         onClose={() => {
           setShowInstallModal(false);
-          router.push('/marketplace');
+          router.push(postCompletionUrl);
         }}
       />
     </div>
@@ -384,7 +413,9 @@ function CompleteProfileContent() {
 export default function CompleteProfilePage() {
   return (
     <AuthGuard>
-      <CompleteProfileContent />
+      <Suspense fallback={<div className="min-h-screen bg-gray-50" />}>
+        <CompleteProfileContent />
+      </Suspense>
     </AuthGuard>
   );
 }

@@ -7,7 +7,7 @@ import { useProfileCompletion } from '@/components/providers/ProfileCompletionPr
 import {
   fetchInterstitialRuntimeConfig,
   hasSeenSelfPromoCampaign,
-  markSelfPromoCampaignSeen,
+  incrementSelfPromoCampaignView,
 } from '@/lib/marketplace/interstitialRuntime';
 import { safeStorage } from '@/lib/safeStorage';
 import type { InterstitialRuntimeConfig } from '@/types/selfPromo';
@@ -33,6 +33,7 @@ const INTERSTITIAL_EXEMPT_PATHS = [
   '/forgot-password',
   '/profile/reset-password',
   '/profile/completar',
+  '/elegir-mundo',
   '/advertise',
   '/admin',
 ];
@@ -167,14 +168,22 @@ export function useCustomInterstitial(isAdFree: boolean) {
         campaign.slides.length > 0 &&
         (!isAdFree || campaign.show_to_pro)
       ) {
-        const alreadySeen = hasSeenSelfPromoCampaign(
+        const maxViews = campaign.max_views_per_device ?? 1;
+        const alreadyExhausted = hasSeenSelfPromoCampaign(
           userId,
           campaign.id,
-          campaign.campaign_version
+          campaign.campaign_version,
+          maxViews,
+          campaign.slug
         );
-        if (!alreadySeen) {
-          // Mark seen immediately so hard navigations or tab closes never re-show it
-          markSelfPromoCampaignSeen(userId, campaign.id, campaign.campaign_version);
+        if (!alreadyExhausted) {
+          // Increment per-device view count immediately so hard navigations or
+          // tab closes still record this login session's impression accurately.
+          incrementSelfPromoCampaignView(
+            userId,
+            campaign.id,
+            campaign.campaign_version
+          );
           safeStorage.setItem('interstitial_last_shown', String(Date.now()));
           activeOverlayRef.current = 'self_promo';
           setActiveOverlay('self_promo');

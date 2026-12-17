@@ -111,6 +111,7 @@ export async function adminUpsertSelfPromoCampaign(
     p_countdown_seconds: input.countdown_seconds ?? 0,
     p_show_to_pro: input.show_to_pro ?? true,
     p_is_active: input.is_active ?? false,
+    p_max_views_per_device: input.max_views_per_device ?? null,
   });
 
   if (error) {

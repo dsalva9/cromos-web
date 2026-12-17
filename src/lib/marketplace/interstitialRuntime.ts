@@ -15,6 +15,9 @@ import type {
   SelfPromoSlideType,
 } from '@/types/selfPromo';
 
+export const WORLDS_LAUNCH_PROMO_SLUG = 'colecciones-mundos-lanzamiento-v1';
+const SELF_PROMO_COMPLETED_SENTINEL = 'completed';
+
 const DEFAULT_RUNTIME_CONFIG: InterstitialRuntimeConfig = {
   active_mode: 'off',
   affiliate: null,
@@ -132,6 +135,11 @@ export function normalizeSelfPromoCampaign(raw: unknown): SelfPromoCampaign | nu
     .sort((a, b) => a.sort_order - b.sort_order);
 
   const stats = normalizeSelfPromoStats(obj.stats);
+  const rawMaxViews = Number(obj.max_views_per_device);
+  const maxViewsPerDevice =
+    Number.isFinite(rawMaxViews) && rawMaxViews >= 1
+      ? Math.max(1, Math.min(20, Math.floor(rawMaxViews)))
+      : 1;
 
   return {
     id: obj.id,
@@ -141,6 +149,7 @@ export function normalizeSelfPromoCampaign(raw: unknown): SelfPromoCampaign | nu
     countdown_seconds: Math.max(0, Math.min(15, Number(obj.countdown_seconds) || 0)),
     show_to_pro: obj.show_to_pro === undefined ? true : Boolean(obj.show_to_pro),
     campaign_version: Math.max(1, Number(obj.campaign_version) || 1),
+    max_views_per_device: maxViewsPerDevice,
     created_at: typeof obj.created_at === 'string' ? obj.created_at : '',
     updated_at: typeof obj.updated_at === 'string' ? obj.updated_at : '',
     slides,
@@ -221,8 +230,8 @@ export async function recordSelfPromoEvent(
 }
 
 /**
- * Builds the localStorage key used to track whether a user has already seen a given
- * version of a self-promotion campaign.
+ * Builds the localStorage key used to track per-device views and completion
+ * state for a given version of a self-promotion campaign.
  */
 export function getSelfPromoSeenKey(
   userId: string,
@@ -233,25 +242,149 @@ export function getSelfPromoSeenKey(
 }
 
 /**
- * Returns true if the given user has already seen this version of the campaign on this device.
+ * Builds the localStorage key used to mark a campaign completed by slug
+ * (e.g., when a user completes the target destination such as `/elegir-mundo` directly).
+ */
+export function getSelfPromoCompletedSlugKey(
+  userId: string,
+  campaignSlug: string,
+  campaignVersion = 1
+): string {
+  return (
+    'self_promo_completed_' + userId + '_' + campaignSlug + '_v' + campaignVersion
+  );
+}
+
+/**
+ * Returns the numeric per-device view count for this campaign version.
+ * Returns `Infinity` when completed or when a legacy `'true'` value exists
+ * (so previously seen campaigns never re-appear).
+ */
+export function getSelfPromoViewCount(
+  userId: string,
+  campaignId: string,
+  campaignVersion: number,
+  campaignSlug?: string | null
+): number {
+  if (!userId || !campaignId) return 0;
+
+  if (
+    campaignSlug &&
+    safeStorage.getItem(
+      getSelfPromoCompletedSlugKey(userId, campaignSlug, campaignVersion)
+    ) === 'true'
+  ) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  const raw = safeStorage.getItem(
+    getSelfPromoSeenKey(userId, campaignId, campaignVersion)
+  );
+  if (raw === null) return 0;
+  if (raw === 'true' || raw === SELF_PROMO_COMPLETED_SENTINEL) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  const parsed = parseInt(raw, 10);
+  if (Number.isFinite(parsed) && parsed >= 0) {
+    return parsed;
+  }
+
+  // Treat any unexpected non-empty legacy sentinel as exhausted so users are never spammed
+  return Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Returns true if the given user has already exhausted `maxViewsPerDevice` views
+ * or completed this campaign version on this device.
  */
 export function hasSeenSelfPromoCampaign(
   userId: string,
   campaignId: string,
-  campaignVersion: number
+  campaignVersion: number,
+  maxViewsPerDevice = 1,
+  campaignSlug?: string | null
 ): boolean {
   if (!userId || !campaignId) return false;
-  return safeStorage.getItem(getSelfPromoSeenKey(userId, campaignId, campaignVersion)) !== null;
+  const limit =
+    Number.isFinite(maxViewsPerDevice) && maxViewsPerDevice >= 1
+      ? Math.floor(maxViewsPerDevice)
+      : 1;
+  return (
+    getSelfPromoViewCount(userId, campaignId, campaignVersion, campaignSlug) >=
+    limit
+  );
 }
 
 /**
- * Marks this version of the self-promotion campaign as seen for the given user.
+ * Increments the per-device view count for this campaign version and returns the new count.
+ * Preserves `'completed'` or legacy `'true'` sentinels without downgrading them.
+ */
+export function incrementSelfPromoCampaignView(
+  userId: string,
+  campaignId: string,
+  campaignVersion: number
+): number {
+  if (!userId || !campaignId) return 0;
+  const key = getSelfPromoSeenKey(userId, campaignId, campaignVersion);
+  const raw = safeStorage.getItem(key);
+
+  if (raw === 'true' || raw === SELF_PROMO_COMPLETED_SENTINEL) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  const current = raw !== null ? parseInt(raw, 10) : 0;
+  const next = Number.isFinite(current) && current >= 0 ? current + 1 : 1;
+  safeStorage.setItem(key, String(next));
+  return next;
+}
+
+/**
+ * Backwards-compatible helper that records one view of this campaign version on this device.
  */
 export function markSelfPromoCampaignSeen(
   userId: string,
   campaignId: string,
   campaignVersion: number
 ): void {
+  incrementSelfPromoCampaignView(userId, campaignId, campaignVersion);
+}
+
+/**
+ * Marks this campaign version as permanently completed on this device
+ * (e.g., when the user clicks the primary action CTA) so it stops re-appearing.
+ */
+export function markSelfPromoCampaignCompleted(
+  userId: string,
+  campaignId: string,
+  campaignVersion: number,
+  campaignSlug?: string | null
+): void {
   if (!userId || !campaignId) return;
-  safeStorage.setItem(getSelfPromoSeenKey(userId, campaignId, campaignVersion), 'true');
+  safeStorage.setItem(
+    getSelfPromoSeenKey(userId, campaignId, campaignVersion),
+    SELF_PROMO_COMPLETED_SENTINEL
+  );
+  if (campaignSlug) {
+    safeStorage.setItem(
+      getSelfPromoCompletedSlugKey(userId, campaignSlug, campaignVersion),
+      'true'
+    );
+  }
+}
+
+/**
+ * Marks a campaign completed on this device by slug (used when the user completes
+ * the destination flow directly, e.g., choosing a world on `/elegir-mundo`).
+ */
+export function markSelfPromoCampaignCompletedBySlug(
+  userId: string,
+  campaignSlug: string,
+  campaignVersion = 1
+): void {
+  if (!userId || !campaignSlug) return;
+  safeStorage.setItem(
+    getSelfPromoCompletedSlugKey(userId, campaignSlug, campaignVersion),
+    'true'
+  );
 }

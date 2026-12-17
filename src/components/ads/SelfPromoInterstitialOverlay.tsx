@@ -26,9 +26,14 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence, type PanInfo } from 'framer-motion';
 import { toast } from 'sonner';
+import { useTranslations } from 'next-intl';
+import { useUser } from '@/components/providers/SupabaseProvider';
 import { useCopyTemplate } from '@/hooks/templates/useCopyTemplate';
 import { useRouter } from '@/hooks/use-router';
-import { recordSelfPromoEvent } from '@/lib/marketplace/interstitialRuntime';
+import {
+  markSelfPromoCampaignCompleted,
+  recordSelfPromoEvent,
+} from '@/lib/marketplace/interstitialRuntime';
 import type {
   SelfPromoCampaign,
   SelfPromoHighlight,
@@ -126,8 +131,19 @@ export function SelfPromoInterstitialOverlay({
     null
   );
 
+  const { user } = useUser();
   const router = useRouter();
   const { copyTemplate } = useCopyTemplate();
+  const tPromo = useTranslations('promoModal');
+
+  const notNowLabel = tPromo.has('notNow') ? tPromo('notNow') : 'Ahora no';
+  const skipLabel = tPromo.has('skip') ? tPromo('skip') : 'Saltar';
+  const closeHintLabel = tPromo.has('closeHint')
+    ? tPromo('closeHint')
+    : 'Haz clic fuera o pulsa ✕ para cerrar';
+  const closeAriaLabel = tPromo.has('closeAriaLabel')
+    ? tPromo('closeAriaLabel')
+    : 'Cerrar novedades';
 
   const impressionRecordedRef = useRef<boolean>(false);
   const viewedSlidesRef = useRef<Set<number>>(new Set());
@@ -424,6 +440,14 @@ export function SelfPromoInterstitialOverlay({
             );
             return;
           }
+          if (user?.id) {
+            markSelfPromoCampaignCompleted(
+              user.id,
+              campaign.id,
+              campaign.campaign_version,
+              campaign.slug
+            );
+          }
           const eventPromise = recordSelfPromoEvent(
             campaign.id,
             'cta_click',
@@ -460,6 +484,14 @@ export function SelfPromoInterstitialOverlay({
 
           try {
             const copyId = await copyTemplate(String(slide.template_id));
+            if (user?.id) {
+              markSelfPromoCampaignCompleted(
+                user.id,
+                campaign.id,
+                campaign.campaign_version,
+                campaign.slug
+              );
+            }
             toast.success('¡Colección copiada a tus álbumes!');
             await Promise.race([
               eventPromise,
@@ -483,7 +515,10 @@ export function SelfPromoInterstitialOverlay({
       copyingTemplateId,
       canDismiss,
       previewMode,
+      user?.id,
       campaign.id,
+      campaign.campaign_version,
+      campaign.slug,
       currentIndex,
       totalSlides,
       goNext,
@@ -663,8 +698,8 @@ export function SelfPromoInterstitialOverlay({
 
       return (
         <div className="flex flex-col">
-          {/* Sunlit warm gold-cream artwork stage with 3-card angled cover fan */}
-          {(slide.image_url || hasFanImages) && (
+          {/* Hero artwork stage: 3-card fan if secondary_images are configured, or full-bleed 1200x630 banner */}
+          {hasFanImages ? (
             <div className="relative rounded-2xl bg-gradient-to-br from-amber-50 via-yellow-50/80 to-amber-100/70 dark:from-gray-800 dark:via-gray-900 dark:to-amber-950/35 border border-amber-200/80 dark:border-amber-500/20 px-3 sm:px-5 pt-10 pb-5 mb-4 overflow-hidden">
               {/* Soft golden sunlit radial glow */}
               <div
@@ -678,54 +713,59 @@ export function SelfPromoInterstitialOverlay({
                 </div>
               )}
 
-              {hasFanImages ? (
-                <div className="relative flex items-center justify-center h-[130px] min-[380px]:h-[148px] sm:h-[180px]">
-                  {leftFanImage && (
-                    <div className="absolute left-0 sm:left-2 top-1/2 -translate-y-1/2 w-[44%] aspect-video rounded-xl overflow-hidden border-2 border-white dark:border-gray-700 shadow-lg -rotate-6 bg-white dark:bg-gray-900 z-0">
-                      <img
-                        src={leftFanImage}
-                        alt=""
-                        draggable={false}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
+              <div className="relative flex items-center justify-center h-[130px] min-[380px]:h-[148px] sm:h-[180px]">
+                {leftFanImage && (
+                  <div className="absolute left-0 sm:left-2 top-1/2 -translate-y-1/2 w-[44%] aspect-video rounded-xl overflow-hidden border-2 border-white dark:border-gray-700 shadow-lg -rotate-6 bg-white dark:bg-gray-900 z-0">
+                    <img
+                      src={leftFanImage}
+                      alt=""
+                      draggable={false}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
 
-                  {rightFanImage && (
-                    <div className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 w-[44%] aspect-video rounded-xl overflow-hidden border-2 border-white dark:border-gray-700 shadow-lg rotate-6 bg-white dark:bg-gray-900 z-0">
-                      <img
-                        src={rightFanImage}
-                        alt=""
-                        draggable={false}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
+                {rightFanImage && (
+                  <div className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 w-[44%] aspect-video rounded-xl overflow-hidden border-2 border-white dark:border-gray-700 shadow-lg rotate-6 bg-white dark:bg-gray-900 z-0">
+                    <img
+                      src={rightFanImage}
+                      alt=""
+                      draggable={false}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
 
-                  {slide.image_url && (
-                    <div className="relative z-10 w-[62%] sm:w-[60%] aspect-video rounded-xl overflow-hidden border-[3px] border-[#FFC000] ring-2 ring-white/95 dark:ring-gray-900 shadow-[0_14px_30px_-8px_rgba(0,0,0,0.4)] bg-white dark:bg-gray-900">
-                      <img
-                        src={slide.image_url}
-                        alt={slide.title}
-                        draggable={false}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-                </div>
-              ) : (
-                slide.image_url && (
-                  <div className="relative z-10 mx-auto w-full max-w-[340px] aspect-video rounded-xl overflow-hidden border-[3px] border-[#FFC000] shadow-lg bg-white dark:bg-gray-900">
+                {slide.image_url && (
+                  <div className="relative z-10 w-[62%] sm:w-[60%] aspect-video rounded-xl overflow-hidden border-[3px] border-[#FFC000] ring-2 ring-white/95 dark:ring-gray-900 shadow-[0_14px_30px_-8px_rgba(0,0,0,0.4)] bg-white dark:bg-gray-900">
                     <img
                       src={slide.image_url}
                       alt={slide.title}
                       draggable={false}
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-cover"
                     />
                   </div>
-                )
-              )}
+                )}
+              </div>
             </div>
+          ) : (
+            slide.image_url && (
+              <div className="relative rounded-2xl overflow-hidden border-2 border-black dark:border-[#FFC000]/60 bg-[#FFF8E1] dark:bg-gray-800 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.22)] mb-4">
+                {slide.meta_pill && (
+                  <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center px-2.5 py-1 rounded-full bg-gray-950/90 text-[#FFC000] text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-md border border-[#FFC000]/30">
+                    {slide.meta_pill}
+                  </div>
+                )}
+                <div className="relative w-full aspect-[1200/630]">
+                  <img
+                    src={slide.image_url}
+                    alt={slide.title}
+                    draggable={false}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
+            )
           )}
 
           <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white leading-tight tracking-tight">
@@ -867,6 +907,8 @@ export function SelfPromoInterstitialOverlay({
           style={{
             paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))',
             paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
           }}
         >
           {/* Ambient golden glow behind the card */}
@@ -911,7 +953,7 @@ export function SelfPromoInterstitialOverlay({
               exit={{ scale: 0.96, opacity: 0 }}
               transition={{ type: 'spring', stiffness: 320, damping: 26 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative min-w-0 w-full max-w-[420px] sm:max-w-[520px] max-h-[92dvh] flex flex-col bg-white dark:bg-gray-900 rounded-3xl border-t-4 border-t-[#FFC000] border border-gray-200/80 dark:border-gray-700 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] overflow-hidden cursor-default"
+              className="relative min-w-0 w-full max-w-[420px] sm:max-w-[520px] max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col bg-white dark:bg-gray-900 rounded-3xl border-t-4 border-t-[#FFC000] border border-gray-200/80 dark:border-gray-700 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] overflow-hidden cursor-default"
             >
               {/* Segmented Story Progress Bar */}
               {totalSlides > 1 && (
@@ -977,7 +1019,7 @@ export function SelfPromoInterstitialOverlay({
                 >
                   {canDismiss && (
                     <span className="hidden sm:inline text-[11px] font-medium text-gray-400 dark:text-gray-500 whitespace-nowrap">
-                      Haz clic fuera o pulsa ✕ para cerrar
+                      {closeHintLabel}
                     </span>
                   )}
 
@@ -1000,7 +1042,7 @@ export function SelfPromoInterstitialOverlay({
                       ref={closeBtnRef}
                       type="button"
                       data-testid="self-promo-close-btn"
-                      aria-label="Cerrar novedades"
+                      aria-label={closeAriaLabel}
                       onClick={() => handleDismiss()}
                       disabled={copyingTemplateId !== null}
                       className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white dark:bg-gray-800 hover:bg-[#FFC000] text-gray-800 dark:text-gray-100 hover:text-black border-2 border-[#FFC000] shadow-xs transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC000] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1039,63 +1081,65 @@ export function SelfPromoInterstitialOverlay({
               </div>
 
               {/* Footer Strip inside Card */}
-              <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-900/95 flex items-center justify-between gap-2">
+              <div
+                className={`shrink-0 px-4 sm:px-6 py-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-900/95 flex items-center gap-2 ${
+                  totalSlides === 1 ? 'justify-center' : 'justify-between'
+                }`}
+              >
                 {/* Left: Clickable pagination dots (desktop) or compact mobile nav buttons */}
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {totalSlides > 1 && (
-                    <>
-                      {/* Desktop pagination dots */}
-                      <div className="hidden sm:flex items-center gap-1">
-                        {slides.map((s, idx) => {
-                          const isActive = idx === currentIndex;
-                          return (
-                            <button
-                              key={s.id || `dot-${idx}`}
-                              type="button"
-                              aria-label={`Diapositiva ${idx + 1} de ${totalSlides}`}
-                              aria-current={isActive ? 'step' : undefined}
-                              onClick={() => goToSlide(idx)}
-                              disabled={copyingTemplateId !== null}
-                              className={`h-2 rounded-full transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${
-                                isActive
-                                  ? 'w-5 bg-[#FFC000]'
-                                  : 'w-2 bg-gray-300 dark:bg-gray-600 hover:bg-[#FFC000]/60'
-                              }`}
-                            />
-                          );
-                        })}
-                      </div>
+                {totalSlides > 1 && (
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {/* Desktop pagination dots */}
+                    <div className="hidden sm:flex items-center gap-1">
+                      {slides.map((s, idx) => {
+                        const isActive = idx === currentIndex;
+                        return (
+                          <button
+                            key={s.id || `dot-${idx}`}
+                            type="button"
+                            aria-label={`Diapositiva ${idx + 1} de ${totalSlides}`}
+                            aria-current={isActive ? 'step' : undefined}
+                            onClick={() => goToSlide(idx)}
+                            disabled={copyingTemplateId !== null}
+                            className={`h-2 rounded-full transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${
+                              isActive
+                                ? 'w-5 bg-[#FFC000]'
+                                : 'w-2 bg-gray-300 dark:bg-gray-600 hover:bg-[#FFC000]/60'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
 
-                      {/* Mobile accessible prev/next fallback buttons */}
-                      <div className="flex sm:hidden items-center gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="self-promo-prev-mobile"
-                          aria-label="Diapositiva anterior"
-                          onClick={goPrev}
-                          disabled={!canGoPrev || copyingTemplateId !== null}
-                          className="flex items-center justify-center w-8 h-8 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed active:scale-95 transition-transform"
-                        >
-                          <ChevronLeft className="h-4 w-4 stroke-[2.5]" />
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="self-promo-next-mobile"
-                          aria-label="Siguiente diapositiva"
-                          onClick={goNext}
-                          disabled={!canGoNext || copyingTemplateId !== null}
-                          className={`flex items-center justify-center w-8 h-8 rounded-full border transition-transform active:scale-95 ${
-                            canGoNext
-                              ? 'border-black bg-[#FFC000] text-black shadow-[0_1px_0_#000] cursor-pointer'
-                              : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 opacity-35 cursor-not-allowed'
-                          }`}
-                        >
-                          <ChevronRight className="h-4 w-4 stroke-[2.5]" />
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
+                    {/* Mobile accessible prev/next fallback buttons */}
+                    <div className="flex sm:hidden items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="self-promo-prev-mobile"
+                        aria-label="Diapositiva anterior"
+                        onClick={goPrev}
+                        disabled={!canGoPrev || copyingTemplateId !== null}
+                        className="flex items-center justify-center w-8 h-8 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed active:scale-95 transition-transform"
+                      >
+                        <ChevronLeft className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="self-promo-next-mobile"
+                        aria-label="Siguiente diapositiva"
+                        onClick={goNext}
+                        disabled={!canGoNext || copyingTemplateId !== null}
+                        className={`flex items-center justify-center w-8 h-8 rounded-full border transition-transform active:scale-95 ${
+                          canGoNext
+                            ? 'border-black bg-[#FFC000] text-black shadow-[0_1px_0_#000] cursor-pointer'
+                            : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 opacity-35 cursor-not-allowed'
+                        }`}
+                      >
+                        <ChevronRight className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Center: Slide counter & arrow/swipe hint */}
                 {totalSlides > 1 && (
@@ -1110,15 +1154,25 @@ export function SelfPromoInterstitialOverlay({
                   </p>
                 )}
 
-                {/* Right: Saltar dismiss button */}
+                {/* Dismiss button: "Ahora no" for 1-slide promos, "Saltar" for multi-slide carousels */}
                 <button
                   type="button"
                   data-testid="self-promo-skip-btn"
                   onClick={() => handleDismiss()}
                   disabled={!canDismiss}
-                  className="shrink-0 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white underline underline-offset-4 decoration-gray-300 dark:decoration-gray-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline px-1 py-0.5"
+                  className={
+                    totalSlides === 1
+                      ? 'w-full sm:w-auto py-1.5 px-5 rounded-xl text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-300 hover:text-gray-950 dark:hover:text-white hover:bg-gray-200/70 dark:hover:bg-gray-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+                      : 'shrink-0 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white underline underline-offset-4 decoration-gray-300 dark:decoration-gray-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline px-1 py-0.5'
+                  }
                 >
-                  {secondsLeft > 0 ? `Saltar (${secondsLeft}s)` : 'Saltar'}
+                  {totalSlides === 1
+                    ? secondsLeft > 0
+                      ? `${notNowLabel} (${secondsLeft}s)`
+                      : notNowLabel
+                    : secondsLeft > 0
+                      ? `${skipLabel} (${secondsLeft}s)`
+                      : skipLabel}
                 </button>
               </div>
             </motion.div>

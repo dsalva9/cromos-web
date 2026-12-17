@@ -5,17 +5,17 @@ const SIGNUP_METADATA: Record<string, { title: string; description: string }> = 
     es: {
         title: 'Crear Cuenta',
         description:
-            'Crea tu cuenta en CambioCromos y empieza a coleccionar e intercambiar cromos deportivos con la comunidad.',
+            'Crea tu cuenta en CambioCromos y empieza a coleccionar e intercambiar cromos y cartas coleccionables con la comunidad.',
     },
     en: {
         title: 'Create Account',
         description:
-            'Create your CambioCromos account and start collecting and trading sports stickers with the community.',
+            'Create your CambioCromos account and start collecting and trading stickers and trading cards with the community.',
     },
     pt: {
         title: 'Criar Conta',
         description:
-            'Crie a sua conta na CambioCromos e comece a colecionar e trocar cromos desportivos com a comunidade.',
+            'Crie a sua conta na CambioCromos e comece a colecionar e trocar figurinhas e cartas colecionáveis com a comunidade.',
     },
 };
 

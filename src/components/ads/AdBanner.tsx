@@ -12,6 +12,7 @@ export const AD_BANNER_HIDDEN_PATHS = [
   '/forgot-password',
   '/profile/reset-password',
   '/profile/completar',
+  '/elegir-mundo',
   '/advertise',
   '/admin',
 ];

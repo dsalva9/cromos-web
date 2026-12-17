@@ -59,6 +59,7 @@ export interface SelfPromoCampaign {
   countdown_seconds: number;
   show_to_pro: boolean;
   campaign_version: number;
+  max_views_per_device: number;
   created_at: string;
   updated_at: string;
   slides: SelfPromoSlide[];
@@ -93,4 +94,5 @@ export interface UpsertSelfPromoCampaignInput {
   countdown_seconds?: number;
   show_to_pro?: boolean;
   is_active?: boolean;
+  max_views_per_device?: number;
 }

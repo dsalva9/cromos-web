@@ -1,0 +1,176 @@
+{
+  "es": {
+    "home": {
+      "meta": {
+        "title": "CambioCromos — Intercambia cromos y cartas coleccionables",
+        "description": "CambioCromos es la plataforma gratuita para coleccionar, organizar tus álbumes e intercambiar cromos y cartas coleccionables con otros coleccionistas."
+      }
+    },
+    "blog": {
+      "metadata": {
+        "description": "Artículos, consejos y novedades sobre el mundo del coleccionismo de cromos y cartas."
+      }
+    },
+    "promoModal": {
+      "notNow": "Ahora no",
+      "skip": "Saltar",
+      "closeHint": "Haz clic fuera o pulsa ✕ para cerrar",
+      "closeAriaLabel": "Cerrar novedades"
+    },
+    "worlds": {
+      "badge": "Mundos de colecciones",
+      "onboardingBadge": "¡Perfil listo! Paso final",
+      "title": "¿Qué coleccionas hoy?",
+      "subtitle": "Elige tu mundo principal para entrar directo a sus colecciones, anuncios del Marketplace y repetidos en Match. Podrás cambiar cuando quieras.",
+      "gridAriaLabel": "Elige tu mundo de colecciones",
+      "selectedBadge": "Seleccionado",
+      "enterWorldCta": "Entrar en {world}",
+      "selectPrompt": "Selecciona un mundo arriba",
+      "skipCta": "Saltar y ver todos",
+      "entering": "Entrando...",
+      "stats": {
+        "collections": "{count} colecciones",
+        "matchDuplicates": "{count} repes en Match",
+        "ads": "{count} anuncios"
+      },
+      "items": {
+        "football": {
+          "title": "Fútbol",
+          "subtitle": "LaLiga, Megacracks, Adrenalyn XL, Mundial 2026"
+        },
+        "pokemon": {
+          "title": "Pokémon",
+          "subtitle": "151, Evoluciones Prismáticas, 30.º Aniversario y expansiones JCC"
+        },
+        "kiosco": {
+          "title": "Kiosco y Pop",
+          "subtitle": "Minecraft, Dragon Ball, SuperThings, cine y series"
+        },
+        "tcg": {
+          "title": "Otros TCG",
+          "subtitle": "One Piece Card Game, Magic: The Gathering, Lorcana"
+        },
+        "sports": {
+          "title": "Otros Deportes",
+          "subtitle": "NBA, Fórmula 1, EuroLeague, tenis y motor"
+        }
+      }
+    }
+  },
+  "en": {
+    "home": {
+      "meta": {
+        "title": "CambioCromos — Trade Stickers & Trading Cards",
+        "description": "CambioCromos is the free platform to collect, manage your albums, and trade stickers and trading cards with other collectors like you."
+      }
+    },
+    "blog": {
+      "metadata": {
+        "description": "Articles, tips, and news about the world of sticker and trading card collecting."
+      }
+    },
+    "promoModal": {
+      "notNow": "Not now",
+      "skip": "Skip",
+      "closeHint": "Click outside or press ✕ to close",
+      "closeAriaLabel": "Close announcement"
+    },
+    "worlds": {
+      "badge": "Collection worlds",
+      "onboardingBadge": "Profile ready! Final step",
+      "title": "What are you collecting today?",
+      "subtitle": "Pick your main world to jump straight into its collections, Marketplace listings, and Match duplicates. You can switch anytime.",
+      "gridAriaLabel": "Choose your collection world",
+      "selectedBadge": "Selected",
+      "enterWorldCta": "Enter {world}",
+      "selectPrompt": "Pick a world above",
+      "skipCta": "Skip and view all",
+      "entering": "Entering...",
+      "stats": {
+        "collections": "{count} collections",
+        "matchDuplicates": "{count} Match dupes",
+        "ads": "{count} listings"
+      },
+      "items": {
+        "football": {
+          "title": "Football",
+          "subtitle": "LaLiga, Megacracks, Adrenalyn XL, World Cup 2026"
+        },
+        "pokemon": {
+          "title": "Pokémon",
+          "subtitle": "151, Prismatic Evolutions, 30th Anniversary & TCG sets"
+        },
+        "kiosco": {
+          "title": "Kiosk & Pop",
+          "subtitle": "Minecraft, Dragon Ball, SuperThings, movies & TV"
+        },
+        "tcg": {
+          "title": "Other TCG",
+          "subtitle": "One Piece Card Game, Magic: The Gathering, Lorcana"
+        },
+        "sports": {
+          "title": "Other Sports",
+          "subtitle": "NBA, Formula 1, EuroLeague, tennis & motorsport"
+        }
+      }
+    }
+  },
+  "pt": {
+    "home": {
+      "meta": {
+        "title": "CambioCromos — Troque figurinhas e cartas colecionáveis",
+        "description": "CambioCromos é a plataforma gratuita para colecionar, gerenciar seus álbuns e trocar figurinhas e cartas colecionáveis com outros colecionadores."
+      }
+    },
+    "blog": {
+      "metadata": {
+        "description": "Artigos, dicas e novidades sobre o mundo do colecionismo de figurinhas e cartas."
+      }
+    },
+    "promoModal": {
+      "notNow": "Agora não",
+      "skip": "Pular",
+      "closeHint": "Clique fora ou pressione ✕ para fechar",
+      "closeAriaLabel": "Fechar novidades"
+    },
+    "worlds": {
+      "badge": "Mundos de coleções",
+      "onboardingBadge": "Perfil pronto! Passo final",
+      "title": "O que você está colecionando hoje?",
+      "subtitle": "Escolha o seu mundo principal para ir direto às coleções, anúncios do Marketplace e repetidas no Match. Você pode trocar quando quiser.",
+      "gridAriaLabel": "Escolha o seu mundo de coleções",
+      "selectedBadge": "Selecionado",
+      "enterWorldCta": "Entrar em {world}",
+      "selectPrompt": "Selecione um mundo acima",
+      "skipCta": "Pular e ver todos",
+      "entering": "Entrando...",
+      "stats": {
+        "collections": "{count} coleções",
+        "matchDuplicates": "{count} repetidas no Match",
+        "ads": "{count} anúncios"
+      },
+      "items": {
+        "football": {
+          "title": "Futebol",
+          "subtitle": "LaLiga, Megacracks, Adrenalyn XL, Copa 2026"
+        },
+        "pokemon": {
+          "title": "Pokémon",
+          "subtitle": "151, Evoluções Prismáticas, 30.º Aniversário e coleções TCG"
+        },
+        "kiosco": {
+          "title": "Banca e Pop",
+          "subtitle": "Minecraft, Dragon Ball, SuperThings, filmes e séries"
+        },
+        "tcg": {
+          "title": "Outros TCG",
+          "subtitle": "One Piece Card Game, Magic: The Gathering, Lorcana"
+        },
+        "sports": {
+          "title": "Outros Esportes",
+          "subtitle": "NBA, Fórmula 1, EuroLeague, tênis e automobilismo"
+        }
+      }
+    }
+  }
+}

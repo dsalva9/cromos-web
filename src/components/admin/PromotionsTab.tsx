@@ -66,6 +66,13 @@ const COUNTDOWN_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 5, label: '5s' },
 ];
 
+const MAX_VIEWS_OPTIONS: Array<{ value: number; label: string }> = [
+  { value: 1, label: '1x' },
+  { value: 2, label: '2x' },
+  { value: 3, label: '3x' },
+  { value: 5, label: '5x' },
+];
+
 const SLIDE_TYPE_BADGE: Record<
   SelfPromoSlideType,
   { label: string; className: string }
@@ -360,46 +367,64 @@ function LiveOptionAPreview({
                   </div>
 
                   {/* Slide Type Specific Visual Stage */}
-                  {slide.slide_type === 'hero' && (
-                    <div className="relative rounded-xl bg-gradient-to-br from-[#FFF9DF] via-[#FFEA9F] to-[#FFD84A] border border-amber-300/80 px-3 pt-7 pb-3 overflow-hidden">
-                      {slide.meta_pill && (
-                        <span className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded-full bg-black/90 text-[#FFC000] text-[9px] font-black uppercase tracking-wider">
-                          {slide.meta_pill}
-                        </span>
-                      )}
-                      <div className="relative flex items-center justify-center h-[112px]">
-                        {slide.secondary_images?.[0] && (
-                          <div className="w-[38%] h-[78%] -mr-5 rounded-lg overflow-hidden border-2 border-white shadow-md -rotate-6 bg-white shrink-0">
-                            <img
-                              src={slide.secondary_images[0]}
-                              alt="Portada izquierda"
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
+                  {slide.slide_type === 'hero' &&
+                    (slide.secondary_images?.length ? (
+                      <div className="relative rounded-xl bg-gradient-to-br from-[#FFF9DF] via-[#FFEA9F] to-[#FFD84A] border border-amber-300/80 px-3 pt-7 pb-3 overflow-hidden">
+                        {slide.meta_pill && (
+                          <span className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded-full bg-black/90 text-[#FFC000] text-[9px] font-black uppercase tracking-wider">
+                            {slide.meta_pill}
+                          </span>
                         )}
-                        <div className="relative z-10 w-[52%] h-full rounded-xl overflow-hidden border-2 border-white shadow-xl bg-white flex items-center justify-center shrink-0">
-                          {slide.image_url ? (
-                            <img
-                              src={slide.image_url}
-                              alt={slide.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Sparkles className="w-8 h-8 text-amber-500" />
+                        <div className="relative flex items-center justify-center h-[112px]">
+                          {slide.secondary_images?.[0] && (
+                            <div className="w-[38%] h-[78%] -mr-5 rounded-lg overflow-hidden border-2 border-white shadow-md -rotate-6 bg-white shrink-0">
+                              <img
+                                src={slide.secondary_images[0]}
+                                alt="Portada izquierda"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="relative z-10 w-[52%] h-full rounded-xl overflow-hidden border-2 border-white shadow-xl bg-white flex items-center justify-center shrink-0">
+                            {slide.image_url ? (
+                              <img
+                                src={slide.image_url}
+                                alt={slide.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Sparkles className="w-8 h-8 text-amber-500" />
+                            )}
+                          </div>
+                          {slide.secondary_images?.[1] && (
+                            <div className="w-[38%] h-[78%] -ml-5 rounded-lg overflow-hidden border-2 border-white shadow-md rotate-6 bg-white shrink-0">
+                              <img
+                                src={slide.secondary_images[1]}
+                                alt="Portada derecha"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
                           )}
                         </div>
-                        {slide.secondary_images?.[1] && (
-                          <div className="w-[38%] h-[78%] -ml-5 rounded-lg overflow-hidden border-2 border-white shadow-md rotate-6 bg-white shrink-0">
-                            <img
-                              src={slide.secondary_images[1]}
-                              alt="Portada derecha"
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
+                      </div>
+                    ) : (
+                      <div className="relative aspect-[1200/630] w-full rounded-xl overflow-hidden border-2 border-black bg-[#FFF8E1] flex items-center justify-center">
+                        {slide.image_url ? (
+                          <img
+                            src={slide.image_url}
+                            alt={slide.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Sparkles className="w-8 h-8 text-amber-500" />
+                        )}
+                        {slide.meta_pill && (
+                          <span className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded-full bg-black/90 text-[#FFC000] text-[9px] font-black uppercase tracking-wider">
+                            {slide.meta_pill}
+                          </span>
                         )}
                       </div>
-                    </div>
-                  )}
+                    ))}
 
                   {(slide.slide_type === 'template_spotlight' ||
                     (slide.slide_type === 'custom' && slide.image_url)) && (
@@ -547,7 +572,7 @@ function LiveOptionAPreview({
                       ))}
                     </div>
                     <span className="text-[10px] font-medium text-gray-400">
-                      Saltar
+                      {total === 1 ? 'Ahora no' : 'Saltar'}
                     </span>
                   </div>
                 </div>
@@ -585,6 +610,13 @@ function LiveOptionAPreview({
             Audiencia:{' '}
             <strong className="text-zinc-200">
               {campaign.show_to_pro ? 'Todos + PRO' : 'Solo gratis'}
+            </strong>
+          </span>
+          <span>·</span>
+          <span>
+            Límite:{' '}
+            <strong className="text-zinc-200">
+              {campaign.max_views_per_device}x / dispositivo
             </strong>
           </span>
           <span>·</span>
@@ -632,6 +664,7 @@ export function PromotionsTab() {
   const [newCampaignModalOpen, setNewCampaignModalOpen] = useState(false);
   const [newCampaignName, setNewCampaignName] = useState('');
   const [newCampaignCountdown, setNewCampaignCountdown] = useState(0);
+  const [newCampaignMaxViews, setNewCampaignMaxViews] = useState(1);
   const [newCampaignShowToPro, setNewCampaignShowToPro] = useState(true);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
 
@@ -748,6 +781,7 @@ export function PromotionsTab() {
     name?: string;
     countdown_seconds?: number;
     show_to_pro?: boolean;
+    max_views_per_device?: number;
   }) => {
     if (!selectedCampaign) return;
     const nextName = (patch.name !== undefined ? patch.name : selectedCampaign.name).trim();
@@ -764,6 +798,8 @@ export function PromotionsTab() {
         name: nextName,
         countdown_seconds: patch.countdown_seconds ?? selectedCampaign.countdown_seconds,
         show_to_pro: patch.show_to_pro ?? selectedCampaign.show_to_pro,
+        max_views_per_device:
+          patch.max_views_per_device ?? selectedCampaign.max_views_per_device,
         // Preserve active state so we never accidentally deactivate an active campaign
         is_active: selectedCampaign.is_active,
       });
@@ -803,12 +839,14 @@ export function PromotionsTab() {
         name: trimmed,
         countdown_seconds: newCampaignCountdown,
         show_to_pro: newCampaignShowToPro,
+        max_views_per_device: newCampaignMaxViews,
         is_active: false,
       });
       setSelectedCampaignId(newId);
       setPreviewIndex(0);
       setNewCampaignName('');
       setNewCampaignCountdown(0);
+      setNewCampaignMaxViews(1);
       setNewCampaignShowToPro(true);
       setNewCampaignModalOpen(false);
       toast.success(`Campaña «${trimmed}» creada`);
@@ -1227,7 +1265,7 @@ export function PromotionsTab() {
             </div>
 
             <p className="text-xs text-zinc-300 leading-relaxed">
-              Novedades de la web · Carrusel de slides · 1 vez por usuario/dispositivo al iniciar sesión · Cierre fácil.
+              Novedades de la web · Carrusel o anuncio de 1 slide · Configurable por dispositivo al iniciar sesión · Cierre fácil.
             </p>
 
             <div className="mt-2.5 pt-2 border-t border-zinc-800/80 text-[11px] text-gold/90 font-medium truncate">
@@ -1388,6 +1426,43 @@ export function PromotionsTab() {
                             onClick={() => {
                               if (!selected) {
                                 handleSaveCampaignSettings({ countdown_seconds: opt.value });
+                              }
+                            }}
+                            className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all disabled:opacity-50 ${
+                              selected
+                                ? 'bg-gold text-black shadow-sm'
+                                : 'text-zinc-400 hover:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="hidden sm:block h-5 w-px bg-zinc-700" />
+
+                  {/* Max Views Per Device Selector */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-medium text-zinc-400">
+                      Máx. vistas / dispositivo:
+                    </span>
+                    <div className="inline-flex items-center rounded-lg bg-[#111827] p-0.5 border border-zinc-800">
+                      {MAX_VIEWS_OPTIONS.map((opt) => {
+                        const selected =
+                          (selectedCampaign.max_views_per_device ?? 1) === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            disabled={savingSettings || saving}
+                            onClick={() => {
+                              if (!selected) {
+                                handleSaveCampaignSettings({
+                                  max_views_per_device: opt.value,
+                                });
                               }
                             }}
                             className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all disabled:opacity-50 ${
@@ -1832,6 +1907,28 @@ export function PromotionsTab() {
                     }`}
                   >
                     {opt.value === 0 ? '0s' : `${opt.value}s`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-zinc-200 text-xs">
+                Máximo de impresiones por dispositivo (al iniciar sesión)
+              </Label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {MAX_VIEWS_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setNewCampaignMaxViews(opt.value)}
+                    className={`px-2 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
+                      newCampaignMaxViews === opt.value
+                        ? 'bg-gold text-black border-gold'
+                        : 'bg-[#1F2937] text-zinc-300 border-zinc-700 hover:border-zinc-500'
+                    }`}
+                  >
+                    {opt.label}
                   </button>
                 ))}
               </div>
