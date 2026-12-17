@@ -52,6 +52,7 @@ export function useCreateListing() {
           p_group_count: data.group_count || 1,
           p_listing_type: data.listing_type || 'intercambio',
           p_price: data.price ?? null,
+          p_template_id: data.template_id ?? null,
         } as any
       );
 

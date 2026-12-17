@@ -21,7 +21,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { NotificationCard } from './NotificationCard';
 import { useNotifications } from '@/hooks/notifications/useNotifications';
-import { Bell, ExternalLink } from 'lucide-react';
+import { Bell, BellRing, ExternalLink } from 'lucide-react';
 
 interface NotificationDropdownProps {
   /** Maximum number of notifications to show in dropdown */
@@ -140,10 +140,21 @@ export function NotificationDropdown({ maxItems = 5, onOpenRatingModal, open: co
               </Link>
             </DropdownMenuItem>
             {hasMore && (
-              <div className="px-2 pb-2 text-xs text-center text-comic-muted">
+              <div className="px-2 pb-1.5 text-xs text-center text-comic-muted">
                 {t('andMore', { count: unreadNotifications.length - maxItems })}
               </div>
             )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link
+                href="/alertas"
+                className="w-full flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-gold dark:hover:text-gold"
+                onClick={() => setIsOpen(false)}
+              >
+                <BellRing className="h-3.5 w-3.5 text-gold" />
+                <span>{t('manageAlerts')}</span>
+              </Link>
+            </DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>

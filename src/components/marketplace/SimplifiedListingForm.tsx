@@ -9,12 +9,17 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ImageUpload } from '@/components/marketplace/ImageUpload';
-import { CreateListingForm } from '@/types/v1.6.0';
+import { CreateListingForm, isTemplateCategory } from '@/types/v1.6.0';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { containsForbiddenAppText } from '@/lib/validations/chat';
-import { PackagePlus, FileText, Library, ChevronDown, ChevronRight, X, LinkIcon } from 'lucide-react';
+import { PackagePlus, FileText, ChevronDown, ChevronRight, X, LinkIcon } from 'lucide-react';
+import {
+  SuggestedCollectionPicker,
+  type SelectedCollectionOption,
+  type UserAlbumCopyOption,
+} from '@/components/marketplace/SuggestedCollectionPicker';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { useTranslations } from 'next-intl';
 import { SponsoredBanner } from '@/components/marketplace/SponsoredBanner';
@@ -133,10 +138,21 @@ export function SimplifiedListingForm({
   }, []);
 
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
-  const [templatesDialogOpen, setTemplatesDialogOpen] = useState(false);
-  const [templates, setTemplates] = useState<Array<{ copy_id: number; template_id: number; title: string }>>([]);
+  const [templates, setTemplates] = useState<UserAlbumCopyOption[]>([]);
   // Holds the thumbnail URL produced by ImageUpload alongside the full image
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+
+  // Selected public catalog collection (optional — free text submits with template_id: undefined/null)
+  const [selectedTemplate, setSelectedTemplate] = useState<SelectedCollectionOption | null>(() => {
+    if (initialData?.template_id) {
+      return {
+        template_id: initialData.template_id,
+        copy_id: initialData.copy_id,
+        title: initialData.collection_name || '',
+      };
+    }
+    return null;
+  });
 
   // Slot picker state
   interface TemplateSlot {
@@ -155,7 +171,16 @@ export function SimplifiedListingForm({
     slots_count: number;
     slots: TemplateSlot[];
   }
-  const [selectedCopy, setSelectedCopy] = useState<{ copy_id: number; template_id: number; title: string } | null>(null);
+  const [selectedCopy, setSelectedCopy] = useState<UserAlbumCopyOption | null>(() => {
+    if (initialData?.copy_id && initialData?.template_id) {
+      return {
+        copy_id: initialData.copy_id,
+        template_id: initialData.template_id,
+        title: initialData.collection_name || '',
+      };
+    }
+    return null;
+  });
   const [templatePages, setTemplatePages] = useState<TemplatePage[]>([]);
   const [selectedPage, setSelectedPage] = useState<TemplatePage | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<TemplateSlot | null>(null);
@@ -193,15 +218,52 @@ export function SimplifiedListingForm({
     const fetchTemplates = async () => {
       const { data } = await supabase.rpc('get_my_template_copies');
       if (data) {
-        setTemplates(data.map((t: { copy_id: number; template_id: number; title: string }) => ({
-          copy_id: t.copy_id,
-          template_id: t.template_id,
-          title: t.title
-        })));
+        const copies: UserAlbumCopyOption[] = data.map(
+          (row: { copy_id: number; template_id: number; title: string; image_url?: string | null }) => ({
+            copy_id: row.copy_id,
+            template_id: row.template_id,
+            title: row.title,
+            image_url: row.image_url ?? null,
+          })
+        );
+        setTemplates(copies);
       }
     };
     fetchTemplates();
   }, [supabase]);
+
+  // If initialized via ?template_id= without a collection_name, hydrate the title lightly
+  useEffect(() => {
+    if (!initialData?.template_id || initialData.collection_name) return;
+    let cancelled = false;
+
+    const hydrateTemplateTitle = async () => {
+      const { data } = await supabase
+        .from('collection_templates')
+        .select('id, title, image_url, category, is_featured')
+        .eq('id', initialData.template_id!)
+        .maybeSingle();
+
+      if (cancelled || !data) return;
+      setValue('collection_name', data.title, { shouldValidate: true });
+      setSelectedTemplate((prev) =>
+        prev && prev.template_id === data.id
+          ? {
+              ...prev,
+              title: data.title,
+              image_url: data.image_url,
+              category: isTemplateCategory(data.category) ? data.category : null,
+              is_featured: Boolean(data.is_featured),
+            }
+          : prev
+      );
+    };
+
+    hydrateTemplateTitle();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialData?.template_id, initialData?.collection_name, supabase, setValue]);
 
   // Fetch template pages/slots when a template copy is selected
   const fetchTemplatePages = useCallback(async (templateId: number) => {
@@ -219,16 +281,45 @@ export function SimplifiedListingForm({
     }
   }, [supabase]);
 
-  // Handle template selection from dialog
-  const handleTemplateSelect = useCallback((template: { copy_id: number; template_id: number; title: string }) => {
-    setSelectedCopy(template);
-    setValue('collection_name', template.title, { shouldValidate: true });
-    setTemplatesDialogOpen(false);
+  // Handle selection from SuggestedCollectionPicker (public catalog OR user's own album)
+  const handleSuggestedCollectionSelect = useCallback((option: SelectedCollectionOption) => {
+    setSelectedTemplate(option);
+    setValue('collection_name', option.title, { shouldValidate: true });
     setSelectedPage(null);
     setSelectedSlot(null);
-    setSlotPickerExpanded(true);
-    fetchTemplatePages(template.template_id);
-  }, [setValue, fetchTemplatePages]);
+
+    // If the user already owns a copy of this collection, unlock the optional slot picker
+    const matchingCopy =
+      templates.find((tpl) => tpl.template_id === option.template_id) ??
+      (option.copy_id
+        ? {
+            copy_id: option.copy_id,
+            template_id: option.template_id,
+            title: option.title,
+            image_url: option.image_url ?? null,
+          }
+        : null);
+
+    if (matchingCopy) {
+      setSelectedCopy(matchingCopy);
+      setSlotPickerExpanded(true);
+      fetchTemplatePages(option.template_id);
+    } else {
+      setSelectedCopy(null);
+      setTemplatePages([]);
+      setSlotPickerExpanded(false);
+    }
+  }, [setValue, templates, fetchTemplatePages]);
+
+  // Clear linked catalog template (keeps any typed collection_name as free text)
+  const handleClearCollectionSelection = useCallback(() => {
+    setSelectedTemplate(null);
+    setSelectedCopy(null);
+    setSelectedPage(null);
+    setSelectedSlot(null);
+    setTemplatePages([]);
+    setSlotPickerExpanded(false);
+  }, []);
 
   // Handle slot selection
   const handleSlotSelect = useCallback((page: TemplatePage, slot: TemplateSlot) => {
@@ -237,7 +328,7 @@ export function SimplifiedListingForm({
     setSlotPickerExpanded(false);
   }, []);
 
-  // Clear slot link
+  // Clear slot link (unlinks album slot; user can still keep or unlink the collection above)
   const handleClearSlotLink = useCallback(() => {
     setSelectedCopy(null);
     setSelectedPage(null);
@@ -247,6 +338,7 @@ export function SimplifiedListingForm({
   }, []);
 
   const imageUrl = watch('image_url');
+  const collectionNameValue = watch('collection_name') || '';
   const termsAccepted = watch('terms_accepted');
   const isGroup = watch('is_group');
   const listingType = watch('listing_type');
@@ -281,9 +373,11 @@ export function SimplifiedListingForm({
       group_count: data.is_group ? 1 : undefined,
       listing_type: data.listing_type || 'intercambio',
       price: data.price || undefined,
+      // Always preserve template_id / copy_id when a collection is linked, even without a specific slot
+      ...(selectedTemplate ? { template_id: selectedTemplate.template_id } : {}),
+      ...(selectedCopy ? { copy_id: selectedCopy.copy_id } : {}),
       // Slot metadata (when linked to an album slot)
       ...(selectedSlot && selectedCopy && selectedPage ? {
-        copy_id: selectedCopy.copy_id,
         slot_id: selectedSlot.id,
         page_number: selectedPage.page_number,
         page_title: selectedPage.title,
@@ -377,25 +471,21 @@ export function SimplifiedListingForm({
             )}
           </div>
 
-          {/* Collection */}
+          {/* Collection (Optional searchable catalog suggestions + free text) */}
           <div className="space-y-2">
             <Label htmlFor="collection_name">{tCreate("collectionLabel")}</Label>
-            <div className="flex gap-2">
-              <Input
-                id="collection_name"
-                {...register('collection_name')}
-                placeholder={tCreate('collectionPlaceholder')}
-                className="bg-white border-2 border-black text-gray-900 flex-1"
-              />
-              <Button
-                type="button"
-                onClick={() => setTemplatesDialogOpen(true)}
-                className="bg-white hover:bg-gray-100 text-gray-900 border-2 border-black shrink-0"
-                title={tCreate('myTemplatesTooltip')}
-              >
-                <Library className="h-4 w-4" />
-              </Button>
-            </div>
+            <SuggestedCollectionPicker
+              id="collection_name"
+              value={collectionNameValue}
+              selectedTemplate={selectedTemplate}
+              userCopies={templates}
+              onValueChange={(nextValue) =>
+                setValue('collection_name', nextValue, { shouldValidate: true })
+              }
+              onSelectCollection={handleSuggestedCollectionSelect}
+              onClearSelection={handleClearCollectionSelection}
+              placeholder={tCreate('collectionPlaceholder')}
+            />
             <p className="text-sm text-gray-600">
               {tCreate('collectionOptional')}
             </p>
@@ -626,45 +716,6 @@ export function SimplifiedListingForm({
           </div>
         </ModernCardContent>
       </ModernCard>
-
-      {/* Templates Selector Dialog */}
-      <Dialog open={templatesDialogOpen} onOpenChange={setTemplatesDialogOpen}>
-        <DialogContent className="max-w-md max-h-[80vh] overflow-hidden flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-bold">
-              {tCreate('templatesTitle')}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-y-auto">
-            {templates.length === 0 ? (
-              <p className="text-gray-600 text-center py-8">
-                {tCreate('noTemplates')}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {templates.map((template) => (
-                  <button
-                    key={template.copy_id}
-                    type="button"
-                    onClick={() => handleTemplateSelect(template)}
-                    className="w-full text-left p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors border border-gray-200 hover:border-gold"
-                  >
-                    <p className="text-gray-900 font-medium">{template.title}</p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="pt-4 border-t border-gray-200">
-            <Button
-              onClick={() => setTemplatesDialogOpen(false)}
-              className="w-full bg-gray-200 text-gray-900 hover:bg-gray-300"
-            >
-              {tCreate('cancel')}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Terms Dialog */}
       <Dialog open={termsDialogOpen} onOpenChange={setTermsDialogOpen}>

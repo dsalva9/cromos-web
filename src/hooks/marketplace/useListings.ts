@@ -43,6 +43,7 @@ interface UseListingsParams {
   sortByDistance?: boolean;
   viewerPostcode?: string | null;
   collectionIds?: number[];
+  templateIds?: number[];
   initialData?: Listing[];
   listingTypeFilter?: 'all' | 'cromo' | 'pack';
   slotId?: number | null;
@@ -124,6 +125,7 @@ export function useListings({
   sortByDistance = false,
   viewerPostcode = null,
   collectionIds = [],
+  templateIds = [],
   initialData,
   listingTypeFilter = 'all',
   slotId = null,
@@ -141,17 +143,49 @@ export function useListings({
     [collectionIds]
   );
 
-  // Use a ref to keep the latest collectionIds for the queryFn,
+  // Stable key for templateIds
+  const templateIdsKey = useMemo(
+    () => JSON.stringify(templateIds),
+    [templateIds]
+  );
+
+  // Use refs to keep the latest filter arrays for the queryFn,
   // so the function identity doesn't change on every render.
   const collectionIdsRef = useRef(collectionIds);
   collectionIdsRef.current = collectionIds;
 
+  const templateIdsRef = useRef(templateIds);
+  templateIdsRef.current = templateIds;
+
   // Only use initialData when filters are at their defaults and limit is the default (18).
-  // When filters or limit are modified (e.g. during restoration), the server data is unfiltered or the wrong size.
-  const isDefaultQuery = !search && !sortByDistance && collectionIds.length === 0 && limit === 18 && listingTypeFilter === 'all' && !slotId && !maxAgeDays;
+  // When filters or limit are modified (e.g. during restoration or ?template_id=), the server data is unfiltered or the wrong size.
+  const isDefaultQuery =
+    !search &&
+    !sortByDistance &&
+    collectionIds.length === 0 &&
+    templateIds.length === 0 &&
+    limit === 18 &&
+    listingTypeFilter === 'all' &&
+    !slotId &&
+    !maxAgeDays;
   const effectiveInitialData = isDefaultQuery && initialData && initialData.length > 0
     ? { initialData: { pages: [initialData], pageParams: [0] } }
     : {};
+
+  const baseQueryKey = QUERY_KEYS.listings(
+    search,
+    sortByDistance,
+    viewerPostcode,
+    collectionIdsKey,
+    limit,
+    countryCode,
+    listingTypeFilter,
+    slotId,
+    maxAgeDays
+  );
+  const queryKey = templateIds.length > 0
+    ? ([...baseQueryKey, { templateIdsKey }] as const)
+    : baseQueryKey;
 
   const {
     data,
@@ -162,10 +196,12 @@ export function useListings({
     fetchNextPage,
     refetch,
   } = useInfiniteQuery({
-    queryKey: QUERY_KEYS.listings(search, sortByDistance, viewerPostcode, collectionIdsKey, limit, countryCode, listingTypeFilter, slotId, maxAgeDays),
+    queryKey,
     queryFn: async ({ pageParam = 0 }) => {
       const currentIds = collectionIdsRef.current;
       const hasCollectionFilter = currentIds && currentIds.length > 0;
+      const currentTemplateIds = templateIdsRef.current;
+      const hasTemplateFilter = currentTemplateIds && currentTemplateIds.length > 0;
       const currentLimit = pageParam === 0 ? limit : 20;
 
       const rpcParams: Record<string, unknown> = {
@@ -179,6 +215,7 @@ export function useListings({
         ...(slotId ? { p_slot_id: slotId } : {}),
         ...(countryCode ? { p_country_code: countryCode } : {}),
         ...(maxAgeDays ? { p_max_age_days: maxAgeDays } : {}),
+        ...(hasTemplateFilter ? { p_template_ids: currentTemplateIds } : {}),
       };
 
       const { data, error } = await (supabase.rpc as any)(

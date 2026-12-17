@@ -24,18 +24,15 @@ export function FloatingActionBtn() {
     !pathname?.endsWith('/create')) {
     actionLink = '/marketplace/create';
     ariaLabel = 'Publicar Anuncio';
-  } else if (pathname === '/mis-plantillas/create' || pathname?.startsWith('/templates/create')) {
+  } else if ((pathname === '/templates' || pathname?.startsWith('/templates/')) &&
+    !pathname?.startsWith('/templates/create')) {
     actionLink = '/templates/create';
-    ariaLabel = 'Crear Plantilla';
-  } else if (pathname === '/templates' || pathname === '/mis-plantillas' || pathname?.startsWith('/templates/')) {
-    // On /templates or /mis-plantillas, we point to explore templates
+    ariaLabel = 'Crear colección';
+  } else if (pathname === '/mis-plantillas') {
     actionLink = '/templates';
     ariaLabel = 'Explorar Colecciones';
   } else if (pathname?.startsWith('/mis-plantillas/') || pathname?.startsWith('/mi-coleccion/')) {
-    // If inside an album, we could point to adding stickers, 
-    // but for now let's show the create template as a secondary? 
-    // Or maybe "Quick Entry" should be handled here if we can.
-    // For now, let's just restore visibility to Marketplace and Templates.
+    // If inside an album, keep FAB hidden to avoid obstructing quick slot actions.
   }
 
   // If no action defined for this page, don't render

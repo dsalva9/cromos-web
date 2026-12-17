@@ -41,22 +41,27 @@ function CreateListingContent() {
     const collection = searchParams.get('collection');
     const isGroup = searchParams.get('isGroup') === 'true';
     const groupCount = searchParams.get('groupCount');
+    const rawTemplateId = searchParams.get('templateId') || searchParams.get('template_id');
+    const rawCopyId = searchParams.get('copyId') || searchParams.get('copy_id');
+    const parsedTemplateId = rawTemplateId ? parseInt(rawTemplateId, 10) : NaN;
+    const parsedCopyId = rawCopyId ? parseInt(rawCopyId, 10) : NaN;
 
-    if (!title) return undefined;
+    if (!title && !collection && isNaN(parsedTemplateId)) return undefined;
 
     return {
-      title,
+      title: title || '',
       description: description || '',
       collection_name: collection || '',
       is_group: isGroup,
-      group_count: groupCount ? parseInt(groupCount) : undefined,
+      group_count: groupCount ? parseInt(groupCount, 10) : undefined,
+      template_id: !isNaN(parsedTemplateId) ? parsedTemplateId : undefined,
+      copy_id: !isNaN(parsedCopyId) ? parsedCopyId : undefined,
     };
   }, [searchParams]);
 
-  // Get back URL and template ID from query parameters
+  // Get back URL and copy ID from query parameters
   const backUrl = searchParams.get('from') || '/marketplace';
-  const templateId = searchParams.get('templateId');
-  const copyId = searchParams.get('copyId');
+  const copyId = searchParams.get('copyId') || searchParams.get('copy_id');
 
   // Build QR data for the "Generate QR" button in ImageUpload
   // Only available when publishing a pack from an album (has copyId + isGroup)
@@ -86,7 +91,6 @@ function CreateListingContent() {
 
       const listingId = await createListing({
         ...data,
-        template_id: templateId ? parseInt(templateId) : undefined,
         pack_items: packItems,
       });
       toast.success(t('successToast'));
@@ -128,7 +132,7 @@ function CreateListingContent() {
             {t('title')}
           </h1>
           <p className="text-gray-600 dark:text-gray-400">
-            {initialData ? t('subtitleGroup') : t('subtitleIndividual')}
+            {initialData?.is_group ? t('subtitleGroup') : t('subtitleIndividual')}
           </p>
         </div>
 

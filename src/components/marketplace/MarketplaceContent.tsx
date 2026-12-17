@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { useListings } from '@/hooks/marketplace/useListings';
@@ -8,8 +8,9 @@ import { useMissingSlotBySearch } from '@/hooks/marketplace/useMissingSlotBySear
 import { ListingCard } from '@/components/marketplace/ListingCard';
 import { SearchBar } from '@/components/marketplace/SearchBar';
 import { CollectionFilter } from '@/components/marketplace/CollectionFilter';
+import { TemplateFilterChip } from '@/components/marketplace/TemplateFilterChip';
 import { Button } from '@/components/ui/button';
-import { Plus, List, MapPin, Clock, Filter, Package, Lightbulb, BellPlus, ChevronRight, Users, Search, CalendarDays } from 'lucide-react';
+import { Plus, List, MapPin, Clock, Filter, Package, Lightbulb, Bell, BellPlus, ChevronRight, Users, Search, CalendarDays } from 'lucide-react';
 import { SlotTradeDrawer } from '@/components/templates/SlotTradeDrawer';
 import { cn } from '@/lib/utils';
 import Link from '@/components/ui/link';
@@ -57,6 +58,17 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
         }
         return null;
     });
+    const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(() => {
+        // When slot_id is present (coming from a missing album slot), keep template_id as drawer context only
+        if (searchParams.get('slot_id')) return null;
+        const tp = searchParams.get('template_id');
+        if (tp) {
+            const parsed = parseInt(tp, 10);
+            return !isNaN(parsed) && parsed > 0 ? parsed : null;
+        }
+        return null;
+    });
+    const [activeTemplateTitle, setActiveTemplateTitle] = useState<string | null>(null);
     const [showFilters, setShowFilters] = useState(() => Boolean(searchParams.get('collection')));
     const [slotTradeDrawerOpen, setSlotTradeDrawerOpen] = useState(false);
     const [searchBarExpanded, setSearchBarExpanded] = useState(false);
@@ -110,7 +122,8 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
         const hasUrlParams = Boolean(
             searchParams.get('search') ||
             searchParams.get('collection') ||
-            searchParams.get('slot_id')
+            searchParams.get('slot_id') ||
+            searchParams.get('template_id')
         );
 
         if ((isComingFromSubpage || isBackForward) && !hasUrlParams) {
@@ -198,8 +211,17 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
             if (!isNaN(slotId)) {
                 setSelectedSlotId(slotId);
             }
+            setSelectedTemplateId(null);
         } else {
             setSelectedSlotId(null);
+            const templateIdParam = searchParams.get('template_id');
+            if (templateIdParam) {
+                const parsedTemplateId = parseInt(templateIdParam, 10);
+                setSelectedTemplateId(!isNaN(parsedTemplateId) && parsedTemplateId > 0 ? parsedTemplateId : null);
+            } else {
+                setSelectedTemplateId(null);
+                setActiveTemplateTitle(null);
+            }
         }
     }, [searchParams]);
 
@@ -235,6 +257,25 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
     // We use initialUserPostcode from server rendering to avoid a client-side fetch
     const hasPostcode = Boolean(initialUserPostcode);
 
+    const templateIds = useMemo(
+        () => (selectedTemplateId ? [selectedTemplateId] : []),
+        [selectedTemplateId]
+    );
+
+    const handleClearTemplateFilter = useCallback(() => {
+        setSelectedTemplateId(null);
+        setActiveTemplateTitle(null);
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('template_id');
+            window.history.replaceState(
+                window.history.state,
+                '',
+                `${url.pathname}${url.search}${url.hash}`
+            );
+        }
+    }, []);
+
     // Pass server data as initialData - hook will skip initial fetch if filters are at defaults
     const { listings: fetchedListings, loading, error, hasMore, loadMore } = useListings({
         search: searchQuery,
@@ -242,6 +283,7 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
         sortByDistance: sortByDistance && hasPostcode,
         viewerPostcode: initialUserPostcode,
         collectionIds: selectedCollectionIds,
+        templateIds,
         initialData: initialListings,
         listingTypeFilter: listingTypeFilter,
         maxAgeDays: sortByDistance ? maxAgeDays : null,
@@ -498,8 +540,8 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                         aria-hidden="true"
                     />
                     <div ref={controlsBarRef} className="relative bg-white dark:bg-gray-800 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-xl p-3 shadow-lg">
-                        <div className="flex flex-col md:flex-row gap-3">
-                            <div className="flex-1 flex gap-2">
+                        <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-3">
+                            <div className="flex-1 min-w-[220px] flex gap-2">
                                 <div className="flex-1">
                                 <SearchBar
                                     value={searchQuery}
@@ -518,11 +560,15 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                                             const params = new URLSearchParams();
                                             if (searchQuery.trim()) params.set('search', searchQuery.trim());
                                             if (selectedCollectionIds.length === 1) params.set('collection', String(selectedCollectionIds[0]));
+                                            if (selectedTemplateId) {
+                                                params.set('template', String(selectedTemplateId));
+                                                if (activeTemplateTitle) params.set('templateName', activeTemplateTitle);
+                                            }
                                             window.location.href = `/${document.documentElement.lang || 'es'}/alertas${params.toString() ? '?' + params.toString() : ''}`;
                                         }}
                                         className={cn(
                                             'flex-shrink-0 h-10 w-10 rounded-lg transition-all',
-                                            searchQuery.trim()
+                                            searchQuery.trim() || selectedTemplateId
                                                 ? 'text-gold hover:bg-gold/10 hover:text-gold'
                                                 : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300'
                                         )}
@@ -618,7 +664,7 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                             </div>
 
                             {/* Desktop Filters */}
-                            <div className={`flex-col md:flex-row gap-3 md:flex ${showFilters ? 'flex' : 'hidden'}`}>
+                            <div className={`flex-col md:flex-row md:flex-wrap md:items-center gap-2.5 md:flex ${showFilters ? 'flex' : 'hidden'}`}>
                                 {/* Listing Type Filter */}
                                 <div className="bg-gray-100 dark:bg-gray-700 rounded-lg p-1 flex">
                                     <button
@@ -651,7 +697,7 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                                 </div>
 
                                 {user && (
-                                    <div className="w-full md:w-64">
+                                    <div className="w-full md:w-auto">
                                         <CollectionFilter
                                             selectedCollectionIds={selectedCollectionIds}
                                             onSelectionChange={handleCollectionFilterChange}
@@ -706,10 +752,30 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                                         </div>
                                     </div>
                                 )}
+
+                                {/* Desktop compact Mis alertas link */}
+                                {user && (
+                                    <Link
+                                        href="/alertas"
+                                        className="hidden md:inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:border-gold hover:text-black dark:hover:text-gold text-xs font-bold whitespace-nowrap transition-colors shrink-0"
+                                    >
+                                        <Bell className="h-3.5 w-3.5 text-gold shrink-0" />
+                                        <span>{t('buttons.myAlerts')}</span>
+                                    </Link>
+                                )}
                             </div>
                         </div>
                     </div>
                 </div>
+
+                {/* Active Collection (?template_id=) Filter Chip */}
+                {selectedTemplateId && (
+                    <TemplateFilterChip
+                        templateId={selectedTemplateId}
+                        onClear={handleClearTemplateFilter}
+                        onTitleResolved={setActiveTemplateTitle}
+                    />
+                )}
 
                 {/* Contextual Tip */}
                 <ContextualTip
@@ -764,12 +830,12 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                     </div>
                 ) : (
                     <AnimatedList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
-                        {listings.length > 0 && !searchQuery.trim() && card1Affiliate && (
+                        {listings.length > 0 && !searchQuery.trim() && !selectedTemplateId && card1Affiliate && (
                             <SponsoredCard key="sponsored-card-1" affiliate={card1Affiliate} />
                         )}
                         {listings.flatMap((listing: Listing, index: number) => {
                             const card = <ListingCard key={listing.id} listing={listing} />;
-                            if (index === 17 && !searchQuery.trim() && card2Affiliate) {
+                            if (index === 17 && !searchQuery.trim() && !selectedTemplateId && card2Affiliate) {
                                 return [
                                     card,
                                     <SponsoredCard key="sponsored-card-2" affiliate={card2Affiliate} />
@@ -809,10 +875,10 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                         <EmptyState
                             icon={Package}
                             title={
-                                searchQuery ? t('empty.searchTitle') : t('empty.quietTitle')
+                                searchQuery || selectedTemplateId ? t('empty.searchTitle') : t('empty.quietTitle')
                             }
                             description={
-                                searchQuery
+                                searchQuery || selectedTemplateId
                                     ? t('empty.searchDescription')
                                     : user
                                         ? t('empty.quietDescriptionAuth')

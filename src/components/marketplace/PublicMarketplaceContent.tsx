@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
@@ -10,6 +10,7 @@ import { SponsoredCard } from '@/components/marketplace/SponsoredCard';
 import type { AffiliateLink } from '@/types/affiliates';
 import { fetchMarketplaceAffiliates } from '@/lib/marketplace/affiliates';
 import { SearchBar } from '@/components/marketplace/SearchBar';
+import { TemplateFilterChip } from '@/components/marketplace/TemplateFilterChip';
 import { Button } from '@/components/ui/button';
 import { Filter, Package, ArrowRight, ChevronRight } from 'lucide-react';
 import Link from '@/components/ui/link';
@@ -25,12 +26,21 @@ interface PublicMarketplaceContentProps {
 export function PublicMarketplaceContent({ initialListings }: PublicMarketplaceContentProps) {
     const t = useTranslations('marketplace.public');
     const ts = useTranslations('marketplace.sponsored');
-    const [searchQuery, setSearchQuery] = useState('');
+    const searchParams = useSearchParams();
+    const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
+    const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(() => {
+        const tp = searchParams.get('template_id');
+        if (tp) {
+            const parsed = parseInt(tp, 10);
+            return !isNaN(parsed) && parsed > 0 ? parsed : null;
+        }
+        return null;
+    });
     const [showFilters, setShowFilters] = useState(false);
     const [searchBarExpanded, setSearchBarExpanded] = useState(false);
     const controlsBarRef = useRef<HTMLDivElement>(null);
     const [listingTypeFilter, setListingTypeFilter] = useState<'all' | 'cromo' | 'pack'>('all');
-    const searchParams = useSearchParams();
+    const isFirstUrlSync = useRef(true);
 
     const [bannerAffiliate, setBannerAffiliate] = useState<AffiliateLink | null>(null);
     const [card1Affiliate, setCard1Affiliate] = useState<AffiliateLink | null>(null);
@@ -46,11 +56,22 @@ export function PublicMarketplaceContent({ initialListings }: PublicMarketplaceC
         loadAffiliates();
     }, []);
 
-    // Auto-apply filters from URL params
+    // Auto-apply filters from dynamic URL param changes
     useEffect(() => {
+        if (isFirstUrlSync.current) {
+            isFirstUrlSync.current = false;
+            return;
+        }
         const searchParam = searchParams.get('search');
-        if (searchParam) {
+        if (searchParam !== null) {
             setSearchQuery(searchParam);
+        }
+        const templateIdParam = searchParams.get('template_id');
+        if (templateIdParam) {
+            const parsed = parseInt(templateIdParam, 10);
+            setSelectedTemplateId(!isNaN(parsed) && parsed > 0 ? parsed : null);
+        } else {
+            setSelectedTemplateId(null);
         }
     }, [searchParams]);
 
@@ -81,12 +102,31 @@ export function PublicMarketplaceContent({ initialListings }: PublicMarketplaceC
         }, 150);
     }, []);
 
+    const templateIds = useMemo(
+        () => (selectedTemplateId ? [selectedTemplateId] : []),
+        [selectedTemplateId]
+    );
+
+    const handleClearTemplateFilter = useCallback(() => {
+        setSelectedTemplateId(null);
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('template_id');
+            window.history.replaceState(
+                window.history.state,
+                '',
+                `${url.pathname}${url.search}${url.hash}`
+            );
+        }
+    }, []);
+
     const { listings: fetchedListings, loading, error, hasMore, loadMore } = useListings({
         search: searchQuery,
         limit: 18,
         sortByDistance: false,
         viewerPostcode: null,
         collectionIds: [],
+        templateIds,
         initialData: initialListings,
         listingTypeFilter: listingTypeFilter,
     });
@@ -251,6 +291,14 @@ export function PublicMarketplaceContent({ initialListings }: PublicMarketplaceC
                     </div>
                 </div>
 
+                {/* Active Collection (?template_id=) Filter Chip */}
+                {selectedTemplateId && (
+                    <TemplateFilterChip
+                        templateId={selectedTemplateId}
+                        onClear={handleClearTemplateFilter}
+                    />
+                )}
+
                 {/* Listings Grid */}
                 {error && (
                     <div className="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800 p-6 rounded-xl mb-8 text-center">
@@ -267,12 +315,12 @@ export function PublicMarketplaceContent({ initialListings }: PublicMarketplaceC
                     </div>
                 ) : (
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
-                        {listings.length > 0 && !searchQuery.trim() && card1Affiliate && (
+                        {listings.length > 0 && !searchQuery.trim() && !selectedTemplateId && card1Affiliate && (
                             <SponsoredCard key="sponsored-card-1" affiliate={card1Affiliate} />
                         )}
                         {listings.flatMap((listing: Listing, index: number) => {
                             const card = <LeanListingCard key={listing.id} listing={listing} href={`/explorar/${listing.id}`} />;
-                            if (index === 17 && !searchQuery.trim() && card2Affiliate) {
+                            if (index === 17 && !searchQuery.trim() && !selectedTemplateId && card2Affiliate) {
                                 return [
                                     card,
                                     <SponsoredCard key="sponsored-card-2" affiliate={card2Affiliate} />
@@ -309,10 +357,10 @@ export function PublicMarketplaceContent({ initialListings }: PublicMarketplaceC
                         <EmptyState
                             icon={Package}
                             title={
-                                searchQuery ? t('emptyState.searchTitle') : t('emptyState.quietTitle')
+                                searchQuery || selectedTemplateId ? t('emptyState.searchTitle') : t('emptyState.quietTitle')
                             }
                             description={
-                                searchQuery
+                                searchQuery || selectedTemplateId
                                     ? t('emptyState.searchDesc')
                                     : t('emptyState.quietDesc')
                             }

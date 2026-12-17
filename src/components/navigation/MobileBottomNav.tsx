@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Store, Library, MessageCircle, ArrowLeftRight, Heart, Menu, Package, FileText, Settings, LogOut, Shield, BookOpen, BellPlus, Coffee, ScanLine } from 'lucide-react';
+import { Store, Library, LayoutGrid, Compass, MessageCircle, ArrowLeftRight, Heart, Menu, Package, Settings, LogOut, Shield, BookOpen, BellPlus, Coffee, ScanLine } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useSupabaseClient, useUser } from '@/components/providers/SupabaseProvider';
@@ -62,6 +62,14 @@ export function MobileBottomNav() {
   const isActive = (path: string) => {
     if (path === '/chats') return pathname === '/chats' || pathname?.startsWith('/chats/') || !!isChatPage;
     if (path === '/marketplace') return (pathname === '/marketplace' || pathname?.startsWith('/marketplace/')) && !isChatPage;
+    if (path === '/templates') {
+      return (
+        pathname === '/templates' ||
+        pathname?.startsWith('/templates/') ||
+        pathname === '/mis-plantillas' ||
+        pathname?.startsWith('/mis-plantillas/')
+      );
+    }
     return pathname === path || pathname?.startsWith(path + '/');
   };
 
@@ -130,64 +138,82 @@ export function MobileBottomNav() {
             href="/marketplace"
             onClick={(e) => { e.preventDefault(); handleNavClick('/marketplace'); }}
             className={cn(
-              "flex items-center justify-center w-full h-full",
+              "flex flex-col items-center justify-center gap-0.5 w-full h-full px-1 transition-colors",
               isActive('/marketplace') ? "text-gold" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             )}
-            aria-label="Marketplace"
+            aria-label={t('marketShort')}
           >
-            <Store className="h-6 w-6" />
+            <Store className="h-5 w-5 shrink-0" />
+            <span className="text-[10px] font-semibold leading-none truncate max-w-full">
+              {t('marketShort')}
+            </span>
           </a>
 
           <a
-            href="/mis-plantillas"
-            onClick={(e) => { e.preventDefault(); handleNavClick('/mis-plantillas'); }}
+            href="/templates"
+            onClick={(e) => { e.preventDefault(); handleNavClick('/templates'); }}
             className={cn(
-              "flex items-center justify-center w-full h-full",
-              isActive('/mis-plantillas') ? "text-gold" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+              "flex flex-col items-center justify-center gap-0.5 w-full h-full px-1 transition-colors",
+              isActive('/templates') ? "text-gold" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             )}
-            aria-label="Mis Álbumes"
+            aria-label={t('collections')}
           >
-            <Library className="h-6 w-6" />
+            <LayoutGrid className="h-5 w-5 shrink-0" />
+            <span className="text-[10px] font-semibold leading-none truncate max-w-full">
+              {t('collections')}
+            </span>
           </a>
 
           <a
             href="/chats"
             onClick={(e) => { e.preventDefault(); handleNavClick('/chats'); }}
             className={cn(
-              "flex items-center justify-center w-full h-full",
+              "flex flex-col items-center justify-center gap-0.5 w-full h-full px-1 transition-colors",
               isActive('/chats') ? "text-gold" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             )}
-            aria-label="Chats"
+            aria-label={t('chats')}
           >
-            <MessageCircle className="h-6 w-6" />
+            <div className="relative">
+              <MessageCircle className="h-5 w-5 shrink-0" />
+              {totalUnread > 0 && (
+                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] flex items-center justify-center rounded-full bg-red-500 text-white text-[9px] font-bold px-1 leading-none">
+                  {totalUnread > 9 ? '9+' : totalUnread}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] font-semibold leading-none truncate max-w-full">
+              {t('chats')}
+            </span>
           </a>
 
           <a
             href="/intercambios/buscar"
             onClick={(e) => { e.preventDefault(); handleNavClick('/intercambios/buscar'); }}
             className={cn(
-              "flex items-center justify-center w-full h-full relative",
+              "flex flex-col items-center justify-center gap-0.5 w-full h-full px-1 transition-colors",
               isActive('/intercambios') ? "text-gold" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             )}
-            aria-label="Matches"
+            aria-label={t('matches')}
           >
-            <ArrowLeftRight className="h-6 w-6" />
-            {totalUnread > 0 && (
-              <span className="absolute top-1 right-1/4 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold px-1">
-                {totalUnread > 9 ? '9+' : totalUnread}
-              </span>
-            )}
+            <ArrowLeftRight className="h-5 w-5 shrink-0" />
+            <span className="text-[10px] font-semibold leading-none truncate max-w-full">
+              {t('matches')}
+            </span>
           </a>
 
           <button
+            type="button"
             onClick={handleMenuClick}
             className={cn(
-              "flex items-center justify-center w-full h-full",
+              "flex flex-col items-center justify-center gap-0.5 w-full h-full px-1 transition-colors",
               isMenuOpen ? "text-gold" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             )}
-            aria-label="Menú"
+            aria-label={t('menu')}
           >
-            <Menu className="h-6 w-6" />
+            <Menu className="h-5 w-5 shrink-0" />
+            <span className="text-[10px] font-semibold leading-none truncate max-w-full">
+              {t('menu')}
+            </span>
           </button>
         </div>
       </nav>
@@ -215,18 +241,32 @@ export function MobileBottomNav() {
             </a>
 
             <a
-              href="/templates"
+              href="/mis-plantillas"
               onClick={async (e) => {
                 e.preventDefault();
                 hapticImpact();
                 setIsMenuOpen(false);
                 await maybeShowInterstitial('nav');
-                window.location.href = lp('/templates');
+                window.location.href = lp('/mis-plantillas');
               }}
               className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
-              <FileText className="h-5 w-5 text-gold" />
-              <span className="font-medium">{t('collections')}</span>
+              <Library className="h-5 w-5 text-gold" />
+              <span className="font-medium">{t('myAlbums')}</span>
+            </a>
+
+            <a
+              href="/elegir-mundo"
+              onClick={(e) => {
+                e.preventDefault();
+                hapticImpact();
+                setIsMenuOpen(false);
+                window.location.href = lp('/elegir-mundo');
+              }}
+              className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            >
+              <Compass className="h-5 w-5 text-gold" />
+              <span className="font-medium">{t('chooseWorld')}</span>
             </a>
 
             <a
@@ -269,7 +309,7 @@ export function MobileBottomNav() {
               className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors w-full text-left"
             >
               <ScanLine className="h-5 w-5 text-gold" />
-              <span className="font-medium">Escanear QR</span>
+              <span className="font-medium">{t('scanQr')}</span>
             </button>
 
             <a

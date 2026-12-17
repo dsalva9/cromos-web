@@ -186,10 +186,10 @@ export default function SiteHeader() {
 
   const baseLinks: NavigationLink[] = [
     { href: '/marketplace', label: t('marketplace'), requiresCompletion: true },
+    { href: '/templates', label: t('collections'), requiresCompletion: true },
     { href: '/mis-plantillas', label: t('myAlbums'), requiresCompletion: true },
-    { href: '/chats', label: t('chats'), requiresCompletion: true },
     { href: '/intercambios/buscar', label: t('trades'), requiresCompletion: true },
-    { href: '/alertas', label: t('alerts'), requiresCompletion: true },
+    { href: '/chats', label: t('chats'), requiresCompletion: true },
     { href: '/blog', label: t('blog') },
   ];
 
@@ -299,13 +299,13 @@ export default function SiteHeader() {
               aria-label="Main navigation"
               className="hidden md:flex md:items-center md:space-x-2 auth-dependent"
             >
-              <ul className="flex items-center space-x-2">
+              <ul className="flex items-center space-x-1 lg:space-x-2">
                 {navigationLinks.map(link => (
                   <li key={link.href} className="relative">
                     <NavLink
                       href={link.href}
                       className={cn(
-                        'block px-4 py-2 rounded-md font-bold uppercase text-sm transition-all duration-200',
+                        'block px-2.5 lg:px-4 py-2 rounded-md font-bold uppercase text-sm whitespace-nowrap transition-all duration-200',
                         'focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-900',
                         'data-[current=page]:bg-gold data-[current=page]:text-black data-[current=page]:dark:text-black',
                         'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gold dark:hover:text-gold'
