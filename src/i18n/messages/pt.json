@@ -620,6 +620,7 @@
       "emptyDesc": "Explore as coleções disponíveis e adicione as que quiser seguir",
       "progress": "Progresso",
       "stickersCount": "{completed} / {total} figurinhas",
+      "cardsCount": "{completed} / {total} cartas",
       "manage": "Ver álbum",
       "marketplace": {
         "missing": "{count} faltam no marketplace"
@@ -3196,8 +3197,11 @@
     "skipCta": "Pular e ver todos",
     "entering": "Entrando...",
     "stats": {
+      "collectionsSingular": "1 coleção",
       "collections": "{count} coleções",
+      "matchDuplicatesSingular": "1 repetida no Match",
       "matchDuplicates": "{count} repetidas no Match",
+      "adsSingular": "1 anúncio",
       "ads": "{count} anúncios"
     },
     "items": {

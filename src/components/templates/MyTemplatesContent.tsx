@@ -12,9 +12,11 @@ import {
     ArrowRight,
     ShoppingBag,
     QrCode,
+    ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TemplateCopy } from '@/lib/templates/server-my-templates';
+import { isCardWorld } from '@/types/templates';
 import { useMarketplaceAvailabilityCounts } from '@/hooks/marketplace/useMarketplaceAvailability';
 import { useTranslations } from 'next-intl';
 import { useUser } from '@/components/providers/SupabaseProvider';
@@ -131,15 +133,22 @@ export function MyTemplatesContent({ copies }: MyTemplatesContentProps) {
                                                         </div>
                                                     )}
                                                 </div>
-                                                <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2 font-medium">
-                                                    <User className="w-3.5 h-3.5" />
-                                                    <span className="truncate">
-                                                        {t('card.by')}{' '}
-                                                        <span className="text-gray-700 dark:text-gray-300">
-                                                            {copy.original_author_nickname}
-                                                        </span>
+                                                {copy.is_featured ? (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-[#FFC000] text-black border border-black/80">
+                                                        <ShieldCheck className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                                                        {t('card.featured')}
                                                     </span>
-                                                </p>
+                                                ) : copy.original_author_nickname ? (
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2 font-medium">
+                                                        <User className="w-3.5 h-3.5" />
+                                                        <span className="truncate">
+                                                            {t('card.by')}{' '}
+                                                            <span className="text-gray-700 dark:text-gray-300">
+                                                                {copy.original_author_nickname}
+                                                            </span>
+                                                        </span>
+                                                    </p>
+                                                ) : null}
                                             </div>
 
                                             {/* Progress Section */}
@@ -156,7 +165,12 @@ export function MyTemplatesContent({ copies }: MyTemplatesContentProps) {
                                                     </div>
                                                 </div>
                                                 <p className="text-xs text-gray-500 dark:text-gray-400 text-right font-mono">
-                                                    {t('myTemplates.stickersCount', { completed: copy.completed_slots, total: copy.total_slots })}
+                                                    {t(
+                                                        isCardWorld(copy.category)
+                                                            ? 'myTemplates.cardsCount'
+                                                            : 'myTemplates.stickersCount',
+                                                        { completed: copy.completed_slots, total: copy.total_slots }
+                                                    )}
                                                 </p>
                                             </div>
 

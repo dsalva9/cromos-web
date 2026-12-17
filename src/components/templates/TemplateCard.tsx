@@ -162,18 +162,18 @@ export function TemplateCard({
   };
 
   const primaryGoldBtnClass =
-    'w-full h-10 px-2.5 sm:px-3 bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-bold text-xs sm:text-[13px] rounded-xl shadow-xs transition-all cursor-pointer';
+    'w-full h-10 px-2 sm:px-3 has-[>svg]:px-2 sm:has-[>svg]:px-3 gap-1 sm:gap-1.5 bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-bold normal-case tracking-tight text-[11px] sm:text-xs md:text-sm whitespace-nowrap rounded-xl shadow-xs transition-all cursor-pointer';
   const secondaryOutlineBtnClass =
-    'w-full h-10 px-2.5 sm:px-3 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-2 border-gray-900/20 dark:border-gray-600 hover:border-gray-900 dark:hover:border-gray-400 font-semibold text-xs sm:text-[13px] rounded-xl transition-all cursor-pointer';
+    'w-full h-10 px-2 sm:px-3 has-[>svg]:px-2 sm:has-[>svg]:px-3 gap-1 sm:gap-1.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-2 border-gray-900/20 dark:border-gray-600 hover:border-gray-900 dark:hover:border-gray-400 font-semibold normal-case tracking-tight text-[11px] sm:text-xs md:text-sm whitespace-nowrap rounded-xl transition-all cursor-pointer';
 
   const renderFooterActions = () => {
     if (showEditButton) {
       return (
-        <div className="grid grid-cols-2 gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
           <Button asChild size="sm" className={primaryGoldBtnClass}>
             <Link href={`/templates/${template.id}/edit`}>
-              <Edit className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('card.edit')}</span>
+              <Edit className="h-3.5 w-3.5 shrink-0" />
+              <span>{t('card.edit')}</span>
             </Link>
           </Button>
           <Button
@@ -183,8 +183,8 @@ export function TemplateCard({
             className={secondaryOutlineBtnClass}
           >
             <Link href={templateHref}>
-              <Eye className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('card.viewAlbum')}</span>
+              <Eye className="h-3.5 w-3.5 shrink-0" />
+              <span>{t('card.viewAlbum')}</span>
             </Link>
           </Button>
         </div>
@@ -194,10 +194,10 @@ export function TemplateCard({
     // Case A: ads > 0 -> Primary "Ver anuncios (N)", Secondary "Ver mi álbum →" or "Usar plantilla"
     if (adsCount > 0) {
       return (
-        <div className="grid grid-cols-2 gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
           <Button asChild size="sm" className={primaryGoldBtnClass}>
             <Link href={marketplaceHref}>
-              <span className="truncate tabular-nums">
+              <span className="tabular-nums">
                 {t('card.viewAds', { count: adsCount })}
               </span>
             </Link>
@@ -211,8 +211,8 @@ export function TemplateCard({
               className={secondaryOutlineBtnClass}
             >
               <Link href={`/mis-plantillas/${userCopyId}`}>
-                <span className="truncate">{t('card.viewMyAlbum')}</span>
-                <ArrowRight className="ml-1 h-3.5 w-3.5 shrink-0" />
+                <span>{t('card.viewMyAlbum')}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </Button>
           ) : isGuestMode ? (
@@ -223,7 +223,7 @@ export function TemplateCard({
               className={secondaryOutlineBtnClass}
             >
               <Link href={signupTemplateHref}>
-                <span className="truncate">{t('card.useTemplateShort')}</span>
+                <span>{t('card.useTemplateShort')}</span>
               </Link>
             </Button>
           ) : (
@@ -236,9 +236,9 @@ export function TemplateCard({
               className={secondaryOutlineBtnClass}
             >
               {loading ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin shrink-0" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
               ) : null}
-              <span className="truncate">
+              <span>
                 {copied
                   ? t('card.copied')
                   : loading
@@ -254,17 +254,17 @@ export function TemplateCard({
     // Case B: ads === 0 && match_repes > 0 -> Primary "Ver en Match" or "Usar para Match", Secondary "Crear alerta"
     if (matchRepesCount > 0) {
       return (
-        <div className="grid grid-cols-2 gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
           {userCopyId != null ? (
             <Button asChild size="sm" className={primaryGoldBtnClass}>
               <Link href="/intercambios/buscar">
-                <span className="truncate">{t('card.viewInMatch')}</span>
+                <span>{t('card.viewInMatch')}</span>
               </Link>
             </Button>
           ) : isGuestMode ? (
             <Button asChild size="sm" className={primaryGoldBtnClass}>
               <Link href={signupTemplateHref}>
-                <span className="truncate">{t('card.useForMatch')}</span>
+                <span>{t('card.useForMatch')}</span>
               </Link>
             </Button>
           ) : (
@@ -276,9 +276,9 @@ export function TemplateCard({
               className={primaryGoldBtnClass}
             >
               {loading ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin shrink-0" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
               ) : null}
-              <span className="truncate">
+              <span>
                 {copied
                   ? t('card.copied')
                   : loading
@@ -295,8 +295,8 @@ export function TemplateCard({
             className={secondaryOutlineBtnClass}
           >
             <Link href={alertHref}>
-              <BellPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t('card.createAlert')}</span>
+              <BellPlus className="h-3.5 w-3.5 shrink-0" />
+              <span>{t('card.createAlert')}</span>
             </Link>
           </Button>
         </div>
@@ -305,18 +305,18 @@ export function TemplateCard({
 
     // Case C: ads === 0 && match_repes === 0 -> Primary "Ver mi álbum →" or "Empezar colección", Secondary "Crear alerta"
     return (
-      <div className="grid grid-cols-2 gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
+      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
         {userCopyId != null ? (
           <Button asChild size="sm" className={primaryGoldBtnClass}>
             <Link href={`/mis-plantillas/${userCopyId}`}>
-              <span className="truncate">{t('card.viewMyAlbum')}</span>
-              <ArrowRight className="ml-1 h-3.5 w-3.5 shrink-0" />
+              <span>{t('card.viewMyAlbum')}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </Link>
           </Button>
         ) : isGuestMode ? (
           <Button asChild size="sm" className={primaryGoldBtnClass}>
             <Link href={signupTemplateHref}>
-              <span className="truncate">{t('card.startCollection')}</span>
+              <span>{t('card.startCollection')}</span>
             </Link>
           </Button>
         ) : (
@@ -328,9 +328,9 @@ export function TemplateCard({
             className={primaryGoldBtnClass}
           >
             {loading ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin shrink-0" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
             ) : null}
-            <span className="truncate">
+            <span>
               {copied
                 ? t('card.copied')
                 : loading
@@ -347,8 +347,8 @@ export function TemplateCard({
           className={secondaryOutlineBtnClass}
         >
           <Link href={alertHref}>
-            <BellPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{t('card.createAlert')}</span>
+            <BellPlus className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('card.createAlert')}</span>
           </Link>
         </Button>
       </div>

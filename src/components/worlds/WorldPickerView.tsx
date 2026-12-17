@@ -462,12 +462,14 @@ export function WorldPickerView({ initialSummary }: WorldPickerViewProps) {
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-[11px] font-bold text-gray-700 dark:text-gray-200 tabular-nums">
                           <BookOpen className="h-3 w-3 text-gray-500 dark:text-gray-400 shrink-0" />
                           <span>
-                            {safeT('stats.collections', '{count} colecciones', {
-                              count:
-                                stats.collections_count.toLocaleString(
-                                  numberLocale
-                                ),
-                            })}
+                            {stats.collections_count === 1
+                              ? safeT('stats.collectionsSingular', '1 colección')
+                              : safeT('stats.collections', '{count} colecciones', {
+                                  count:
+                                    stats.collections_count.toLocaleString(
+                                      numberLocale
+                                    ),
+                                })}
                           </span>
                         </span>
                       )}
@@ -476,16 +478,21 @@ export function WorldPickerView({ initialSummary }: WorldPickerViewProps) {
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 dark:bg-green-950/50 border border-green-200 dark:border-green-800/70 text-[11px] font-bold text-green-700 dark:text-green-300 tabular-nums">
                           <ArrowLeftRight className="h-3 w-3 shrink-0" />
                           <span>
-                            {safeT(
-                              'stats.matchDuplicates',
-                              '{count} repes en Match',
-                              {
-                                count:
-                                  stats.match_duplicates_count.toLocaleString(
-                                    numberLocale
-                                  ),
-                              }
-                            )}
+                            {stats.match_duplicates_count === 1
+                              ? safeT(
+                                  'stats.matchDuplicatesSingular',
+                                  '1 repe en Match'
+                                )
+                              : safeT(
+                                  'stats.matchDuplicates',
+                                  '{count} repes en Match',
+                                  {
+                                    count:
+                                      stats.match_duplicates_count.toLocaleString(
+                                        numberLocale
+                                      ),
+                                  }
+                                )}
                           </span>
                         </span>
                       )}
@@ -494,12 +501,14 @@ export function WorldPickerView({ initialSummary }: WorldPickerViewProps) {
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/70 text-[11px] font-bold text-blue-700 dark:text-blue-300 tabular-nums">
                           <Store className="h-3 w-3 shrink-0" />
                           <span>
-                            {safeT('stats.ads', '{count} anuncios', {
-                              count:
-                                stats.active_ads_count.toLocaleString(
-                                  numberLocale
-                                ),
-                            })}
+                            {stats.active_ads_count === 1
+                              ? safeT('stats.adsSingular', '1 anuncio')
+                              : safeT('stats.ads', '{count} anuncios', {
+                                  count:
+                                    stats.active_ads_count.toLocaleString(
+                                      numberLocale
+                                    ),
+                                })}
                           </span>
                         </span>
                       )}
@@ -514,16 +523,16 @@ export function WorldPickerView({ initialSummary }: WorldPickerViewProps) {
         {/* Sticky (mobile) / Centered (desktop) Action Bar */}
         <div
           className={cn(
-            'mt-6 sm:mt-9 z-20 sticky md:static transition-all',
-            'rounded-2xl bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-2 border-black dark:border-gray-700 p-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.16)] md:bg-transparent md:dark:bg-transparent md:backdrop-blur-none md:border-0 md:p-0 md:shadow-none'
+            'mt-5 sm:mt-9 z-20 sticky md:static transition-all',
+            'rounded-2xl bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-2 border-black dark:border-gray-700 p-2.5 sm:p-4 shadow-[0_10px_28px_rgba(0,0,0,0.16)] md:bg-transparent md:dark:bg-transparent md:backdrop-blur-none md:border-0 md:p-0 md:shadow-none'
           )}
           style={{
             bottom: user
               ? 'calc(4.5rem + env(safe-area-inset-bottom, 0px))'
-              : 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+              : 'max(0.5rem, env(safe-area-inset-bottom, 0px))',
           }}
         >
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 max-w-xl mx-auto">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-4 max-w-xl mx-auto">
             <button
               type="button"
               data-testid="world-picker-primary-cta"
@@ -534,9 +543,9 @@ export function WorldPickerView({ initialSummary }: WorldPickerViewProps) {
                 }
               }}
               className={cn(
-                'w-full sm:w-auto sm:min-w-[260px] py-3.5 px-6 rounded-xl border-2 border-black font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-all duration-150',
+                'w-full sm:w-auto sm:min-w-[260px] py-2.5 sm:py-3.5 px-4 sm:px-6 rounded-xl border-2 border-black font-black text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-all duration-150',
                 selectedWorld
-                  ? 'bg-[#FFC000] hover:bg-[#E5AC00] text-black shadow-[0_4px_0_#000] active:translate-y-[1px] active:shadow-none cursor-pointer'
+                  ? 'bg-[#FFC000] hover:bg-[#E5AC00] text-black shadow-[0_3px_0_#000] sm:shadow-[0_4px_0_#000] active:translate-y-[1px] active:shadow-none cursor-pointer'
                   : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border-gray-300 dark:border-gray-700 cursor-not-allowed'
               )}
             >
@@ -566,7 +575,7 @@ export function WorldPickerView({ initialSummary }: WorldPickerViewProps) {
               data-testid="world-picker-skip-cta"
               disabled={submittingWorld !== null}
               onClick={() => void commitAndNavigate('all')}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-sm font-bold text-gray-700 dark:text-gray-200 hover:text-black dark:hover:text-[#FFC000] hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-200 hover:text-black dark:hover:text-[#FFC000] hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors cursor-pointer disabled:opacity-50"
             >
               {submittingWorld === 'all' ? (
                 <>

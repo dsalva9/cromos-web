@@ -45,7 +45,7 @@ function MobileUserAvatar({ userId }: { userId: string }) {
   return (
     <Link href={`/users/${userId}`} className="block shrink-0">
       <ProAvatarRing isPro={!!profile?.is_pro} size="sm">
-      <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-black dark:border-white hover:border-gold dark:hover:border-gold transition-colors">
+      <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden border-2 border-black dark:border-white hover:border-gold dark:hover:border-gold transition-colors">
         {avatarUrl ? (
           <Image
             src={avatarUrl}
@@ -75,7 +75,7 @@ function MobileNotificationIcon() {
   const { unreadCount } = useNotifications();
 
   return (
-    <Link href="/profile/notifications" className="p-2 text-gray-700 dark:text-gray-300 hover:text-gold dark:hover:text-gold transition-colors shrink-0">
+    <Link href="/profile/notifications" className="p-1.5 sm:p-2 text-gray-700 dark:text-gray-300 hover:text-gold dark:hover:text-gold transition-colors shrink-0">
       <div className="relative">
         <Bell className="h-6 w-6" />
         {unreadCount > 0 && (
@@ -270,14 +270,14 @@ export default function SiteHeader() {
       )} style={{ paddingTop: 'var(--sat, 0px)' }}>
 
 
-        <div className="container mx-auto px-4" style={{ paddingRight: 'max(1rem, var(--sar, 0px))', paddingLeft: 'max(1rem, var(--sal, 0px))' }}>
-          <div className="flex h-16 sm:h-20 items-center justify-between">
+        <div className="container mx-auto px-3 sm:px-4" style={{ paddingRight: 'max(0.75rem, var(--sar, 0px))', paddingLeft: 'max(0.75rem, var(--sal, 0px))' }}>
+          <div className="flex h-16 sm:h-20 items-center justify-between gap-2">
             <NavLink
               href={user ? '/dashboard' : '/'}
-              className="flex items-center gap-3 text-2xl font-black uppercase text-gray-900 dark:text-white hover:text-gold dark:hover:text-gold transition-colors focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-900 rounded-md px-2 py-1 min-w-0 shrink"
+              className="flex items-center gap-1.5 sm:gap-2.5 font-black uppercase text-gray-900 dark:text-white hover:text-gold dark:hover:text-gold transition-colors focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-900 rounded-md px-1 sm:px-1.5 py-1 shrink-0 whitespace-nowrap"
               onClick={closeMenu}
             >
-              <div className="relative w-10 h-10 sm:w-14 sm:h-14 shrink-0">
+              <div className="relative w-8 h-8 sm:w-11 sm:h-11 xl:w-12 xl:h-12 shrink-0">
                 <Image
                   src="/assets/LogoBlanco.png"
                   alt="Logo"
@@ -286,7 +286,7 @@ export default function SiteHeader() {
                   className="object-contain"
                 />
               </div>
-              <span className="text-base sm:text-2xl truncate hidden min-[350px]:block">
+              <span className="text-sm sm:text-lg lg:text-xl xl:text-2xl tracking-tight whitespace-nowrap hidden min-[340px]:inline">
                 {siteConfig.name}
               </span>
             </NavLink>
@@ -294,15 +294,15 @@ export default function SiteHeader() {
             <nav
               role="navigation"
               aria-label="Main navigation"
-              className="hidden md:flex md:items-center md:space-x-2 auth-dependent"
+              className="hidden md:flex md:items-center md:gap-1.5 xl:gap-2 auth-dependent min-w-0"
             >
-              <ul className="flex items-center space-x-1 lg:space-x-2">
+              <ul className="flex items-center gap-0.5 lg:gap-1 xl:gap-1.5">
                 {navigationLinks.map(link => (
                   <li key={link.href} className="relative">
                     <NavLink
                       href={link.href}
                       className={cn(
-                        'block px-2.5 lg:px-4 py-2 rounded-md font-bold uppercase text-sm whitespace-nowrap transition-all duration-200',
+                        'block px-2 lg:px-2.5 xl:px-3.5 py-2 rounded-md font-bold uppercase text-xs xl:text-sm whitespace-nowrap transition-all duration-200',
                         'focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-900',
                         'data-[current=page]:bg-gold data-[current=page]:text-black data-[current=page]:dark:text-black',
                         'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gold dark:hover:text-gold'
@@ -315,11 +315,11 @@ export default function SiteHeader() {
                 ))}
               </ul>
               {!loading && user ? (
-                <div className="ml-4 flex items-center gap-2">
+                <div className="ml-2 xl:ml-3 flex items-center gap-1.5 xl:gap-2 shrink-0">
                   {!profile?.is_pro && (
                     <Link
                       href="/pro"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider text-white transition-all hover:scale-105 hover:shadow-lg"
+                      className="inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider text-white transition-all hover:scale-105 hover:shadow-lg whitespace-nowrap"
                       style={{
                         background: 'linear-gradient(135deg, #FFC000, #F59E0B)',
                         boxShadow: '0 2px 8px rgba(255,192,0,0.3)',
@@ -338,13 +338,13 @@ export default function SiteHeader() {
               )}
             </nav>
 
-            <div className="flex items-center gap-1 min-[350px]:gap-2 md:hidden auth-dependent shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 md:hidden auth-dependent shrink-0">
               {i18nEnabled && <LanguageSelector />}
               {!hasMounted || loading ? (
                 /* Invisible spacer — match the actual width of bell + avatar to prevent layout shift */
-                <div className="flex items-center gap-1 min-[350px]:gap-2">
-                  <div className="w-10 h-10" />
-                  <div className="w-10 h-10" />
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10" />
+                  <div className="w-9 h-9 sm:w-10 sm:h-10" />
                 </div>
               ) : (
                 user ? (

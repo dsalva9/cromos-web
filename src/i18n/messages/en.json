@@ -620,6 +620,7 @@
       "emptyDesc": "Explore available collections and add the ones you want to follow",
       "progress": "Progress",
       "stickersCount": "{completed} / {total} stickers",
+      "cardsCount": "{completed} / {total} cards",
       "manage": "View album",
       "marketplace": {
         "missing": "{count} missing in marketplace"
@@ -3196,8 +3197,11 @@
     "skipCta": "Skip and view all",
     "entering": "Entering...",
     "stats": {
+      "collectionsSingular": "1 collection",
       "collections": "{count} collections",
-      "matchDuplicates": "{count} Match dupes",
+      "matchDuplicatesSingular": "1 dup in Match",
+      "matchDuplicates": "{count} dups in Match",
+      "adsSingular": "1 listing",
       "ads": "{count} listings"
     },
     "items": {

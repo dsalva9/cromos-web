@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { redirect } from 'next/navigation';
+import { isTemplateCategory, type TemplateCategory } from '@/types/v1.6.0';
 
 export interface TemplateCopy {
     copy_id: string;
@@ -15,6 +15,21 @@ export interface TemplateCopy {
     completed_slots: number;
     total_slots: number;
     completion_percentage: number;
+    is_featured?: boolean;
+    category?: TemplateCategory | null;
+}
+
+interface RawTemplateCopyRow {
+    copy_id: string | number;
+    template_id: string | number;
+    title: string;
+    image_url?: string | null;
+    is_active: boolean;
+    copied_at: string;
+    original_author_nickname: string;
+    original_author_id: string;
+    completed_slots?: number | null;
+    total_slots?: number | null;
 }
 
 export async function getMyTemplateCopies() {
@@ -63,21 +78,66 @@ export async function getMyTemplateCopies() {
         }
 
         // Process data to calculate percentage (same logic as client)
-        const processedCopies = (data || []).map((copy: any) => {
+        const processedCopies: TemplateCopy[] = ((data || []) as RawTemplateCopyRow[]).map((copy) => {
             const completed = copy.completed_slots || 0;
             const total = copy.total_slots || 0;
             const completionPercentage =
                 total > 0 ? Math.round((completed / total) * 100) : 0;
 
             return {
-                ...copy,
+                copy_id: String(copy.copy_id),
+                template_id: String(copy.template_id),
+                title: copy.title,
+                image_url: copy.image_url ?? undefined,
+                is_active: copy.is_active,
+                copied_at: copy.copied_at,
+                original_author_nickname: copy.original_author_nickname,
+                original_author_id: copy.original_author_id,
                 completed_slots: completed,
                 total_slots: total,
                 completion_percentage: completionPercentage,
             };
         });
 
-        return processedCopies as TemplateCopy[];
+        // Lightly enrich copies with official flag & world category so /mis-plantillas
+        // hides author names on official templates and displays "cartas" for Pokémon/TCG.
+        const templateIds = Array.from(
+            new Set(
+                processedCopies
+                    .map((copy) => Number(copy.template_id))
+                    .filter((id) => Number.isFinite(id) && id > 0)
+            )
+        );
+
+        if (templateIds.length > 0) {
+            const { data: templateMetaRows } = await supabase
+                .from('collection_templates')
+                .select('id, is_featured, category')
+                .in('id', templateIds);
+
+            if (templateMetaRows && templateMetaRows.length > 0) {
+                const metaById = new Map<
+                    number,
+                    { is_featured: boolean; category: TemplateCategory | null }
+                >();
+                for (const row of templateMetaRows) {
+                    metaById.set(Number(row.id), {
+                        is_featured: Boolean(row.is_featured),
+                        category: isTemplateCategory(row.category) ? row.category : null,
+                    });
+                }
+
+                for (const copy of processedCopies) {
+                    const meta = metaById.get(Number(copy.template_id));
+                    if (meta) {
+                        copy.is_featured = meta.is_featured;
+                        copy.category = meta.category;
+                    }
+                }
+            }
+        }
+
+        return processedCopies;
     } catch (error) {
         logger.error('Exception fetching my template copies:', error);
         return [];

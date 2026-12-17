@@ -96,9 +96,9 @@ export function AlbumShowcaseCard({
   )}`;
 
   const primaryGoldBtnClass =
-    'w-full h-10 px-2.5 sm:px-3 bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-bold text-xs sm:text-[13px] rounded-xl shadow-xs transition-all';
+    'w-full h-10 px-2 sm:px-3 has-[>svg]:px-2 sm:has-[>svg]:px-3 gap-1 sm:gap-1.5 bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-bold normal-case tracking-tight text-[11px] sm:text-xs md:text-sm whitespace-nowrap rounded-xl shadow-xs transition-all';
   const secondaryOutlineBtnClass =
-    'w-full h-10 px-2.5 sm:px-3 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-2 border-gray-900/20 dark:border-gray-600 hover:border-gray-900 dark:hover:border-gray-400 font-semibold text-xs sm:text-[13px] rounded-xl transition-all';
+    'w-full h-10 px-2 sm:px-3 has-[>svg]:px-2 sm:has-[>svg]:px-3 gap-1 sm:gap-1.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-2 border-gray-900/20 dark:border-gray-600 hover:border-gray-900 dark:hover:border-gray-400 font-semibold normal-case tracking-tight text-[11px] sm:text-xs md:text-sm whitespace-nowrap rounded-xl transition-all';
 
   return (
     <ModernCard
@@ -237,12 +237,12 @@ export function AlbumShowcaseCard({
 
         {/* State-Aware 2-Button Footer (hidden on compact home showcase cards) */}
         {!compact && (
-          <div className="grid grid-cols-2 gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-auto pt-3 border-t border-gray-100 dark:border-gray-800">
             {adsCount > 0 ? (
               <>
                 <Button asChild size="sm" className={primaryGoldBtnClass}>
                   <Link href={exploreMarketplaceHref}>
-                    <span className="truncate tabular-nums">
+                    <span className="tabular-nums">
                       {t('card.viewAds', { count: adsCount })}
                     </span>
                   </Link>
@@ -254,7 +254,7 @@ export function AlbumShowcaseCard({
                   className={secondaryOutlineBtnClass}
                 >
                   <Link href={signupTemplateHref}>
-                    <span className="truncate">{t('card.useTemplateShort')}</span>
+                    <span>{t('card.useTemplateShort')}</span>
                   </Link>
                 </Button>
               </>
@@ -262,7 +262,7 @@ export function AlbumShowcaseCard({
               <>
                 <Button asChild size="sm" className={primaryGoldBtnClass}>
                   <Link href={signupTemplateHref}>
-                    <span className="truncate">{t('card.useForMatch')}</span>
+                    <span>{t('card.useForMatch')}</span>
                   </Link>
                 </Button>
                 <Button
@@ -272,8 +272,8 @@ export function AlbumShowcaseCard({
                   className={secondaryOutlineBtnClass}
                 >
                   <Link href={alertSignupHref}>
-                    <BellPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{t('card.createAlert')}</span>
+                    <BellPlus className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t('card.createAlert')}</span>
                   </Link>
                 </Button>
               </>
@@ -281,7 +281,7 @@ export function AlbumShowcaseCard({
               <>
                 <Button asChild size="sm" className={primaryGoldBtnClass}>
                   <Link href={signupTemplateHref}>
-                    <span className="truncate">{t('card.startCollection')}</span>
+                    <span>{t('card.startCollection')}</span>
                   </Link>
                 </Button>
                 <Button
@@ -291,8 +291,8 @@ export function AlbumShowcaseCard({
                   className={secondaryOutlineBtnClass}
                 >
                   <Link href={alertSignupHref}>
-                    <BellPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{t('card.createAlert')}</span>
+                    <BellPlus className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t('card.createAlert')}</span>
                   </Link>
                 </Button>
               </>
