@@ -205,7 +205,8 @@
         "near": "Near",
         "recent": "Recent",
         "distance": "Distance",
-        "loadMore": "Load More Listings"
+        "loadMore": "Load More Listings",
+        "myAlerts": "My alerts"
       },
       "search": {
         "placeholder": "Search by name, collection..."
@@ -425,6 +426,10 @@
       "deletedBanner": "This account has been deleted. The chat remains accessible in read-only mode.",
       "cannotSendToSuspendedUser": "You cannot send messages because this user is suspended",
       "cannotSendToDeletedUser": "You cannot send messages because this account has been deleted"
+    },
+    "templateFilter": {
+      "label": "Collection",
+      "clear": "Clear collection filter"
     }
   },
   "chats": {
@@ -548,7 +553,8 @@
       "communityTab": "Community",
       "allTab": "All",
       "officialHelperBanner": "Official templates managed by CambioCromos · Verified standard for automatic Matches",
-      "communityHelperBanner": "Community-created collections · Automatic Matches only connect users who share the exact same template"
+      "communityHelperBanner": "Community-created collections · Automatic Matches only connect users who share the exact same template",
+      "sortActive": "Most active"
     },
     "categories": {
       "label": "Filter by category",
@@ -583,7 +589,28 @@
       "success": "Template copied! Redirecting...",
       "error": "Error copying template",
       "edit": "Edit",
-      "viewAlbum": "View Album"
+      "viewAlbum": "View Album",
+      "community": "Community",
+      "inYourAlbum": "In your album",
+      "inYourAlbumPct": "In your album · {pct}%",
+      "newCollection": "New collection",
+      "cards": "cards",
+      "collectorsLabel": "collectors",
+      "noAdsYet": "No listings yet",
+      "adsCountSingular": "1 listing",
+      "adsCountPlural": "{count} listings",
+      "repesCountSingular": "1 dupe",
+      "repesCountPlural": "{count} dupes",
+      "marketplaceSublabel": "Marketplace",
+      "matchSublabel": "In Match",
+      "viewAds": "View ads ({count})",
+      "viewMyAlbum": "View my album",
+      "useTemplateShort": "Use template",
+      "viewInMatch": "View in Match",
+      "useForMatch": "Use for Match",
+      "startCollection": "Start collection",
+      "createAlert": "Create alert",
+      "matchCopySuccess": "Template added! Mark your missing and duplicate items to activate Match."
     },
     "myTemplates": {
       "title": "My Albums",
@@ -734,11 +761,13 @@
     },
     "index": {
       "title": "Collections",
-      "subtitle": "Explore community collections and find your next album",
+      "subtitle": "Explore collections by world, browse active listings, and find duplicates ready for Match",
       "buttons": {
         "myCollections": "My Collections",
         "create": "Create Collection",
-        "loadMore": "Load more"
+        "loadMore": "Load more",
+        "myCreations": "My creations",
+        "changeWorld": "Change world"
       },
       "tip": {
         "title": "Discover collections",
@@ -752,6 +781,10 @@
         "searchDescription": "Try searching with different terms",
         "quietDescription": "No collections published yet",
         "action": "Create first collection"
+      },
+      "liquidityTip": {
+        "title": "Marketplace vs. Match",
+        "description": "Marketplace shows listings published today · Match counts duplicates from other collectors ready for automatic matching."
       }
     },
     "myCreated": {
@@ -817,7 +850,9 @@
         "privateRecommendedDesc": "Ideal for tracking your personal collection or custom checklists. Only you can view and edit it.",
         "publicCommunityTitle": "Community Template (Public)",
         "publicCommunityDesc": "Visible to the entire community so other collectors can copy and use it.",
-        "publicMatchWarning": "Matches notice: automatic Matches only pair users tracking the exact same template. If an Official Template already exists for this collection, use it to get the most trades."
+        "publicMatchWarning": "Matches notice: automatic Matches only pair users tracking the exact same template. If an Official Template already exists for this collection, use it to get the most trades.",
+        "categoryLabel": "Category / World",
+        "categoryHelp": "Choose the world where your collection will appear in the catalog"
       },
       "pagesForm": {
         "addNewPage": "Add new page",
@@ -987,7 +1022,13 @@
       "officialBannerDesc": "This is the official checklist verified and maintained for the community. Use it to maximize your automatic Matches with other collectors.",
       "communityBannerTitle": "Community Template",
       "communityBannerDesc": "This is a community-created variant. Keep in mind that automatic Matches only pair users who follow the exact same template.",
-      "adminEditBtn": "Edit (Admin)"
+      "adminEditBtn": "Edit (Admin)",
+      "viewMarketplaceAds": "View listings on Marketplace",
+      "totalPagesLabel": "Total pages:",
+      "totalStickersLabel": "Total stickers:",
+      "totalCardsLabel": "Total cards:",
+      "fewRatingsTitle": "Not enough ratings yet",
+      "fewRatingsDesc": "The average score appears once there are at least 3 ratings. Share yours!"
     },
     "bulkImport": {
       "title": "Bulk import or add stickers",
@@ -1047,6 +1088,11 @@
       "inMarketplaceShort": "For sale",
       "usersWithDupeShort": "With dupe",
       "previewBadge": "Preview · Read-only"
+    },
+    "mobileToggle": {
+      "ariaLabel": "Switch between explore collections and my albums",
+      "explore": "Explore",
+      "myAlbums": "My albums"
     }
   },
   "albumes": {
@@ -1088,7 +1134,8 @@
       "searchPlaceholder": "Search albums...",
       "sortRecent": "Recent",
       "sortPopular": "Popular",
-      "sortRating": "Top rated"
+      "sortRating": "Top rated",
+      "sortActive": "Most active"
     },
     "empty": {
       "title": "No albums found",
@@ -1586,7 +1633,8 @@
     "completeProfile": "Complete your profile to access this section",
     "enter": "Enter",
     "blog": "Blog",
-    "alerts": "Alerts"
+    "alerts": "Alerts",
+    "collections": "Collections"
   },
   "footer": {
     "terms": "Terms",
@@ -1605,8 +1653,8 @@
   },
   "home": {
     "meta": {
-      "title": "CambioCromos — Trade Sports Stickers & Cards",
-      "description": "CambioCromos is the free platform to collect, manage your albums, and trade sports stickers with other collectors like you."
+      "title": "CambioCromos — Trade Stickers & Trading Cards",
+      "description": "CambioCromos is the free platform to collect, manage your albums, and trade stickers and trading cards with other collectors like you."
     }
   },
   "landing": {
@@ -2237,7 +2285,8 @@
     "logoutSuccess": "Successfully logged out",
     "logoutError": "Error logging out",
     "favorites": "Favorites",
-    "incompleteProfile": "You need to complete your profile to start trading stickers!"
+    "incompleteProfile": "You need to complete your profile to start trading stickers!",
+    "myAlerts": "My Alerts"
   },
   "destacaModal": {
     "title": "Boost Your Listing!",
@@ -2337,7 +2386,20 @@
     "cancel": "Cancel",
     "termsTitle": "Terms of Use - Sticker Publication",
     "termsBody": "Remember that the images, descriptions, or names you upload must be yours or you must have the necessary rights to use them. Cambiocromos.com does not publish content for you, it only offers you the space to share it with other collectors. The user is solely responsible for the content they publish. If you upload images that infringe copyright, trademarks, or any legal rules, we may remove them and suspend your account. Cambiocromos.com does not own the stickers nor acts as an intermediary in sales or exchanges; it only connects users. By continuing, you declare that you have the right to publish the content and accept our Content Policy.",
-    "termsClose": "Close"
+    "termsClose": "Close",
+    "collectionPicker": {
+      "inYourAlbum": "In your album",
+      "official": "Official",
+      "clearInput": "Clear collection",
+      "browseTooltip": "Browse suggested collections",
+      "linkedLabel": "Linked to",
+      "myAlbumsGroup": "My albums",
+      "catalogGroup": "Suggested collections",
+      "noCatalogMatch": "We didn't find \"{query}\" in the catalog — you can still use it as free text.",
+      "emptyCatalog": "Type any collection name",
+      "useFreeText": "Use \"{query}\" without linking",
+      "freeTextHint": "Optional: pick a suggestion or type any collection"
+    }
   },
   "badges": {
     "title": "Badges",
@@ -2398,7 +2460,8 @@
     "goToChat": "Go to chat",
     "confirmTransaction": "Confirm transaction",
     "viewRating": "View rating",
-    "viewDetails": "View details"
+    "viewDetails": "View details",
+    "manageAlerts": "Manage alerts"
   },
   "pwa": {
     "installPrompt": "?? For a better experience, install the CambioCromos app!",
@@ -2614,7 +2677,13 @@
     "blog": "Blog",
     "favorites": "Favorites",
     "advertise": "Advertise",
-    "alerts": "Alerts"
+    "alerts": "Alerts",
+    "marketShort": "Market",
+    "chats": "Chats",
+    "matches": "Matches",
+    "myAlbums": "My Albums",
+    "chooseWorld": "Choose my world",
+    "scanQr": "Scan QR"
   },
   "notificationsDropdown": {
     "title": "Notifications",
@@ -2774,7 +2843,7 @@
   "blog": {
     "metadata": {
       "title": "Blog",
-      "description": "Articles, tips, and news about the world of sports sticker collecting."
+      "description": "Articles, tips, and news about the world of sticker and trading card collecting."
     },
     "index": {
       "title": "Blog",
@@ -3108,5 +3177,50 @@
     "updateError": "Error updating alert",
     "deleteError": "Error deleting alert",
     "toggleError": "Error changing alert status"
+  },
+  "promoModal": {
+    "notNow": "Not now",
+    "skip": "Skip",
+    "closeHint": "Click outside or press ✕ to close",
+    "closeAriaLabel": "Close announcement"
+  },
+  "worlds": {
+    "badge": "Collection worlds",
+    "onboardingBadge": "Profile ready! Final step",
+    "title": "What are you collecting today?",
+    "subtitle": "Pick your main world to jump straight into its collections, Marketplace listings, and Match duplicates. You can switch anytime.",
+    "gridAriaLabel": "Choose your collection world",
+    "selectedBadge": "Selected",
+    "enterWorldCta": "Enter {world}",
+    "selectPrompt": "Pick a world above",
+    "skipCta": "Skip and view all",
+    "entering": "Entering...",
+    "stats": {
+      "collections": "{count} collections",
+      "matchDuplicates": "{count} Match dupes",
+      "ads": "{count} listings"
+    },
+    "items": {
+      "football": {
+        "title": "Football",
+        "subtitle": "LaLiga, Megacracks, Adrenalyn XL, World Cup 2026"
+      },
+      "pokemon": {
+        "title": "Pokémon",
+        "subtitle": "151, Prismatic Evolutions, 30th Anniversary & TCG sets"
+      },
+      "kiosco": {
+        "title": "Kiosk & Pop",
+        "subtitle": "Minecraft, Dragon Ball, SuperThings, movies & TV"
+      },
+      "tcg": {
+        "title": "Other TCG",
+        "subtitle": "One Piece Card Game, Magic: The Gathering, Lorcana"
+      },
+      "sports": {
+        "title": "Other Sports",
+        "subtitle": "NBA, Formula 1, EuroLeague, tennis & motorsport"
+      }
+    }
   }
 }

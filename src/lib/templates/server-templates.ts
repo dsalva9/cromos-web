@@ -7,6 +7,10 @@ import type {
     ItemFieldDefinition,
     TemplateCategory,
 } from '@/types/v1.6.0';
+import type {
+    TemplateLiquidityMetrics,
+    TemplateSortOption,
+} from '@/types/templates';
 export {
     TEMPLATE_CATEGORIES,
     isTemplateCategory,
@@ -21,7 +25,7 @@ export interface PublicTemplateCounts {
     total: number;
 }
 
-export interface Template {
+export interface Template extends TemplateLiquidityMetrics {
     id: number;
     author_id: string;
     author_nickname: string;
@@ -43,7 +47,7 @@ export interface Template {
 
 export interface GetTemplatesParams {
     search?: string;
-    sortBy?: 'recent' | 'rating' | 'popular';
+    sortBy?: TemplateSortOption;
     limit?: number;
     offset?: number;
     countryCode?: string | null;

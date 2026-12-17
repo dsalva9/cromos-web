@@ -218,6 +218,7 @@ export function useListings({
         ...(hasTemplateFilter ? { p_template_ids: currentTemplateIds } : {}),
       };
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase.rpc as any)(
         'list_trade_listings_with_collection_filter',
         rpcParams

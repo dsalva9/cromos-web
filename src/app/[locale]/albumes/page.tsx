@@ -85,7 +85,7 @@ export default async function AlbumesPage({ params, searchParams }: Props) {
   const [initialTemplates, initialCounts] = await Promise.all([
     getPublicTemplates({
       limit: 18,
-      sortBy: initialSortBy as 'recent' | 'rating' | 'popular',
+      sortBy: initialSortBy,
       search: initialSearch,
       isFeatured: isFeaturedFilter,
       category: initialCategory,

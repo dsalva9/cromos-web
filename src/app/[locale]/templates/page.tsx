@@ -98,7 +98,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
   const [initialTemplates, initialCounts] = await Promise.all([
     getPublicTemplates({
       limit: 12,
-      sortBy: initialSortBy as 'recent' | 'rating' | 'popular',
+      sortBy: initialSortBy,
       search: initialSearch,
       isFeatured: isFeaturedFilter,
       category: initialCategory,

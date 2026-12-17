@@ -1,4 +1,5 @@
 'use client';
+/* eslint-disable @next/next/no-html-link-for-pages -- Intentional hard navigation via window.location.href workaround for Next.js 16 authenticated transitions */
 
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -6,7 +7,6 @@ import { Store, Library, LayoutGrid, Compass, MessageCircle, ArrowLeftRight, Hea
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useSupabaseClient, useUser } from '@/components/providers/SupabaseProvider';
-import { useRouter } from '@/hooks/use-router';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { useHaptic } from '@/hooks/useHaptic';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
@@ -38,7 +38,6 @@ export function MobileBottomNav() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const supabase = useSupabaseClient();
-  const router = useRouter();
 
   /** Prefix a path with the current locale */
   const lp = (path: string) => `/${locale}${path}`;

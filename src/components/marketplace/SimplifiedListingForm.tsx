@@ -29,19 +29,17 @@ import { logger } from '@/lib/logger';
 import { useListingQuota } from '@/hooks/marketplace/useListingQuota';
 import { cn } from '@/lib/utils';
 
-// Simplified listing schema with is_group support (extends base marketplace schema)
-const baseSimplifiedListingSchema = z.object({
-  title: z.string(),
-  description: z.string().optional().or(z.literal('')),
-  image_url: z.string(),
-  collection_name: z.string().optional().or(z.literal('')),
-  is_group: z.boolean(),
-  listing_type: z.enum(['intercambio', 'venta', 'ambos']),
-  price: z.number().optional(),
-  terms_accepted: z.boolean(),
-});
-
-type SimplifiedListingFormData = z.infer<typeof baseSimplifiedListingSchema>;
+// Simplified listing form shape with is_group support
+interface SimplifiedListingFormData {
+  title: string;
+  description?: string;
+  image_url: string;
+  collection_name?: string;
+  is_group: boolean;
+  listing_type: 'intercambio' | 'venta' | 'ambos';
+  price?: number;
+  terms_accepted: boolean;
+}
 
 const getSimplifiedListingSchema = (t: (key: string) => string) => z.object({
   title: z.string().min(3, t('titleMin')).max(100, t('titleMax')).refine(
@@ -190,7 +188,10 @@ export function SimplifiedListingForm({
 
   const t = useTranslations('validations');
   const tCreate = useTranslations('createListing');
-  const schema = useMemo(() => getSimplifiedListingSchema(t as any), [t]);
+  const schema = useMemo(
+    () => getSimplifiedListingSchema((key) => t(key as Parameters<typeof t>[0])),
+    [t]
+  );
 
   const {
     register,
@@ -206,8 +207,8 @@ export function SimplifiedListingForm({
       image_url: initialData?.image_url || '',
       collection_name: initialData?.collection_name || '',
       is_group: initialData?.is_group || false,
-      listing_type: (initialData as any)?.listing_type || 'intercambio',
-      price: (initialData as any)?.price || undefined,
+      listing_type: initialData?.listing_type || 'intercambio',
+      price: initialData?.price || undefined,
       terms_accepted: false,
     },
     mode: 'onChange',

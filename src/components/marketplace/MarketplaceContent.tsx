@@ -27,6 +27,7 @@ import { InstallAppBanner } from '@/components/pwa/InstallAppBanner';
 import { AndroidInstallFullscreenModal } from '@/components/pwa/AndroidInstallFullscreenModal';
 import { useTranslations } from 'next-intl';
 import { useInterstitialAd } from '@/components/ads/InterstitialAdProvider';
+import { logger } from '@/lib/logger';
 
 interface MarketplaceContentProps {
     initialListings: Listing[];
@@ -112,18 +113,19 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                 }
             }
         } catch (e) {
-            console.error('Error parsing referrer:', e);
+            logger.error('Error parsing referrer:', e);
         }
 
         const navigationEntries = performance.getEntriesByType('navigation');
         const isBackForward = navigationEntries.length > 0 && 
             (navigationEntries[0] as PerformanceNavigationTiming).type === 'back_forward';
 
+        const initialUrlParams = new URLSearchParams(window.location.search);
         const hasUrlParams = Boolean(
-            searchParams.get('search') ||
-            searchParams.get('collection') ||
-            searchParams.get('slot_id') ||
-            searchParams.get('template_id')
+            initialUrlParams.get('search') ||
+            initialUrlParams.get('collection') ||
+            initialUrlParams.get('slot_id') ||
+            initialUrlParams.get('template_id')
         );
 
         if ((isComingFromSubpage || isBackForward) && !hasUrlParams) {
@@ -139,7 +141,7 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                 try {
                     setSelectedCollectionIds(JSON.parse(savedCollections));
                 } catch (e) {
-                    console.error('Error parsing saved collections:', e);
+                    logger.error('Error parsing saved collections:', e);
                 }
             }
 
@@ -147,7 +149,9 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
             if (savedShowFilters !== null) setShowFilters(savedShowFilters === 'true');
 
             const savedTypeFilter = sessionStorage.getItem('marketplace_listingTypeFilter');
-            if (savedTypeFilter !== null) setListingTypeFilter(savedTypeFilter as any);
+            if (savedTypeFilter === 'all' || savedTypeFilter === 'cromo' || savedTypeFilter === 'pack') {
+                setListingTypeFilter(savedTypeFilter);
+            }
 
             const savedMaxAge = sessionStorage.getItem('marketplace_maxAgeDays');
             if (savedMaxAge !== null) setMaxAgeDays(savedMaxAge === 'null' ? null : parseInt(savedMaxAge, 10));

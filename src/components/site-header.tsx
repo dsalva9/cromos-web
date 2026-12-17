@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils';
 import { UserAvatarDropdown } from '@/components/profile/UserAvatarDropdown';
 import { NotificationDropdown } from '@/components/notifications/NotificationDropdown';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
-import { useRouter } from '@/hooks/use-router';
 import { useLocale, useTranslations } from 'next-intl';
 import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
@@ -94,11 +93,9 @@ function MobileNotificationIcon() {
 
 export default function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const supabase = useSupabaseClient();
   const { user, loading, wasAuthed } = useUser();
   // isAdmin now comes from ProfileCompletionProvider - eliminates separate query
   const { isComplete, isAdmin, profile, loading: profileLoading } = useProfileCompletion();
-  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('header');
   const { enabled: i18nEnabled } = useFeatureFlag('i18n');

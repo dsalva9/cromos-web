@@ -17,7 +17,8 @@
     "completeProfile": "Completa tu perfil para acceder a esta sección",
     "enter": "Entrar",
     "blog": "Blog",
-    "alerts": "Alertas"
+    "alerts": "Alertas",
+    "collections": "Colecciones"
   },
   "footer": {
     "terms": "Términos",
@@ -234,7 +235,8 @@
         "near": "Cerca",
         "recent": "Reciente",
         "distance": "Distancia",
-        "loadMore": "Cargar Más Anuncios"
+        "loadMore": "Cargar Más Anuncios",
+        "myAlerts": "Mis alertas"
       },
       "search": {
         "placeholder": "Buscar por nombre, colección..."
@@ -454,6 +456,10 @@
       "deletedBanner": "Esta cuenta ha sido eliminada. El chat permanece accesible en modo solo lectura.",
       "cannotSendToSuspendedUser": "No puedes enviar mensajes porque este usuario está suspendido",
       "cannotSendToDeletedUser": "No puedes enviar mensajes porque esta cuenta ha sido eliminada"
+    },
+    "templateFilter": {
+      "label": "Colección",
+      "clear": "Quitar filtro de colección"
     }
   },
   "chats": {
@@ -577,7 +583,8 @@
       "communityTab": "Comunidad",
       "allTab": "Todas",
       "officialHelperBanner": "Plantillas oficiales gestionadas por CambioCromos · Estándar verificado para Matches automáticos",
-      "communityHelperBanner": "Colecciones creadas por la comunidad · Los Matches automáticos solo conectan a usuarios con la misma plantilla"
+      "communityHelperBanner": "Colecciones creadas por la comunidad · Los Matches automáticos solo conectan a usuarios con la misma plantilla",
+      "sortActive": "Más activas"
     },
     "categories": {
       "label": "Filtrar por categoría",
@@ -612,7 +619,28 @@
       "success": "¡Plantilla copiada! Redirigiendo...",
       "error": "Error al copiar la plantilla",
       "edit": "Editar",
-      "viewAlbum": "Ver Álbum"
+      "viewAlbum": "Ver Álbum",
+      "community": "Comunidad",
+      "inYourAlbum": "En tu álbum",
+      "inYourAlbumPct": "En tu álbum · {pct}%",
+      "newCollection": "Colección nueva",
+      "cards": "cartas",
+      "collectorsLabel": "coleccionistas",
+      "noAdsYet": "Sin anuncios aún",
+      "adsCountSingular": "1 anuncio",
+      "adsCountPlural": "{count} anuncios",
+      "repesCountSingular": "1 repe",
+      "repesCountPlural": "{count} repes",
+      "marketplaceSublabel": "Marketplace",
+      "matchSublabel": "En Match",
+      "viewAds": "Ver anuncios ({count})",
+      "viewMyAlbum": "Ver mi álbum",
+      "useTemplateShort": "Usar plantilla",
+      "viewInMatch": "Ver en Match",
+      "useForMatch": "Usar para Match",
+      "startCollection": "Empezar colección",
+      "createAlert": "Crear alerta",
+      "matchCopySuccess": "¡Plantilla añadida! Marca tus faltas y repetidos para activar Match."
     },
     "myTemplates": {
       "title": "Mis Álbumes",
@@ -763,11 +791,13 @@
     },
     "index": {
       "title": "Colecciones",
-      "subtitle": "Explora colecciones de la comunidad y encuentra tu próximo álbum",
+      "subtitle": "Explora colecciones por mundos, descubre anuncios activos y encuentra repetidos para Match",
       "buttons": {
         "myCollections": "Mis Colecciones",
         "create": "Crear Colección",
-        "loadMore": "Cargar más"
+        "loadMore": "Cargar más",
+        "myCreations": "Mis creaciones",
+        "changeWorld": "Cambiar mundo"
       },
       "tip": {
         "title": "Descubre colecciones",
@@ -781,6 +811,10 @@
         "searchDescription": "Intenta buscar con otros términos",
         "quietDescription": "Aún no hay colecciones publicadas",
         "action": "Crear primera colección"
+      },
+      "liquidityTip": {
+        "title": "Marketplace vs. Match",
+        "description": "Marketplace muestra anuncios publicados hoy · Match suma repetidos de otros coleccionistas listos para cruce automático."
       }
     },
     "myCreated": {
@@ -846,7 +880,9 @@
         "privateRecommendedDesc": "Ideal para llevar tu colección personal o checklists propios. Solo tú podrás verlo y editarlo.",
         "publicCommunityTitle": "Plantilla Comunitaria (Pública)",
         "publicCommunityDesc": "Visible para toda la comunidad para que otros coleccionistas puedan copiarla y usarla.",
-        "publicMatchWarning": "Aviso sobre Matches: los emparejamientos automáticos solo conectan a usuarios que usan exactamente la misma plantilla. Si ya existe una Plantilla Oficial de esta colección, úsala para conseguir más intercambios."
+        "publicMatchWarning": "Aviso sobre Matches: los emparejamientos automáticos solo conectan a usuarios que usan exactamente la misma plantilla. Si ya existe una Plantilla Oficial de esta colección, úsala para conseguir más intercambios.",
+        "categoryLabel": "Categoría / Mundo",
+        "categoryHelp": "Elige el mundo donde aparecerá tu colección en el catálogo"
       },
       "pagesForm": {
         "addNewPage": "Añadir nueva página",
@@ -1016,7 +1052,13 @@
       "officialBannerDesc": "Esta es la plantilla oficial verificada y mantenida para la comunidad. Úsala para conseguir el máximo número de Matches automáticos con otros coleccionistas.",
       "communityBannerTitle": "Plantilla de la Comunidad",
       "communityBannerDesc": "Esta es una variante creada por la comunidad. Ten en cuenta que los Matches automáticos solo emparejan a usuarios que siguen exactamente la misma plantilla.",
-      "adminEditBtn": "Editar (Admin)"
+      "adminEditBtn": "Editar (Admin)",
+      "viewMarketplaceAds": "Ver anuncios en Marketplace",
+      "totalPagesLabel": "Páginas totales:",
+      "totalStickersLabel": "Cromos totales:",
+      "totalCardsLabel": "Cartas totales:",
+      "fewRatingsTitle": "Aún hay pocas valoraciones",
+      "fewRatingsDesc": "La nota media se muestra a partir de 3 valoraciones. ¡Comparte tu opinión!"
     },
     "bulkImport": {
       "title": "Importar o añadir cromos en lote",
@@ -1076,6 +1118,11 @@
       "inMarketplaceShort": "En venta",
       "usersWithDupeShort": "Con repe",
       "previewBadge": "Vista previa · Solo lectura"
+    },
+    "mobileToggle": {
+      "ariaLabel": "Cambiar entre explorar colecciones y mis álbumes",
+      "explore": "Explorar",
+      "myAlbums": "Mis álbumes"
     }
   },
   "albumes": {
@@ -1117,7 +1164,8 @@
       "searchPlaceholder": "Buscar álbumes...",
       "sortRecent": "Recientes",
       "sortPopular": "Populares",
-      "sortRating": "Mejor valorados"
+      "sortRating": "Mejor valorados",
+      "sortActive": "Más activas"
     },
     "empty": {
       "title": "No se encontraron álbumes",
@@ -1605,8 +1653,8 @@
   },
   "home": {
     "meta": {
-      "title": "CambioCromos — Intercambia cromos deportivos",
-      "description": "CambioCromos es la plataforma gratuita para coleccionar, organizar tus álbumes e intercambiar cromos deportivos con otros coleccionistas."
+      "title": "CambioCromos — Intercambia cromos y cartas coleccionables",
+      "description": "CambioCromos es la plataforma gratuita para coleccionar, organizar tus álbumes e intercambiar cromos y cartas coleccionables con otros coleccionistas."
     }
   },
   "landing": {
@@ -2237,7 +2285,8 @@
     "logoutSuccess": "Sesión cerrada correctamente",
     "logoutError": "Error al cerrar sesión",
     "favorites": "Favoritos",
-    "incompleteProfile": "¡Necesitas completar tu perfil para empezar a cambiar cromos!"
+    "incompleteProfile": "¡Necesitas completar tu perfil para empezar a cambiar cromos!",
+    "myAlerts": "Mis Alertas"
   },
   "destacaModal": {
     "title": "¡Destaca tu Anuncio!",
@@ -2337,7 +2386,20 @@
     "cancel": "Cancelar",
     "termsTitle": "Términos de Uso - Publicación de Cromos",
     "termsBody": "Recuerda que las imágenes, descripciones o nombres que subas deben ser tuyos o contar con los derechos necesarios para usarlos. Cambiocromos.com no publica contenido por ti, solo te ofrece el espacio para compartirlo con otros coleccionistas. El usuario es el único responsable del contenido que publique. Si subes imágenes que infrinjan derechos de autor, marcas registradas o cualquier norma legal, podremos retirarlas y suspender tu cuenta. Cambiocromos.com no es propietaria de los cromos ni intermedia en las ventas o intercambios; solo pone en contacto a los usuarios. Al continuar, declaras que tienes derecho a publicar el contenido y aceptas nuestra Política de contenidos.",
-    "termsClose": "Cerrar"
+    "termsClose": "Cerrar",
+    "collectionPicker": {
+      "inYourAlbum": "En tu álbum",
+      "official": "Oficial",
+      "clearInput": "Limpiar colección",
+      "browseTooltip": "Explorar colecciones sugeridas",
+      "linkedLabel": "Vinculada a",
+      "myAlbumsGroup": "Mis álbumes",
+      "catalogGroup": "Colecciones sugeridas",
+      "noCatalogMatch": "No encontramos \"{query}\" en el catálogo — puedes usarla igualmente como texto libre.",
+      "emptyCatalog": "Escribe el nombre de cualquier colección",
+      "useFreeText": "Usar \"{query}\" sin vincular",
+      "freeTextHint": "Opcional: elige una sugerencia o escribe cualquier colección"
+    }
   },
   "badges": {
     "title": "Logros",
@@ -2398,7 +2460,8 @@
     "viewDetails": "Ver detalles",
     "new_one": "nueva",
     "new_other": "nuevas",
-    "andMore": "y {count} más..."
+    "andMore": "y {count} más...",
+    "manageAlerts": "Gestionar alertas"
   },
   "pwa": {
     "installPrompt": "📲 ¡Para una mejor experiencia, instala la app CambioCromos!",
@@ -2614,7 +2677,13 @@
     "blog": "Blog",
     "favorites": "Favoritos",
     "advertise": "Anúnciate",
-    "alerts": "Alertas"
+    "alerts": "Alertas",
+    "marketShort": "Market",
+    "chats": "Chats",
+    "matches": "Matches",
+    "myAlbums": "Mis Álbumes",
+    "chooseWorld": "Elegir mi mundo",
+    "scanQr": "Escanear QR"
   },
   "notificationsDropdown": {
     "title": "Notificaciones",
@@ -2774,7 +2843,7 @@
   "blog": {
     "metadata": {
       "title": "Blog",
-      "description": "Artículos, consejos y novedades sobre el mundo del coleccionismo de cromos deportivos."
+      "description": "Artículos, consejos y novedades sobre el mundo del coleccionismo de cromos y cartas."
     },
     "index": {
       "title": "Blog",
@@ -3108,5 +3177,50 @@
     "updateError": "Error al actualizar la alerta",
     "deleteError": "Error al eliminar la alerta",
     "toggleError": "Error al cambiar el estado de la alerta"
+  },
+  "promoModal": {
+    "notNow": "Ahora no",
+    "skip": "Saltar",
+    "closeHint": "Haz clic fuera o pulsa ✕ para cerrar",
+    "closeAriaLabel": "Cerrar novedades"
+  },
+  "worlds": {
+    "badge": "Mundos de colecciones",
+    "onboardingBadge": "¡Perfil listo! Paso final",
+    "title": "¿Qué coleccionas hoy?",
+    "subtitle": "Elige tu mundo principal para entrar directo a sus colecciones, anuncios del Marketplace y repetidos en Match. Podrás cambiar cuando quieras.",
+    "gridAriaLabel": "Elige tu mundo de colecciones",
+    "selectedBadge": "Seleccionado",
+    "enterWorldCta": "Entrar en {world}",
+    "selectPrompt": "Selecciona un mundo arriba",
+    "skipCta": "Saltar y ver todos",
+    "entering": "Entrando...",
+    "stats": {
+      "collections": "{count} colecciones",
+      "matchDuplicates": "{count} repes en Match",
+      "ads": "{count} anuncios"
+    },
+    "items": {
+      "football": {
+        "title": "Fútbol",
+        "subtitle": "LaLiga, Megacracks, Adrenalyn XL, Mundial 2026"
+      },
+      "pokemon": {
+        "title": "Pokémon",
+        "subtitle": "151, Evoluciones Prismáticas, 30.º Aniversario y expansiones JCC"
+      },
+      "kiosco": {
+        "title": "Kiosco y Pop",
+        "subtitle": "Minecraft, Dragon Ball, SuperThings, cine y series"
+      },
+      "tcg": {
+        "title": "Otros TCG",
+        "subtitle": "One Piece Card Game, Magic: The Gathering, Lorcana"
+      },
+      "sports": {
+        "title": "Otros Deportes",
+        "subtitle": "NBA, Fórmula 1, EuroLeague, tenis y motor"
+      }
+    }
   }
 }

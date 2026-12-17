@@ -33,7 +33,8 @@ export function useCreateListing() {
   const mutation = useMutation({
     mutationFn: async (data: CreateListingForm): Promise<string> => {
       // 1. Create the listing via RPC
-      const { data: result, error } = await supabase.rpc(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: result, error } = await (supabase.rpc as any)(
         'create_trade_listing',
         {
           p_title: data.title,
@@ -53,7 +54,7 @@ export function useCreateListing() {
           p_listing_type: data.listing_type || 'intercambio',
           p_price: data.price ?? null,
           p_template_id: data.template_id ?? null,
-        } as any
+        }
       );
 
       if (error) {
