@@ -3,10 +3,16 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AuthGuard from '@/components/AuthGuard';
-import { useUser, useSupabaseClient } from '@/components/providers/SupabaseProvider';
+import {
+  useUser,
+  useSupabaseClient,
+} from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
-import { AvatarPicker, AvatarSelection } from '@/components/profile/AvatarPicker';
+import {
+  AvatarPicker,
+  AvatarSelection,
+} from '@/components/profile/AvatarPicker';
 import { resolveAvatarUrl } from '@/lib/profile/resolveAvatarUrl';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,41 +26,23 @@ import { InstallAppModal } from '@/components/pwa/InstallAppModal';
 import { isWeb } from '@/lib/platform';
 import { getSupportMailtoUrl } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
-
-function resolveSafeDeepLink(raw: string | null): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  // Only allow safe internal relative paths (prevent open redirects)
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
-  const stripped = trimmed.replace(/^\/(es|en|pt)(?=\/|$)/, '') || '/';
-  if (
-    stripped === '/' ||
-    stripped === '/marketplace' ||
-    stripped.startsWith('/login') ||
-    stripped.startsWith('/signup') ||
-    stripped.startsWith('/register') ||
-    stripped.startsWith('/profile/completar')
-  ) {
-    return null;
-  }
-  return trimmed;
-}
+import { readSafeRedirectParam } from '@/lib/auth/safe-redirect';
 
 function CompleteProfileContent() {
   const { user } = useUser();
   const supabase = useSupabaseClient();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { profile, initialFetchDone, updateProfile, refresh, markComplete } = useProfileCompletion();
+  const { profile, initialFetchDone, updateProfile, refresh, markComplete } =
+    useProfileCompletion();
   const { enabled: multiCountryEnabled } = useFeatureFlag('multi_country');
   const t = useTranslations('profile.completar');
   const tErrors = useTranslations('auth.errors');
 
   const postCompletionUrl = useMemo(() => {
-    const deepLink =
-      resolveSafeDeepLink(searchParams.get('next')) ??
-      resolveSafeDeepLink(searchParams.get('returnUrl')) ??
-      resolveSafeDeepLink(searchParams.get('redirectTo'));
+    const deepLink = readSafeRedirectParam(searchParams, {
+      rejectMarketplace: true,
+    });
     return deepLink ?? '/elegir-mundo?onboarding=1';
   }, [searchParams]);
 
@@ -62,7 +50,10 @@ function CompleteProfileContent() {
   const [formPostcode, setFormPostcode] = useState('');
   const [formCountryCode, setFormCountryCode] = useState('ES');
   const [formAvatarPath, setFormAvatarPath] = useState<string | null>(null);
-  const [avatarBlob, setAvatarBlob] = useState<{ blob: Blob; fileName: string } | null>(null);
+  const [avatarBlob, setAvatarBlob] = useState<{
+    blob: Blob;
+    fileName: string;
+  } | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -134,7 +125,11 @@ function CompleteProfileContent() {
       return;
     }
 
-    if (trimmedNickname.toLowerCase() === 'sin nombre' || trimmedNickname.toLowerCase() === 'no name' || trimmedNickname.toLowerCase() === 'sem nome') {
+    if (
+      trimmedNickname.toLowerCase() === 'sin nombre' ||
+      trimmedNickname.toLowerCase() === 'no name' ||
+      trimmedNickname.toLowerCase() === 'sem nome'
+    ) {
       setErrorMessage(t('errors.invalidUsername1'));
       return;
     }
@@ -145,12 +140,19 @@ function CompleteProfileContent() {
     }
 
     if (!trimmedPostcode) {
-      setErrorMessage(t('errors.missingPostcode', { label: postcodeRule.label }));
+      setErrorMessage(
+        t('errors.missingPostcode', { label: postcodeRule.label })
+      );
       return;
     }
 
     if (!validatePostcode(trimmedPostcode, formCountryCode)) {
-      setErrorMessage(t('errors.invalidPostcode', { label: postcodeRule.label, placeholder: postcodeRule.placeholder }));
+      setErrorMessage(
+        t('errors.invalidPostcode', {
+          label: postcodeRule.label,
+          placeholder: postcodeRule.placeholder,
+        })
+      );
       return;
     }
 
@@ -199,18 +201,16 @@ function CompleteProfileContent() {
         finalAvatarPath = storagePath;
       }
 
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .upsert(
-          {
-            id: user.id,
-            nickname: trimmedNickname,
-            postcode: trimmedPostcode,
-            avatar_url: finalAvatarPath,
-            country_code: formCountryCode,
-          },
-          { onConflict: 'id' }
-        );
+      const { error: updateError } = await supabase.from('profiles').upsert(
+        {
+          id: user.id,
+          nickname: trimmedNickname,
+          postcode: trimmedPostcode,
+          avatar_url: finalAvatarPath,
+          country_code: formCountryCode,
+        },
+        { onConflict: 'id' }
+      );
 
       if (updateError) {
         if ('code' in updateError && updateError.code === '23505') {
@@ -234,7 +234,9 @@ function CompleteProfileContent() {
 
       // Non-blocking refresh — the optimistic updateProfile + markComplete
       // are sufficient; the DB re-fetch can settle after navigation.
-      refresh().catch(() => { /* swallow — data is already optimistic */ });
+      refresh().catch(() => {
+        /* swallow — data is already optimistic */
+      });
 
       toast.success(t('successMessage'));
 
@@ -249,7 +251,10 @@ function CompleteProfileContent() {
       let isValidationError = false;
       if (error && typeof error === 'object' && 'code' in error) {
         const dbError = error as { code: string; message?: string };
-        if (dbError.code === 'P0001' && dbError.message?.toLowerCase().includes('postcode')) {
+        if (
+          dbError.code === 'P0001' &&
+          dbError.message?.toLowerCase().includes('postcode')
+        ) {
           setErrorMessage(
             t('errors.invalidPostcode', {
               label: postcodeRule.label,
@@ -282,9 +287,7 @@ function CompleteProfileContent() {
             <h1 className="text-3xl md:text-4xl font-black text-gray-900">
               {t('title')}
             </h1>
-            <p className="text-gray-600 mt-2">
-              {t('subtitle')}
-            </p>
+            <p className="text-gray-600 mt-2">{t('subtitle')}</p>
           </header>
 
           {loadingProfile ? (
@@ -354,13 +357,15 @@ function CompleteProfileContent() {
                   }}
                   maxLength={postcodeRule.maxLength}
                   placeholder={postcodeRule.placeholder}
-                  inputMode={formCountryCode === 'AR' || formCountryCode === 'BR' ? 'text' : 'numeric'}
+                  inputMode={
+                    formCountryCode === 'AR' || formCountryCode === 'BR'
+                      ? 'text'
+                      : 'numeric'
+                  }
                   required
                   disabled={saving}
                 />
-                <p className="text-xs text-gray-600">
-                  {t('postcodeNote')}
-                </p>
+                <p className="text-xs text-gray-600">{t('postcodeNote')}</p>
               </div>
 
               {errorMessage && (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import Link from '@/components/ui/link';
 import Image from 'next/image';
@@ -53,6 +53,11 @@ export function PublicAlbumDetailContent({
   const tSpread = useTranslations('templates.albumSpread');
   const { template, pages } = data;
   const [linkCopied, setLinkCopied] = useState(false);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [template.image_url]);
 
   // Default to Page 1 so SSR immediately renders all tab titles + Page 1's sticker empty-space cards
   const [activePageId, setActivePageId] = useState<string>(() =>
@@ -162,7 +167,7 @@ export function PublicAlbumDetailContent({
             >
               <ModernCardContent className="p-0">
                 <div className="relative aspect-video bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-800 rounded-xl overflow-hidden">
-                  {template.image_url ? (
+                  {template.image_url && !imgError ? (
                     <Image
                       src={template.image_url}
                       alt={
@@ -174,6 +179,7 @@ export function PublicAlbumDetailContent({
                       className="object-contain"
                       sizes="(max-width: 1024px) 100vw, 66vw"
                       priority
+                      onError={() => setImgError(true)}
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">

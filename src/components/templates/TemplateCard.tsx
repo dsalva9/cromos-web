@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
@@ -82,7 +82,12 @@ export function TemplateCard({
   const router = useRouter();
   const { copyTemplate, loading } = useCopyTemplate();
   const [copied, setCopied] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const t = useTranslations('templates');
+
+  useEffect(() => {
+    setImgError(false);
+  }, [template.image_url]);
 
   const isGuestMode = publicMode || !user;
   const templateHref =
@@ -231,7 +236,7 @@ export function TemplateCard({
               type="button"
               variant="outline"
               size="sm"
-              onClick={(e) => handleCopy(e, false)}
+              onClick={e => handleCopy(e, false)}
               disabled={loading || copied}
               className={secondaryOutlineBtnClass}
             >
@@ -271,7 +276,7 @@ export function TemplateCard({
             <Button
               type="button"
               size="sm"
-              onClick={(e) => handleCopy(e, true)}
+              onClick={e => handleCopy(e, true)}
               disabled={loading || copied}
               className={primaryGoldBtnClass}
             >
@@ -323,7 +328,7 @@ export function TemplateCard({
           <Button
             type="button"
             size="sm"
-            onClick={(e) => handleCopy(e, false)}
+            onClick={e => handleCopy(e, false)}
             disabled={loading || copied}
             className={primaryGoldBtnClass}
           >
@@ -371,13 +376,14 @@ export function TemplateCard({
             aria-label={t('card.viewCollection', { title: template.title })}
             className="relative w-20 h-24 sm:w-24 sm:h-28 shrink-0 rounded-xl border border-amber-200/80 dark:border-gray-700 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-gray-800 dark:to-gray-900 overflow-hidden block"
           >
-            {template.image_url ? (
+            {template.image_url && !imgError ? (
               <Image
                 src={template.image_url}
                 alt={t('card.coverAlt', { title: template.title })}
                 fill
                 className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
                 sizes="(max-width: 640px) 80px, 96px"
+                onError={() => setImgError(true)}
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
@@ -394,7 +400,10 @@ export function TemplateCard({
                   title={t('card.officialTooltip')}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-[#FFC000] text-black border border-black/80"
                 >
-                  <ShieldCheck className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                  <ShieldCheck
+                    className="h-3 w-3 stroke-[2.5]"
+                    aria-hidden="true"
+                  />
                   {t('card.featured')}
                 </span>
               ) : (
@@ -405,7 +414,10 @@ export function TemplateCard({
 
               {userCopyId != null && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono tabular-nums">
-                  <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-3 w-3 shrink-0"
+                    aria-hidden="true"
+                  />
                   {userCompletionPct != null
                     ? t('card.inYourAlbumPct', { pct: userCompletionPct })
                     : t('card.inYourAlbum')}
@@ -540,7 +552,9 @@ export function TemplateCard({
           matchDuplicatesCount={matchRepesCount}
           marketplaceHref={marketplaceHref}
           matchHref={
-            !isGuestMode && userCopyId != null ? '/intercambios/buscar' : undefined
+            !isGuestMode && userCopyId != null
+              ? '/intercambios/buscar'
+              : undefined
           }
           className="mt-3"
         />

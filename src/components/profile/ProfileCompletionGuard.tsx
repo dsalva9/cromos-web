@@ -6,6 +6,7 @@ import { toast } from '@/lib/toast';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { useUser } from '@/components/providers/SupabaseProvider';
 import { logger } from '@/lib/logger';
+import { sanitizeRedirectPath } from '@/lib/auth/safe-redirect';
 
 const completionRoute = '/profile/completar';
 
@@ -34,7 +35,8 @@ interface ProfileCompletionGuardProps {
 export function ProfileCompletionGuard({
   children,
 }: ProfileCompletionGuardProps) {
-  const { isComplete, loading, profile, initialFetchDone } = useProfileCompletion();
+  const { isComplete, loading, profile, initialFetchDone } =
+    useProfileCompletion();
   const { user, loading: authLoading } = useUser();
   const pathname = usePathname();
   const hasWarnedRef = useRef(false);
@@ -52,7 +54,10 @@ export function ProfileCompletionGuard({
       pathname?.endsWith(completionRoute) ||
       pathname?.includes(`${completionRoute}/`);
     const isAuthFlow = pathname?.startsWith('/auth');
-    const isAuthPage = pathname?.endsWith('/login') || pathname?.endsWith('/signup') || pathname?.endsWith('/forgot-password');
+    const isAuthPage =
+      pathname?.endsWith('/login') ||
+      pathname?.endsWith('/signup') ||
+      pathname?.endsWith('/forgot-password');
     const isResetPassword = pathname?.endsWith('/profile/reset-password');
     return isOnCompletionRoute || isAuthFlow || isAuthPage || isResetPassword;
   }, [pathname]);
@@ -73,7 +78,8 @@ export function ProfileCompletionGuard({
 
     // Detect if user just navigated away from /profile/completar (i.e. just saved)
     const justLeftCompletionRoute =
-      previousPathname?.endsWith(completionRoute) && !pathname?.endsWith(completionRoute);
+      previousPathname?.endsWith(completionRoute) &&
+      !pathname?.endsWith(completionRoute);
 
     // Track state transitions to reset warning flag and stabilization counter
     if (previousCompleteRef.current === false && isComplete === true) {
@@ -97,7 +103,9 @@ export function ProfileCompletionGuard({
     // Don't redirect if user just navigated away from completion page
     // (they just saved — give the provider a moment to settle)
     if (justLeftCompletionRoute) {
-      logger.info('[ProfileCompletionGuard] Skipping redirect: just left completion route');
+      logger.info(
+        '[ProfileCompletionGuard] Skipping redirect: just left completion route'
+      );
       stableIncompleteCountRef.current = 0;
       return;
     }
@@ -106,7 +114,9 @@ export function ProfileCompletionGuard({
     stableIncompleteCountRef.current += 1;
 
     if (stableIncompleteCountRef.current >= STABLE_INCOMPLETE_THRESHOLD) {
-      logger.info('[ProfileCompletionGuard] Profile confirmed incomplete, redirecting');
+      logger.info(
+        '[ProfileCompletionGuard] Profile confirmed incomplete, redirecting'
+      );
       if (!hasWarnedRef.current) {
         hasWarnedRef.current = true;
         toast.info(
@@ -117,10 +127,26 @@ export function ProfileCompletionGuard({
       // Include locale prefix to avoid an extra middleware redirect hop.
       const localeMatch = pathname?.match(/^\/(es|en|pt)(?=\/|$)/);
       const localePrefix = localeMatch ? `/${localeMatch[1]}` : '';
-      window.location.href = `${localePrefix}${completionRoute}`;
+      const currentPath =
+        (pathname ?? '') +
+        (typeof window !== 'undefined' ? window.location.search : '');
+      const safeCurrent = sanitizeRedirectPath(currentPath);
+      const nextQuery = safeCurrent
+        ? `?next=${encodeURIComponent(safeCurrent)}`
+        : '';
+      window.location.href = `${localePrefix}${completionRoute}${nextQuery}`;
     }
     // router intentionally excluded — using window.location.href for redirect (Next.js 16 transition bug)
-  }, [authLoading, getIsExemptRoute, initialFetchDone, isComplete, loading, pathname, profile, user]);
+  }, [
+    authLoading,
+    getIsExemptRoute,
+    initialFetchDone,
+    isComplete,
+    loading,
+    pathname,
+    profile,
+    user,
+  ]);
 
   // Always render children — the useEffect above handles redirects.
   // Never return null here: unmounting the children tree corrupts the

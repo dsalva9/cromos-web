@@ -1,8 +1,8 @@
 'use client';
 
-
 import { siteConfig } from '@/config/site';
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -11,13 +11,22 @@ import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import Link from '@/components/ui/link';
 import Image from 'next/image';
 import { getSupportMailtoUrl } from '@/lib/utils';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { GoogleIcon } from '@/components/ui/google-icon';
 import { Capacitor } from '@capacitor/core';
 import { logger } from '@/lib/logger';
-import { mapSupabaseError, getTranslatedAuthError } from '@/lib/auth/auth-errors';
+import {
+  mapSupabaseError,
+  getTranslatedAuthError,
+} from '@/lib/auth/auth-errors';
+import {
+  buildAuthCallbackUrl,
+  readSafeRedirectParam,
+  savePendingAuthRedirect,
+  withLocalePrefix,
+} from '@/lib/auth/safe-redirect';
 
-export default function SignupPage() {
+function SignupPageContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -35,6 +44,20 @@ export default function SignupPage() {
   const tErrors = useTranslations('auth.errors');
   const termsErrorMessage = t('termsError');
   const supabase = useSupabaseClient();
+  const searchParams = useSearchParams();
+  const locale = useLocale();
+
+  const safeRedirect = useMemo(
+    () => readSafeRedirectParam(searchParams),
+    [searchParams]
+  );
+  const localizedNext = useMemo(
+    () => (safeRedirect ? withLocalePrefix(safeRedirect, locale) : null),
+    [safeRedirect, locale]
+  );
+  const loginHref = safeRedirect
+    ? `/login?redirect=${encodeURIComponent(safeRedirect)}`
+    : '/login';
 
   const MIN_PASSWORD_LENGTH = 6;
 
@@ -87,11 +110,15 @@ export default function SignupPage() {
 
     try {
       const trimmedEmail = email.trim();
+      savePendingAuthRedirect(localizedNext);
       const { data, error } = await supabase.auth.signUp({
         email: trimmedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: buildAuthCallbackUrl(
+            window.location.origin,
+            localizedNext
+          ),
           data: {
             marketing_consent: marketingConsent,
           },
@@ -120,10 +147,12 @@ export default function SignupPage() {
 
     try {
       const isNative = Capacitor.isNativePlatform();
-      const redirectTo = isNative
+      const callbackBase = isNative
         ? 'com.cambiocromos.app://auth/callback'
-        : `${window.location.origin}/auth/callback`;
+        : window.location.origin;
+      const redirectTo = buildAuthCallbackUrl(callbackBase, localizedNext);
 
+      savePendingAuthRedirect(localizedNext);
       logger.debug('Google signup redirect TO:', redirectTo);
 
       const { error } = await supabase.auth.signInWithOAuth({
@@ -154,11 +183,15 @@ export default function SignupPage() {
     setResending(true);
     setResendMessage(null);
     try {
+      savePendingAuthRedirect(localizedNext);
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email: email.trim(),
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: buildAuthCallbackUrl(
+            window.location.origin,
+            localizedNext
+          ),
         },
       });
 
@@ -201,8 +234,7 @@ export default function SignupPage() {
                 {t('successSubtitle')}
               </h2>
               <p className="text-gray-600 dark:text-gray-400 font-medium">
-                {t('successSent')}{' '}
-                <strong>{email}</strong>
+                {t('successSent')} <strong>{email}</strong>
               </p>
             </div>
 
@@ -211,7 +243,7 @@ export default function SignupPage() {
                 {t('successInstruction')}
               </p>
 
-              <Link href="/login">
+              <Link href={loginHref}>
                 <Button className="w-full bg-gold hover:bg-yellow-400 text-gray-900 font-black uppercase py-3 rounded-md shadow-xl border-2 border-black transition-all duration-200">
                   {t('successLogin')}
                 </Button>
@@ -309,7 +341,8 @@ export default function SignupPage() {
                 required
                 className="rounded-md bg-gray-50 dark:bg-gray-900 border-2 border-black text-gray-900 dark:text-white placeholder-gray-400 focus:border-gold focus:ring-gold"
               />
-            </div>            <div className="space-y-2">
+            </div>{' '}
+            <div className="space-y-2">
               <label
                 htmlFor="password"
                 className="text-sm font-bold uppercase text-gray-900 dark:text-white"
@@ -329,7 +362,6 @@ export default function SignupPage() {
                 {t('passwordHint')}
               </p>
             </div>
-
             <div className="space-y-2">
               <label
                 htmlFor="confirmPassword"
@@ -347,7 +379,6 @@ export default function SignupPage() {
                 className="rounded-md bg-gray-50 dark:bg-gray-900 border-2 border-black text-gray-900 dark:text-white placeholder-gray-400 focus:border-gold focus:ring-gold"
               />
             </div>
-
             <div className="space-y-3">
               <div className="rounded-md border-2 border-black bg-gray-50 dark:bg-gray-900 px-4 py-3">
                 <div className="flex items-start gap-3">
@@ -365,7 +396,10 @@ export default function SignupPage() {
                     >
                       {t('termsLabel')}
                     </label>
-                    <p id="terms-helper" className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                    <p
+                      id="terms-helper"
+                      className="mt-1 text-xs text-gray-600 dark:text-gray-400"
+                    >
                       {t('termsHelperPre')}{' '}
                       <Link
                         href="/legal/terms"
@@ -414,7 +448,6 @@ export default function SignupPage() {
                 </div>
               </div>
             </div>
-
             {error && (
               <div className="bg-[#E84D4D] border-2 border-black rounded-md p-4">
                 <p className="text-sm text-white font-bold">
@@ -433,7 +466,6 @@ export default function SignupPage() {
                 )}
               </div>
             )}
-
             <Button
               type="submit"
               className="w-full bg-gold hover:bg-yellow-400 text-gray-900 font-black uppercase py-3 rounded-md shadow-xl border-2 border-black transition-all duration-200"
@@ -448,7 +480,9 @@ export default function SignupPage() {
               <span className="w-full border-t-2 border-gray-200 dark:border-gray-700"></span>
             </div>
             <div className="relative flex justify-center text-sm uppercase">
-              <span className="bg-white dark:bg-gray-800 px-4 text-gray-500 font-bold text-xs">{t('or')}</span>
+              <span className="bg-white dark:bg-gray-800 px-4 text-gray-500 font-bold text-xs">
+                {t('or')}
+              </span>
             </div>
           </div>
 
@@ -468,7 +502,7 @@ export default function SignupPage() {
               <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">
                 {t('hasAccount')}{' '}
                 <Link
-                  href="/login"
+                  href={loginHref}
                   className="text-gold hover:text-yellow-400 font-bold hover:underline"
                 >
                   {t('loginLink')}
@@ -492,5 +526,12 @@ export default function SignupPage() {
   );
 }
 
-
-
+export default function SignupPage() {
+  return (
+    <Suspense
+      fallback={<div className="min-h-screen bg-gray-50 dark:bg-gray-900" />}
+    >
+      <SignupPageContent />
+    </Suspense>
+  );
+}

@@ -48,6 +48,7 @@ const META_DESCRIPTION_MAX_LENGTH = 165;
  */
 const DISPLAY_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   'liga-2026-27-este': 'Liga Este 2026-27',
+  'liga-este-2026-27': 'Liga Este 2026-27',
   'laliga-2025-26': 'LaLiga 2025-26',
   'adrenalyn-xl-25-26-63': 'Adrenalyn XL 25-26',
   'megacracks-2025-26': 'Megacracks 2025-26',
@@ -79,6 +80,7 @@ const CONTAINER_TYPE_OVERRIDES: Readonly<
  */
 const EDITORIAL_EXACT_OVERRIDES: Readonly<Record<string, string>> = {
   'liga-2026-27-este': 'Panini',
+  'liga-este-2026-27': 'Panini',
   'laliga-2025-26': 'Panini',
 };
 
@@ -201,7 +203,7 @@ export function resolveOfficialEditorial(
   }
   if (
     /\bliga[\s-]+(?:este|\d{4}-\d{2}[\s-]+este)\b/i.test(title) ||
-    /^liga-.*-este$/i.test(normalized) ||
+    /^liga-(?:este-.*|.*-este)$/i.test(normalized) ||
     /\b(adrenalyn|megacracks|skifidol)\b/i.test(title)
   ) {
     return 'Panini';

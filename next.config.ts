@@ -9,7 +9,10 @@ import withBundleAnalyzer from '@next/bundle-analyzer';
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 // Revision for service worker precache versioning
-const revision = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf-8' }).stdout?.trim() ?? crypto.randomUUID();
+const revision =
+  spawnSync('git', ['rev-parse', 'HEAD'], {
+    encoding: 'utf-8',
+  }).stdout?.trim() ?? crypto.randomUUID();
 
 const withSerwist = withSerwistInit({
   additionalPrecacheEntries: [{ url: '/~offline', revision }],
@@ -57,9 +60,12 @@ const nextConfig: NextConfig = {
   },
   // Compiler options
   compiler: {
-    removeConsole: process.env.NODE_ENV === 'production' ? {
-      exclude: ['error', 'warn'],
-    } : false,
+    removeConsole:
+      process.env.NODE_ENV === 'production'
+        ? {
+            exclude: ['error', 'warn'],
+          }
+        : false,
   },
   // Experimental features for better performance
   experimental: {
@@ -90,9 +96,21 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       // --- Legacy non-prefixed paths redirects ---
-      { source: '/marketplace', destination: '/es/marketplace', permanent: true },
-      { source: '/mis-plantillas', destination: '/es/mis-plantillas', permanent: true },
-      { source: '/mi-coleccion', destination: '/es/mi-coleccion', permanent: true },
+      {
+        source: '/marketplace',
+        destination: '/es/marketplace',
+        permanent: true,
+      },
+      {
+        source: '/mis-plantillas',
+        destination: '/es/mis-plantillas',
+        permanent: true,
+      },
+      {
+        source: '/mi-coleccion',
+        destination: '/es/mi-coleccion',
+        permanent: true,
+      },
       { source: '/templates', destination: '/es/templates', permanent: true },
       { source: '/login', destination: '/es/login', permanent: true },
       { source: '/signup', destination: '/es/signup', permanent: true },
@@ -101,10 +119,44 @@ const nextConfig: NextConfig = {
       { source: '/profile', destination: '/es/profile', permanent: true },
       { source: '/admin', destination: '/es/admin', permanent: true },
       { source: '/dashboard', destination: '/es/dashboard', permanent: true },
-      { source: '/marketplace/:path*', destination: '/es/marketplace/:path*', permanent: true },
+      {
+        source: '/marketplace/:path*',
+        destination: '/es/marketplace/:path*',
+        permanent: true,
+      },
       { source: '/albumes', destination: '/es/albumes', permanent: true },
-      { source: '/albumes/:path*', destination: '/es/albumes/:path*', permanent: true },
-      { source: '/templates/:path*', destination: '/es/templates/:path*', permanent: true },
+      // --- Canonical slug redirects (placed before /albumes/:path* for single-hop 308s) ---
+      {
+        source: '/:locale(es|en|pt)/albumes/liga-2026-27-este',
+        destination: '/:locale/albumes/liga-este-2026-27',
+        permanent: true,
+      },
+      {
+        source: '/albumes/liga-2026-27-este',
+        destination: '/es/albumes/liga-este-2026-27',
+        permanent: true,
+      },
+      {
+        source:
+          '/:locale(es|en|pt)/albumes/coleccion-liga-2026-27-ediciones-este-completa',
+        destination: '/:locale/albumes/liga-este-2026-27',
+        permanent: true,
+      },
+      {
+        source: '/albumes/coleccion-liga-2026-27-ediciones-este-completa',
+        destination: '/es/albumes/liga-este-2026-27',
+        permanent: true,
+      },
+      {
+        source: '/albumes/:path*',
+        destination: '/es/albumes/:path*',
+        permanent: true,
+      },
+      {
+        source: '/templates/:path*',
+        destination: '/es/templates/:path*',
+        permanent: true,
+      },
     ];
   },
 };
@@ -113,9 +165,13 @@ const withBundleAnalyzerConfig = withBundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
 });
 
-export default withNextIntl(withSerwist(withSentryConfig(withBundleAnalyzerConfig(nextConfig), {
-  // Suppresses source map upload logs during build
-  silent: true,
-  // Prevent Sentry from wrapping console methods (we handle this via logger.ts)
-  disableLogger: true,
-})));
+export default withNextIntl(
+  withSerwist(
+    withSentryConfig(withBundleAnalyzerConfig(nextConfig), {
+      // Suppresses source map upload logs during build
+      silent: true,
+      // Prevent Sentry from wrapping console methods (we handle this via logger.ts)
+      disableLogger: true,
+    })
+  )
+);

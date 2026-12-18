@@ -96,18 +96,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? template.image_url
     : `${siteConfig.url}/assets/LogoBlanco.png`;
 
-  // Only index albums with sufficient content (>= 10 stickers) to prevent
-  // Google Search Console "Duplicate, Google chose different canonical than user"
-  // and thin-content indexing penalties on incomplete user test templates.
-  const isIndexable = totalSlots >= 10;
+  // Only index official curated collections (`is_featured === true`) with
+  // sufficient content (>= 10 items) to prevent community duplicates from
+  // cannibalizing official SEO landing pages and to avoid thin-content
+  // indexing penalties. Community templates remain accessible to users but
+  // emit noindex, follow with no competing canonical/hreflang tags.
+  const isIndexable = template.is_featured === true && totalSlots >= 10;
 
   return {
     title: resolvedTitle,
     description: resolvedDescription,
     robots: { index: isIndexable, follow: true },
-    alternates: isIndexable
-      ? buildLocalizedAlternates(locale, `/albumes/${slug}`)
-      : { canonical: albumUrl },
+    ...(isIndexable
+      ? { alternates: buildLocalizedAlternates(locale, `/albumes/${slug}`) }
+      : {}),
     openGraph: {
       title: resolvedTitle,
       description: resolvedDescription,

@@ -2,7 +2,8 @@
 
 import { siteConfig } from '@/config/site';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
@@ -15,28 +16,97 @@ import { isProfileComplete } from '@/lib/profile/isProfileComplete';
 import { safeStorage } from '@/lib/safeStorage';
 import { getSupportMailtoUrl } from '@/lib/utils';
 import { useLocale, useTranslations } from 'next-intl';
-import { mapSupabaseError, getTranslatedAuthError } from '@/lib/auth/auth-errors';
+import {
+  mapSupabaseError,
+  getTranslatedAuthError,
+} from '@/lib/auth/auth-errors';
+import {
+  buildAuthCallbackUrl,
+  clearPendingAuthRedirect,
+  readSafeRedirectParam,
+  savePendingAuthRedirect,
+  withLocalePrefix,
+} from '@/lib/auth/safe-redirect';
 
-export default function LoginPage() {
+function LoginPageContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const supabase = useSupabaseClient();
+  const searchParams = useSearchParams();
   const locale = useLocale();
   const t = useTranslations('auth.login');
   const tErrors = useTranslations('auth.errors');
 
+  const safeRedirect = useMemo(
+    () => readSafeRedirectParam(searchParams),
+    [searchParams]
+  );
+  const localizedNext = useMemo(
+    () => (safeRedirect ? withLocalePrefix(safeRedirect, locale) : null),
+    [safeRedirect, locale]
+  );
+  const targetUrl = localizedNext ?? `/${locale}/marketplace`;
+  const completionUrl = localizedNext
+    ? `/${locale}/profile/completar?next=${encodeURIComponent(localizedNext)}`
+    : `/${locale}/profile/completar`;
+  const signupHref = safeRedirect
+    ? `/signup?redirect=${encodeURIComponent(safeRedirect)}`
+    : '/signup';
+
   // Redirect if already logged in
   useEffect(() => {
+    let active = true;
     const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        window.location.href = `/${locale}/marketplace`;
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!active || !session) return;
+
+      const userId = session.user?.id;
+      if (!userId) {
+        clearPendingAuthRedirect();
+        window.location.href = targetUrl;
+        return;
       }
+
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('nickname, postcode, avatar_url, is_suspended')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (profileData?.is_suspended) {
+        clearPendingAuthRedirect();
+        await supabase.auth.signOut();
+        return;
+      }
+
+      clearPendingAuthRedirect();
+
+      if (profileError) {
+        window.location.href = targetUrl;
+        return;
+      }
+
+      const profileIsComplete =
+        !!profileData &&
+        isProfileComplete(
+          profileData.nickname,
+          profileData.postcode,
+          profileData.avatar_url
+        );
+
+      window.location.href = profileIsComplete ? targetUrl : completionUrl;
     };
     checkAuth();
-  }, [supabase, locale]);
+    return () => {
+      active = false;
+    };
+  }, [supabase, targetUrl, completionUrl]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +127,8 @@ export default function LoginPage() {
         const userId = data?.user?.id;
 
         if (!userId) {
-          window.location.href = `/${locale}/marketplace`;
+          clearPendingAuthRedirect();
+          window.location.href = targetUrl;
           return;
         }
 
@@ -73,21 +144,29 @@ export default function LoginPage() {
 
         // If no profile data returned (null), redirect to profile completion
         if (!profileData && !profileError) {
-          logger.debug('No profile data found, redirecting to profile completion');
-          window.location.href = `/${locale}/profile/completar`;
+          logger.debug(
+            'No profile data found, redirecting to profile completion'
+          );
+          clearPendingAuthRedirect();
+          window.location.href = completionUrl;
           return;
         }
 
-        // If profile query failed, redirect to marketplace and let guards handle it
+        // If profile query failed, redirect to target and let guards handle it
         if (profileError) {
-          logger.warn('Profile query error during login, redirecting to marketplace', profileError);
-          window.location.href = `/${locale}/marketplace`;
+          logger.warn(
+            'Profile query error during login, redirecting to target',
+            profileError
+          );
+          clearPendingAuthRedirect();
+          window.location.href = targetUrl;
           return;
         }
 
         // If user is suspended, sign them out and show error
         if (profileData?.is_suspended) {
           logger.debug('User is suspended, signing out');
+          clearPendingAuthRedirect();
           await supabase.auth.signOut();
           setLoading(false);
           setError('suspended');
@@ -104,8 +183,9 @@ export default function LoginPage() {
           safeStorage.setItem('custom_interstitial_pending', 'true');
           safeStorage.setItem('interstitial_session_count', '0');
         }
+        clearPendingAuthRedirect();
         // Hard redirect — avoids App Router startTransition that gets stuck
-        window.location.href = profileIsComplete ? `/${locale}/marketplace` : `/${locale}/profile/completar`;
+        window.location.href = profileIsComplete ? targetUrl : completionUrl;
       }
     } catch (err) {
       logger.error('Unexpected login error:', err);
@@ -122,10 +202,12 @@ export default function LoginPage() {
     try {
       // Determine redirect URL based on platform
       const isNative = Capacitor.isNativePlatform();
-      const redirectTo = isNative
+      const callbackBase = isNative
         ? 'com.cambiocromos.app://auth/callback'
-        : `${window.location.origin}/auth/callback`;
+        : window.location.origin;
+      const redirectTo = buildAuthCallbackUrl(callbackBase, localizedNext);
 
+      savePendingAuthRedirect(localizedNext);
       logger.debug('Google login redirect TO:', redirectTo);
 
       const { error } = await supabase.auth.signInWithOAuth({
@@ -168,7 +250,6 @@ export default function LoginPage() {
         {siteConfig.name}
       </h1>
 
-
       {/* Login Card */}
       <div className="w-full max-w-md bg-white dark:bg-gray-800 border-2 border-black rounded-md shadow-xl overflow-hidden">
         <div className="p-4 sm:p-8">
@@ -176,7 +257,9 @@ export default function LoginPage() {
             <h2 className="text-xl sm:text-2xl font-black uppercase text-gray-900 dark:text-white mb-1 sm:mb-2">
               {t('title')}
             </h2>
-            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap">{t('subtitle')}</p>
+            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap">
+              {t('subtitle')}
+            </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-3 sm:space-y-6">
@@ -225,7 +308,10 @@ export default function LoginPage() {
                     <>
                       {tErrors('suspended')}{' '}
                       <a
-                        href={getSupportMailtoUrl(undefined, "Soporte Admin - CambioCromos")}
+                        href={getSupportMailtoUrl(
+                          undefined,
+                          'Soporte Admin - CambioCromos'
+                        )}
                         className="underline hover:text-gray-200"
                       >
                         admin@cambiocromos.com
@@ -263,7 +349,9 @@ export default function LoginPage() {
               <span className="w-full border-t-2 border-gray-200 dark:border-gray-700"></span>
             </div>
             <div className="relative flex justify-center text-sm uppercase">
-              <span className="bg-white dark:bg-gray-800 px-4 text-gray-500 font-bold text-xs">{t('or')}</span>
+              <span className="bg-white dark:bg-gray-800 px-4 text-gray-500 font-bold text-xs">
+                {t('or')}
+              </span>
             </div>
           </div>
 
@@ -290,7 +378,7 @@ export default function LoginPage() {
               <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium">
                 {t('noAccount')}{' '}
                 <Link
-                  href="/signup"
+                  href={signupHref}
                   className="text-gold hover:text-yellow-400 font-bold hover:underline"
                 >
                   {t('createAccount')}
@@ -310,9 +398,18 @@ export default function LoginPage() {
           {t('backToHome')}
         </Link>
       </div>
-    </div >
+    </div>
   );
 }
 
-
-
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[calc(100vh-4rem)] bg-gray-50 dark:bg-gray-900" />
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
+  );
+}

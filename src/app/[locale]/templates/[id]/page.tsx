@@ -95,8 +95,14 @@ export default function TemplateDetailsPage() {
   const [deleting, setDeleting] = useState(false);
   const [isAuthor, setIsAuthor] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const [activePageId, setActivePageId] = useState<string>('');
   const ratingSectionRef = useRef<HTMLDivElement | null>(null);
+  const templateImageUrl = data?.template?.image_url ?? null;
+
+  useEffect(() => {
+    setImgError(false);
+  }, [templateImageUrl]);
 
   // Check if user is author
   useEffect(() => {
@@ -111,7 +117,7 @@ export default function TemplateDetailsPage() {
 
   const resolvedActivePageId = useMemo(() => {
     if (pages.length === 0) return '';
-    if (activePageId && pages.some((p) => String(p.id) === activePageId)) {
+    if (activePageId && pages.some(p => String(p.id) === activePageId)) {
       return activePageId;
     }
     return String(pages[0].id);
@@ -119,7 +125,7 @@ export default function TemplateDetailsPage() {
 
   const spreadPages: AlbumSpreadPageTab[] = useMemo(
     () =>
-      pages.map((page) => ({
+      pages.map(page => ({
         id: page.id,
         pageNumber: page.page_number,
         title: page.title,
@@ -131,7 +137,7 @@ export default function TemplateDetailsPage() {
 
   const activePage = useMemo(
     () =>
-      pages.find((p) => String(p.id) === resolvedActivePageId) ??
+      pages.find(p => String(p.id) === resolvedActivePageId) ??
       pages[0] ??
       null,
     [pages, resolvedActivePageId]
@@ -139,7 +145,10 @@ export default function TemplateDetailsPage() {
 
   const scrollToRatings = () => {
     if (ratingSectionRef.current) {
-      ratingSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      ratingSectionRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
     }
   };
 
@@ -211,7 +220,9 @@ export default function TemplateDetailsPage() {
       <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="w-12 h-12 text-gold animate-spin" />
-          <p className="text-slate-600 dark:text-slate-400">Cargando colección...</p>
+          <p className="text-slate-600 dark:text-slate-400">
+            Cargando colección...
+          </p>
         </div>
       </div>
     );
@@ -223,7 +234,9 @@ export default function TemplateDetailsPage() {
         <ModernCard className="max-w-md w-full">
           <ModernCardContent className="p-8 text-center space-y-4">
             <AlertCircle className="w-16 h-16 text-red-500 mx-auto" />
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Error</h2>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+              Error
+            </h2>
             <p className="text-slate-600 dark:text-slate-400">
               {error?.message || 'No se pudo cargar la colección'}
             </p>
@@ -251,10 +264,13 @@ export default function TemplateDetailsPage() {
   const { template } = data;
   const totalSlots = pages.reduce((sum, page) => sum + page.slots_count, 0);
   const isOfficial = template.is_featured === true;
-  const effectiveIsAuthor = isAuthor || (Boolean(user?.id) && template.author_id === user?.id);
+  const effectiveIsAuthor =
+    isAuthor || (Boolean(user?.id) && template.author_id === user?.id);
   const showRating = shouldShowRating(template.rating_count);
-  const showCollectorCount = (template.copies_count ?? 0) >= COLLECTORS_COLD_START_THRESHOLD;
-  const showNewBadge = !showCollectorCount && isNewCollection(template.created_at);
+  const showCollectorCount =
+    (template.copies_count ?? 0) >= COLLECTORS_COLD_START_THRESHOLD;
+  const showNewBadge =
+    !showCollectorCount && isNewCollection(template.created_at);
   const cardWorld = isCardWorld(template.category);
   const itemUnitLabel = cardWorld ? tCard('cards') : tCard('stickers');
 
@@ -275,20 +291,27 @@ export default function TemplateDetailsPage() {
         {/* Template Info */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           {/* Main Info Card */}
-          <ModernCard className={`lg:col-span-2 ${isOfficial ? 'border-2 border-gold/60 ring-1 ring-gold/20' : ''}`}>
+          <ModernCard
+            className={`lg:col-span-2 ${isOfficial ? 'border-2 border-gold/60 ring-1 ring-gold/20' : ''}`}
+          >
             <ModernCardContent className="p-6">
               <div className="flex flex-col md:flex-row gap-6">
                 {/* Image */}
                 <div
-                  className="relative w-full md:w-64 aspect-video bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-600 dark:to-slate-800 rounded-lg overflow-hidden flex-shrink-0 cursor-zoom-in"
-                  onClick={() => template.image_url && setImageModalOpen(true)}
+                  className={`relative w-full md:w-64 aspect-video bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-600 dark:to-slate-800 rounded-lg overflow-hidden flex-shrink-0 ${
+                    template.image_url && !imgError ? 'cursor-zoom-in' : ''
+                  }`}
+                  onClick={() =>
+                    template.image_url && !imgError && setImageModalOpen(true)
+                  }
                 >
-                  {template.image_url ? (
+                  {template.image_url && !imgError ? (
                     <Image
                       src={template.image_url}
                       alt={template.title}
                       fill
                       className="object-contain"
+                      onError={() => setImgError(true)}
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
@@ -307,7 +330,7 @@ export default function TemplateDetailsPage() {
                     </div>
                   )}
                 </div>
-                {template.image_url && (
+                {template.image_url && !imgError && (
                   <ImageModal
                     isOpen={imageModalOpen}
                     onClose={() => setImageModalOpen(false)}
@@ -341,7 +364,9 @@ export default function TemplateDetailsPage() {
                       )}
                     </div>
                     {template.description && (
-                      <p className="text-slate-600 dark:text-slate-400">{template.description}</p>
+                      <p className="text-slate-600 dark:text-slate-400">
+                        {template.description}
+                      </p>
                     )}
                   </div>
 
@@ -357,7 +382,9 @@ export default function TemplateDetailsPage() {
                         <span className="font-bold text-gray-900 dark:text-white text-base font-mono tabular-nums">
                           {template.rating_avg.toFixed(1)}
                         </span>
-                        <span className="font-mono tabular-nums">({template.rating_count})</span>
+                        <span className="font-mono tabular-nums">
+                          ({template.rating_count})
+                        </span>
                       </button>
                     )}
 
@@ -455,8 +482,7 @@ export default function TemplateDetailsPage() {
                       ¿Quieres esta colección?
                     </h3>
                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                      Copia esta colección a tu cuenta y comienza a
-                      completarla
+                      Copia esta colección a tu cuenta y comienza a completarla
                     </p>
                   </div>
 
@@ -526,11 +552,19 @@ export default function TemplateDetailsPage() {
               <div className="pt-4 border-t border-gray-200 dark:border-slate-700 space-y-2 text-sm text-slate-600 dark:text-slate-400">
                 <div className="flex justify-between">
                   <span>{tDetail('totalPagesLabel')}</span>
-                  <span className="text-gray-900 dark:text-white font-semibold font-mono tabular-nums">{pages.length}</span>
+                  <span className="text-gray-900 dark:text-white font-semibold font-mono tabular-nums">
+                    {pages.length}
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>{cardWorld ? tDetail('totalCardsLabel') : tDetail('totalStickersLabel')}</span>
-                  <span className="text-gray-900 dark:text-white font-semibold font-mono tabular-nums">{totalSlots}</span>
+                  <span>
+                    {cardWorld
+                      ? tDetail('totalCardsLabel')
+                      : tDetail('totalStickersLabel')}
+                  </span>
+                  <span className="text-gray-900 dark:text-white font-semibold font-mono tabular-nums">
+                    {totalSlots}
+                  </span>
                 </div>
               </div>
             </ModernCardContent>
@@ -587,7 +621,7 @@ export default function TemplateDetailsPage() {
             >
               {activePage && (activePage.slots?.length ?? 0) > 0 ? (
                 <div className={STICKER_GRID_CLASS}>
-                  {activePage.slots.map((slot) => (
+                  {activePage.slots.map(slot => (
                     <StickerSlotCard
                       key={slot.id}
                       mode="preview"
@@ -609,15 +643,23 @@ export default function TemplateDetailsPage() {
             <ModernCard>
               <ModernCardContent className="p-8 text-center">
                 <FileText className="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto mb-3" />
-                <p className="text-slate-600 dark:text-slate-400">Esta colección aún no tiene páginas</p>
+                <p className="text-slate-600 dark:text-slate-400">
+                  Esta colección aún no tiene páginas
+                </p>
               </ModernCardContent>
             </ModernCard>
           )}
         </div>
 
         {/* Ratings Section */}
-        <div ref={ratingSectionRef} id="valoraciones" className="space-y-6 mb-8">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Valoraciones</h2>
+        <div
+          ref={ratingSectionRef}
+          id="valoraciones"
+          className="space-y-6 mb-8"
+        >
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Valoraciones
+          </h2>
           <ModernCard>
             <ModernCardContent className="p-6">
               {summary && shouldShowRating(summary.rating_count) ? (
@@ -648,7 +690,9 @@ export default function TemplateDetailsPage() {
                         className="bg-gold text-black hover:bg-gold-light font-medium px-6"
                       >
                         <Star className="mr-2 h-4 w-4" />
-                        {myRating ? 'Actualizar valoración' : 'Valorar colección'}
+                        {myRating
+                          ? 'Actualizar valoración'
+                          : 'Valorar colección'}
                       </Button>
                     )}
                     {effectiveIsAuthor && (
@@ -665,7 +709,9 @@ export default function TemplateDetailsPage() {
           {/* Reviews List */}
           {!ratingsLoading && ratings.length > 0 && (
             <div className="space-y-4">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white">Comentarios</h3>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+                Comentarios
+              </h3>
               <TemplateReviewList
                 ratings={ratings}
                 hasMore={hasMore}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from '@/components/ui/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -53,6 +54,11 @@ export function AlbumShowcaseCard({
   compact = false,
 }: AlbumShowcaseCardProps) {
   const t = useTranslations('templates');
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [template.image_url]);
   const href = template.slug
     ? `/albumes/${template.slug}`
     : `/albumes/${template.id}`;
@@ -116,13 +122,14 @@ export function AlbumShowcaseCard({
             aria-label={t('card.viewCollection', { title: template.title })}
             className="relative w-20 h-24 sm:w-24 sm:h-28 shrink-0 rounded-xl border border-amber-200/80 dark:border-gray-700 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-gray-800 dark:to-gray-900 overflow-hidden block"
           >
-            {template.image_url ? (
+            {template.image_url && !imgError ? (
               <Image
                 src={template.image_url}
                 alt={t('card.coverAlt', { title: template.title })}
                 fill
                 className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
                 sizes="(max-width: 640px) 80px, 96px"
+                onError={() => setImgError(true)}
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
@@ -139,7 +146,10 @@ export function AlbumShowcaseCard({
                   title={t('card.officialTooltip')}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-[#FFC000] text-black border border-black/80"
                 >
-                  <ShieldCheck className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                  <ShieldCheck
+                    className="h-3 w-3 stroke-[2.5]"
+                    aria-hidden="true"
+                  />
                   {t('card.featured')}
                 </span>
               ) : (
