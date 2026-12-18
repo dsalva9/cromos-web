@@ -1129,7 +1129,117 @@
       "shareWhatsApp": "Partilhar no WhatsApp",
       "shareTwitter": "Partilhar no X",
       "copyLink": "Copiar link",
-      "linkCopied": "Link copiado!"
+      "linkCopied": "Link copiado!",
+      "officialSeo": {
+        "metaTitle": {
+          "full": {
+            "stickers": "Checklist {name}{sep}encontre e troque cromos",
+            "cards": "Checklist {name}{sep}encontre e troque cartas"
+          },
+          "short": {
+            "stickers": "Checklist {name} — troque cromos",
+            "cards": "Checklist {name} — troque cartas"
+          },
+          "minimal": {
+            "stickers": "Checklist de cromos — {name}",
+            "cards": "Checklist de cartas — {name}"
+          }
+        },
+        "metaDescription": {
+          "full": {
+            "stickers": "Consulte a checklist completa de {name}, marque suas faltas e repetidos e encontre colecionadores para trocar os cromos de que precisa.",
+            "cards": "Consulte a checklist completa de {name}, marque suas faltas e repetidas e encontre colecionadores para trocar as cartas de que precisa."
+          },
+          "medium": {
+            "stickers": "Consulte a checklist completa de {name}, marque suas faltas e repetidos e troque cromos com outros colecionadores.",
+            "cards": "Consulte a checklist completa de {name}, marque suas faltas e repetidas e troque cartas com outros colecionadores."
+          },
+          "short": {
+            "stickers": "Checklist completa de {name}{sep}marque faltas e repetidos e troque cromos com colecionadores.",
+            "cards": "Checklist completa de {name}{sep}marque faltas e repetidas e troque cartas com colecionadores."
+          }
+        },
+        "h1": {
+          "stickers": "{name}{sep}checklist completa de cromos",
+          "cards": "{name}{sep}checklist completa de cartas"
+        },
+        "intro": {
+          "album": {
+            "stickers": {
+              "withEditorial": "Está completando o álbum {name} da {editorial}? No CambioCromos você pode consultar a lista completa de cromos e organizar sua coleção para conseguir os que faltam.",
+              "withoutEditorial": "Está completando o álbum {name}? No CambioCromos você pode consultar a lista completa de cromos e organizar sua coleção para conseguir os que faltam."
+            },
+            "cards": {
+              "withEditorial": "Está completando o álbum {name} da {editorial}? No CambioCromos você pode consultar a lista completa de cartas e organizar sua coleção para conseguir as que faltam.",
+              "withoutEditorial": "Está completando o álbum {name}? No CambioCromos você pode consultar a lista completa de cartas e organizar sua coleção para conseguir as que faltam."
+            }
+          },
+          "collection": {
+            "stickers": {
+              "withEditorial": "Está completando a coleção {name} da {editorial}? No CambioCromos você pode consultar a lista completa de cromos e organizar sua coleção para conseguir os que faltam.",
+              "withoutEditorial": "Está completando a coleção {name}? No CambioCromos você pode consultar a lista completa de cromos e organizar sua coleção para conseguir os que faltam."
+            },
+            "cards": {
+              "withEditorial": "Está completando a coleção {name} da {editorial}? No CambioCromos você pode consultar a lista completa de cartas e organizar sua coleção para conseguir as que faltam.",
+              "withoutEditorial": "Está completando a coleção {name}? No CambioCromos você pode consultar a lista completa de cartas e organizar sua coleção para conseguir as que faltam."
+            }
+          }
+        },
+        "stepsHeading": {
+          "album": "Complete seu álbum em 4 passos",
+          "collection": "Complete sua coleção em 4 passos"
+        },
+        "steps": {
+          "step1": {
+            "title": "Consulte a checklist",
+            "description": {
+              "album": {
+                "stickers": "Veja todos os cromos do álbum e encontre os que precisa.",
+                "cards": "Veja todas as cartas do álbum e encontre as que precisa."
+              },
+              "collection": {
+                "stickers": "Veja todos os cromos da coleção e encontre os que precisa.",
+                "cards": "Veja todas as cartas da coleção e encontre as que precisa."
+              }
+            }
+          },
+          "step2": {
+            "title": {
+              "stickers": "Marque seus cromos",
+              "cards": "Marque suas cartas"
+            },
+            "description": {
+              "stickers": "Indique quais você tem, quais faltam e quais tem repetidos.",
+              "cards": "Indique quais você tem, quais faltam e quais tem repetidas."
+            }
+          },
+          "step3": {
+            "title": "Encontre outros colecionadores",
+            "description": {
+              "stickers": "Compare suas faltas e repetidos com os de outros colecionadores para descobrir possíveis trocas.",
+              "cards": "Compare suas faltas e repetidas com as de outros colecionadores para descobrir possíveis trocas."
+            }
+          },
+          "step4": {
+            "title": "Troque e complete sua coleção",
+            "description": {
+              "album": {
+                "stickers": "Crie sua conta grátis no CambioCromos e encontre os cromos de que precisa para completar seu álbum.",
+                "cards": "Crie sua conta grátis no CambioCromos e encontre as cartas de que precisa para completar seu álbum."
+              },
+              "collection": {
+                "stickers": "Crie sua conta grátis no CambioCromos e encontre os cromos de que precisa para completar sua coleção.",
+                "cards": "Crie sua conta grátis no CambioCromos e encontre as cartas de que precisa para completar sua coleção."
+              }
+            }
+          }
+        },
+        "ctaText": {
+          "stickers": "Comece a organizar sua coleção e consiga os cromos que faltam!",
+          "cards": "Comece a organizar sua coleção e consiga as cartas que faltam!"
+        },
+        "ctaButton": "Criar conta grátis"
+      }
     },
     "filters": {
       "searchPlaceholder": "Procurar álbuns...",

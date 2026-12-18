@@ -12,7 +12,9 @@ import {
   type AlbumSpreadPageTab,
 } from '@/components/templates/AlbumPageSpread';
 import { StickerSlotCard } from '@/components/templates/StickerSlotCard';
+import { OfficialAlbumGuide } from '@/components/albums/OfficialAlbumGuide';
 import type { TemplateDetailsResponse } from '@/lib/templates/server-templates';
+import type { OfficialCollectionSeo } from '@/lib/seo/official-collection-seo';
 import {
   Star,
   UserPlus,
@@ -37,11 +39,13 @@ import {
 interface PublicAlbumDetailContentProps {
   data: TemplateDetailsResponse;
   templateId: number;
+  officialSeo?: OfficialCollectionSeo | null;
 }
 
 export function PublicAlbumDetailContent({
   data,
   templateId,
+  officialSeo = null,
 }: PublicAlbumDetailContentProps) {
   const t = useTranslations('albumes.detail');
   const tTemplates = useTranslations('templates.detail');
@@ -56,19 +60,30 @@ export function PublicAlbumDetailContent({
   );
 
   const isOfficial = template.is_featured === true;
+  const activeOfficialSeo = isOfficial ? (officialSeo ?? null) : null;
   const totalSlots = pages.reduce((sum, p) => sum + p.slots_count, 0);
   const showRating = shouldShowRating(template.rating_count);
   const showCollectorCount =
     (template.copies_count ?? 0) >= COLLECTORS_COLD_START_THRESHOLD;
   const showNewBadge =
     !showCollectorCount && isNewCollection(template.created_at);
-  const itemUnitLabel = isCardWorld(template.category)
-    ? tCard('cards')
-    : t('stickers');
+  const isCards = activeOfficialSeo
+    ? activeOfficialSeo.itemType === 'cards'
+    : isCardWorld(template.category);
+  const itemUnitLabel = isCards ? tCard('cards') : t('stickers');
+
+  const trimmedDescription = template.description?.trim() ?? '';
+  const normalizedDescription = trimmedDescription.toLowerCase();
+  const hasDistinctDescription =
+    trimmedDescription.length > 0 &&
+    normalizedDescription !== template.title.trim().toLowerCase() &&
+    (!activeOfficialSeo ||
+      normalizedDescription !==
+        activeOfficialSeo.displayName.trim().toLowerCase());
 
   const resolvedActivePageId = useMemo(() => {
     if (pages.length === 0) return '';
-    if (activePageId && pages.some((p) => String(p.id) === activePageId)) {
+    if (activePageId && pages.some(p => String(p.id) === activePageId)) {
       return activePageId;
     }
     return String(pages[0].id);
@@ -76,7 +91,7 @@ export function PublicAlbumDetailContent({
 
   const spreadPages: AlbumSpreadPageTab[] = useMemo(
     () =>
-      pages.map((page) => ({
+      pages.map(page => ({
         id: page.id,
         pageNumber: page.page_number,
         title: page.title,
@@ -88,7 +103,7 @@ export function PublicAlbumDetailContent({
 
   const activePage = useMemo(
     () =>
-      pages.find((p) => String(p.id) === resolvedActivePageId) ??
+      pages.find(p => String(p.id) === resolvedActivePageId) ??
       pages[0] ??
       null,
     [pages, resolvedActivePageId]
@@ -99,7 +114,9 @@ export function PublicAlbumDetailContent({
       await navigator.clipboard.writeText(window.location.href);
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   };
 
   return (
@@ -120,9 +137,13 @@ export function PublicAlbumDetailContent({
             className="text-gray-600 dark:text-gray-400"
           >
             {linkCopied ? (
-              <><Check className="h-4 w-4 mr-1" /> {t('linkCopied')}</>
+              <>
+                <Check className="h-4 w-4 mr-1" /> {t('linkCopied')}
+              </>
             ) : (
-              <><Share2 className="h-4 w-4 mr-1" /> {t('shareTitle')}</>
+              <>
+                <Share2 className="h-4 w-4 mr-1" /> {t('shareTitle')}
+              </>
             )}
           </Button>
         </div>
@@ -132,13 +153,23 @@ export function PublicAlbumDetailContent({
           {/* Main Hero Info */}
           <div className="lg:col-span-2 space-y-6">
             {/* Cover Image */}
-            <ModernCard className={isOfficial ? 'border-2 border-gold/60 ring-1 ring-gold/20' : undefined}>
+            <ModernCard
+              className={
+                isOfficial
+                  ? 'border-2 border-gold/60 ring-1 ring-gold/20'
+                  : undefined
+              }
+            >
               <ModernCardContent className="p-0">
                 <div className="relative aspect-video bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-800 rounded-xl overflow-hidden">
                   {template.image_url ? (
                     <Image
                       src={template.image_url}
-                      alt={template.title}
+                      alt={
+                        activeOfficialSeo
+                          ? activeOfficialSeo.displayName
+                          : template.title
+                      }
                       fill
                       className="object-contain"
                       sizes="(max-width: 1024px) 100vw, 66vw"
@@ -168,23 +199,39 @@ export function PublicAlbumDetailContent({
             {/* Title & Stats */}
             <div>
               <div className="flex flex-wrap items-center gap-3 mb-3">
-                <h1 className="text-3xl md:text-4xl font-black uppercase text-gray-900 dark:text-white tracking-tight">
-                  {template.title}
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-black uppercase text-gray-900 dark:text-white tracking-tight leading-tight">
+                  {activeOfficialSeo ? activeOfficialSeo.h1 : template.title}
                 </h1>
                 {isOfficial && (
                   <span
                     title={tCard('officialTooltip')}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 via-gold to-yellow-400 text-black shadow-sm ring-1 ring-black/15 shrink-0"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 stroke-[2.5]"
+                      aria-hidden="true"
+                    />
                     {tTemplates('officialBadge')}
                   </span>
                 )}
               </div>
-              {template.description && (
-                <p className="text-gray-600 dark:text-gray-400 mb-4">
-                  {template.description}
-                </p>
+              {activeOfficialSeo ? (
+                <div className="space-y-2.5 mb-4">
+                  <p className="text-base sm:text-lg text-gray-700 dark:text-gray-200 leading-relaxed font-normal">
+                    {activeOfficialSeo.intro}
+                  </p>
+                  {hasDistinctDescription && (
+                    <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {trimmedDescription}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                template.description && (
+                  <p className="text-gray-600 dark:text-gray-400 mb-4">
+                    {template.description}
+                  </p>
+                )
               )}
               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
                 {!isOfficial && template.author_nickname && (
@@ -276,9 +323,9 @@ export function PublicAlbumDetailContent({
             <div className="sticky top-24">
               <ModernCard className="border-2 border-gold/30">
                 <ModernCardContent className="p-6 space-y-4">
-                  <h3 className="text-lg font-black uppercase text-gray-900 dark:text-white">
+                  <h2 className="text-lg font-black uppercase text-gray-900 dark:text-white">
                     {t('copyTitle')}
-                  </h3>
+                  </h2>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
                     {t('copyDesc')}
                   </p>
@@ -315,6 +362,11 @@ export function PublicAlbumDetailContent({
           </div>
         </div>
 
+        {/* Official 4-step Visual Guide */}
+        {activeOfficialSeo && (
+          <OfficialAlbumGuide seo={activeOfficialSeo} templateId={templateId} />
+        )}
+
         {/* Concepto A Full-Width Read-Only Album Spread Checklist */}
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-wrap items-center gap-3 mb-5">
@@ -336,7 +388,7 @@ export function PublicAlbumDetailContent({
             >
               {activePage && (activePage.slots?.length ?? 0) > 0 ? (
                 <div className={STICKER_GRID_CLASS}>
-                  {activePage.slots.map((slot) => (
+                  {activePage.slots.map(slot => (
                     <StickerSlotCard
                       key={slot.id}
                       mode="preview"

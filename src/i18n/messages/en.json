@@ -1129,7 +1129,117 @@
       "shareWhatsApp": "Share on WhatsApp",
       "shareTwitter": "Share on X",
       "copyLink": "Copy link",
-      "linkCopied": "Link copied!"
+      "linkCopied": "Link copied!",
+      "officialSeo": {
+        "metaTitle": {
+          "full": {
+            "stickers": "{name} Checklist{sep}Find & Trade Stickers",
+            "cards": "{name} Checklist{sep}Find & Trade Cards"
+          },
+          "short": {
+            "stickers": "{name} Checklist — Trade Stickers",
+            "cards": "{name} Checklist — Trade Cards"
+          },
+          "minimal": {
+            "stickers": "{name} Checklist",
+            "cards": "{name} Checklist"
+          }
+        },
+        "metaDescription": {
+          "full": {
+            "stickers": "Browse the complete {name} checklist, track your missing and duplicate stickers, and find collectors to trade the stickers you need.",
+            "cards": "Browse the complete {name} checklist, track your missing and duplicate cards, and find collectors to trade the cards you need."
+          },
+          "medium": {
+            "stickers": "Browse the complete {name} checklist, track missing and duplicate stickers, and trade with other collectors.",
+            "cards": "Browse the complete {name} checklist, track missing and duplicate cards, and trade with other collectors."
+          },
+          "short": {
+            "stickers": "Complete {name} checklist{sep}track missing and duplicate stickers and trade with other collectors.",
+            "cards": "Complete {name} checklist{sep}track missing and duplicate cards and trade with other collectors."
+          }
+        },
+        "h1": {
+          "stickers": "{name}{sep}Complete Sticker Checklist",
+          "cards": "{name}{sep}Complete Card Checklist"
+        },
+        "intro": {
+          "album": {
+            "stickers": {
+              "withEditorial": "Are you completing the {name} album by {editorial}? On CambioCromos you can browse the complete sticker checklist and organize your collection to get the ones you are missing.",
+              "withoutEditorial": "Are you completing the {name} album? On CambioCromos you can browse the complete sticker checklist and organize your collection to get the ones you are missing."
+            },
+            "cards": {
+              "withEditorial": "Are you completing the {name} album by {editorial}? On CambioCromos you can browse the complete card checklist and organize your collection to get the ones you are missing.",
+              "withoutEditorial": "Are you completing the {name} album? On CambioCromos you can browse the complete card checklist and organize your collection to get the ones you are missing."
+            }
+          },
+          "collection": {
+            "stickers": {
+              "withEditorial": "Are you completing the {name} collection by {editorial}? On CambioCromos you can browse the complete sticker checklist and organize your collection to get the ones you are missing.",
+              "withoutEditorial": "Are you completing the {name} collection? On CambioCromos you can browse the complete sticker checklist and organize your collection to get the ones you are missing."
+            },
+            "cards": {
+              "withEditorial": "Are you completing the {name} collection by {editorial}? On CambioCromos you can browse the complete card checklist and organize your collection to get the ones you are missing.",
+              "withoutEditorial": "Are you completing the {name} collection? On CambioCromos you can browse the complete card checklist and organize your collection to get the ones you are missing."
+            }
+          }
+        },
+        "stepsHeading": {
+          "album": "Complete your album in 4 steps",
+          "collection": "Complete your collection in 4 steps"
+        },
+        "steps": {
+          "step1": {
+            "title": "Browse the checklist",
+            "description": {
+              "album": {
+                "stickers": "Review all the stickers in the album and find the ones you need.",
+                "cards": "Review all the cards in the album and find the ones you need."
+              },
+              "collection": {
+                "stickers": "Review all the stickers in the collection and find the ones you need.",
+                "cards": "Review all the cards in the collection and find the ones you need."
+              }
+            }
+          },
+          "step2": {
+            "title": {
+              "stickers": "Mark your stickers",
+              "cards": "Mark your cards"
+            },
+            "description": {
+              "stickers": "Track which ones you have, which ones you need, and your duplicates.",
+              "cards": "Track which ones you have, which ones you need, and your duplicates."
+            }
+          },
+          "step3": {
+            "title": "Find other collectors",
+            "description": {
+              "stickers": "Compare your missing stickers and duplicates with other users to discover potential trades.",
+              "cards": "Compare your missing cards and duplicates with other users to discover potential trades."
+            }
+          },
+          "step4": {
+            "title": "Trade and complete your collection",
+            "description": {
+              "album": {
+                "stickers": "Sign up free on CambioCromos and find the stickers you need to complete your album.",
+                "cards": "Sign up free on CambioCromos and find the cards you need to complete your album."
+              },
+              "collection": {
+                "stickers": "Sign up free on CambioCromos and find the stickers you need to complete your collection.",
+                "cards": "Sign up free on CambioCromos and find the cards you need to complete your collection."
+              }
+            }
+          }
+        },
+        "ctaText": {
+          "stickers": "Start organizing your collection and get the stickers you need!",
+          "cards": "Start organizing your collection and get the cards you need!"
+        },
+        "ctaButton": "Sign up free"
+      }
     },
     "filters": {
       "searchPlaceholder": "Search albums...",

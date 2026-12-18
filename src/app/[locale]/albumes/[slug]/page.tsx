@@ -2,9 +2,13 @@ import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import { siteConfig } from '@/config/site';
-import { getPublicTemplateBySlug, getSlugByNumericId } from '@/lib/templates/server-templates';
+import {
+  getPublicTemplateBySlug,
+  getSlugByNumericId,
+} from '@/lib/templates/server-templates';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { buildLocalizedAlternates, getOgLocale } from '@/lib/seo/alternates';
+import { buildOfficialCollectionSeo } from '@/lib/seo/official-collection-seo';
 import { PublicAlbumDetailContent } from '@/components/albums/PublicAlbumDetailContent';
 
 export const revalidate = 60;
@@ -47,19 +51,46 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const { template } = result.data;
-  const totalSlots = result.data.pages.reduce((sum, p) => sum + p.slots_count, 0);
+  const totalSlots = result.data.pages.reduce(
+    (sum, p) => sum + p.slots_count,
+    0
+  );
   const totalPages = result.data.pages.length;
 
-  const title = `${template.title} — ${t('detail.meta.titleSuffix')}`;
+  const officialSeo =
+    template.is_featured === true
+      ? buildOfficialCollectionSeo(
+          {
+            slug: template.slug || slug,
+            title: template.title,
+            description: template.description,
+            category: template.category,
+            is_featured: template.is_featured,
+          },
+          await getTranslations({
+            locale,
+            namespace: 'albumes.detail.officialSeo',
+          })
+        )
+      : null;
+
+  const fallbackTitle = `${template.title} — ${t('detail.meta.titleSuffix')}`;
   const authorLabel = template.is_featured
     ? siteConfig.name
     : template.author_nickname;
-  const description = t('detail.meta.descriptionTemplate', {
+  const fallbackDescription = t('detail.meta.descriptionTemplate', {
     title: template.title,
     author: authorLabel,
     pages: totalPages.toString(),
     slots: totalSlots.toString(),
   });
+
+  const resolvedTitle = officialSeo
+    ? { absolute: officialSeo.metaTitle }
+    : fallbackTitle;
+  const resolvedDescription = officialSeo
+    ? officialSeo.metaDescription
+    : fallbackDescription;
 
   const ogImage = isHttpUrl(template.image_url)
     ? template.image_url
@@ -71,15 +102,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const isIndexable = totalSlots >= 10;
 
   return {
-    title,
-    description,
+    title: resolvedTitle,
+    description: resolvedDescription,
     robots: { index: isIndexable, follow: true },
     alternates: isIndexable
       ? buildLocalizedAlternates(locale, `/albumes/${slug}`)
       : { canonical: albumUrl },
     openGraph: {
-      title,
-      description,
+      title: resolvedTitle,
+      description: resolvedDescription,
       url: albumUrl,
       siteName: siteConfig.name,
       locale: getOgLocale(locale),
@@ -88,8 +119,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     twitter: {
       card: 'summary_large_image',
-      title,
-      description,
+      title: resolvedTitle,
+      description: resolvedDescription,
       images: [ogImage],
     },
   };
@@ -105,7 +136,9 @@ export default async function AlbumDetailPage({ params }: Props) {
 
   // Redirect authenticated users to /templates/[id] for the full app experience
   const supabase = await createServerSupabaseClient();
-  const { data: { session } } = await supabase.auth.getSession();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
   if (session?.user) {
     redirect(`/${locale}/templates/${result.templateId}`);
   }
@@ -113,15 +146,39 @@ export default async function AlbumDetailPage({ params }: Props) {
   const { data, templateId } = result;
   const { template } = data;
 
+  const officialSeo =
+    template.is_featured === true
+      ? buildOfficialCollectionSeo(
+          {
+            slug: template.slug || slug,
+            title: template.title,
+            description: template.description,
+            category: template.category,
+            is_featured: template.is_featured,
+          },
+          await getTranslations({
+            locale,
+            namespace: 'albumes.detail.officialSeo',
+          })
+        )
+      : null;
+
   const hasValidImageUrl = isHttpUrl(template.image_url);
 
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'CreativeWork',
-    name: template.title,
-    ...(template.description ? { description: template.description } : {}),
-    image: hasValidImageUrl ? template.image_url : `${siteConfig.url}/assets/LogoBlanco.png`,
+    name: officialSeo ? officialSeo.metaTitle : template.title,
+    ...(officialSeo
+      ? { description: officialSeo.metaDescription }
+      : template.description
+        ? { description: template.description }
+        : {}),
+    image: hasValidImageUrl
+      ? template.image_url
+      : `${siteConfig.url}/assets/LogoBlanco.png`,
     url: `${siteConfig.url}/${locale}/albumes/${slug}`,
+    inLanguage: locale,
     dateCreated: template.created_at,
     ...(template.is_featured
       ? {
@@ -151,7 +208,11 @@ export default async function AlbumDetailPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PublicAlbumDetailContent data={data} templateId={templateId} />
+      <PublicAlbumDetailContent
+        data={data}
+        templateId={templateId}
+        officialSeo={officialSeo}
+      />
     </>
   );
 }
