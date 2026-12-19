@@ -23,9 +23,11 @@ import {
   TrendingUp,
   Store,
   Smartphone,
+  X,
 } from 'lucide-react';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -359,6 +361,29 @@ export function AdvertiseClient() {
   const activePreset = WORLD_PREVIEW_PRESETS[previewWorld];
   const activeWorldMeta = WORLD_CATALOG_META[previewWorld];
 
+  // Safely interpolate world name whether locale JSON uses `{world}` or legacy `${activeWorldMeta.defaultTitle}`
+  const inquireThisWorldLabel = (() => {
+    const fallback: LocalizedCopy = {
+      es: `Consultar disponibilidad en ${activeWorldMeta.defaultTitle}`,
+      en: `Check availability in ${activeWorldMeta.defaultTitle}`,
+      pt: `Ver disponibilidade em ${activeWorldMeta.defaultTitle}`,
+    };
+    if (!t.has('sponsorship.inquireThisWorld')) {
+      return fallback[locale];
+    }
+    try {
+      const raw = t.raw('sponsorship.inquireThisWorld');
+      if (typeof raw === 'string') {
+        return raw
+          .replace(/\$\{activeWorldMeta\.defaultTitle\}/g, activeWorldMeta.defaultTitle)
+          .replace(/\{world\}/g, activeWorldMeta.defaultTitle);
+      }
+    } catch {
+      // Fallback below
+    }
+    return fallback[locale];
+  })();
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors">
       {/* 1. Hero Section — World-Targeted Sponsorships */}
@@ -677,14 +702,8 @@ export function AdvertiseClient() {
                           onClick={() => openModalWithContext({ world: previewWorld })}
                           className="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <span>
-                            {tr('sponsorship.inquireThisWorld', {
-                              es: `Consultar disponibilidad en ${activeWorldMeta.defaultTitle}`,
-                              en: `Check availability in ${activeWorldMeta.defaultTitle}`,
-                              pt: `Ver disponibilidade em ${activeWorldMeta.defaultTitle}`,
-                            })}
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <span>{inquireThisWorldLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                         </button>
                       </div>
                     </div>
@@ -1312,13 +1331,26 @@ export function AdvertiseClient() {
 
       {/* 6. Sponsorship Inquiry Modal */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-lg bg-white dark:bg-gray-800 border-4 border-black text-gray-900 dark:text-white rounded-2xl shadow-2xl p-0 overflow-hidden max-h-[90vh] flex flex-col">
-          <DialogHeader className="bg-indigo-600 text-white p-6 pb-5 border-b-4 border-black shrink-0">
-            <DialogTitle className="text-2xl font-black uppercase text-white flex items-center gap-2.5">
-              <MessageSquare className="w-6 h-6 stroke-[2.5]" />
-              {t('modal.title')}
+        <DialogContent
+          showCloseButton={false}
+          className="w-[calc(100vw-1.5rem)] max-w-lg bg-white dark:bg-gray-800 border-4 border-black text-gray-900 dark:text-white rounded-2xl shadow-2xl p-0 overflow-hidden max-h-[88dvh] flex flex-col"
+        >
+          <DialogHeader className="relative bg-indigo-600 text-white p-4 sm:p-5 pb-3.5 border-b-4 border-black shrink-0 text-left">
+            <DialogClose
+              aria-label={tr('sponsorship.modalCancel', {
+                es: 'Cerrar',
+                en: 'Close',
+                pt: 'Fechar',
+              })}
+              className="absolute top-3.5 right-3.5 inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/15 hover:bg-white/30 text-white border border-white/35 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-gold cursor-pointer"
+            >
+              <X className="w-4 h-4 stroke-[2.75]" />
+            </DialogClose>
+            <DialogTitle className="text-lg sm:text-xl font-black uppercase text-white flex items-center gap-2 pr-10">
+              <MessageSquare className="w-5 h-5 stroke-[2.5] shrink-0" />
+              <span>{t('modal.title')}</span>
             </DialogTitle>
-            <DialogDescription className="text-indigo-100 font-medium mt-2 leading-relaxed">
+            <DialogDescription className="text-indigo-100 font-medium text-xs sm:text-sm mt-1 leading-snug pr-8">
               {t('modal.description')}{' '}
               <a
                 href="mailto:info@cambiocromos.com"
@@ -1331,11 +1363,11 @@ export function AdvertiseClient() {
 
           <form
             onSubmit={handleSubmit}
-            className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0"
+            className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 min-h-0"
           >
             {/* Optional Quick World Picker */}
             <div>
-              <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1.5 block uppercase tracking-wider">
+              <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1 block uppercase tracking-wider">
                 {tr('sponsorship.modalWorldsLabel', {
                   es: 'Mundos de interés (opcional)',
                   en: 'Target Worlds (optional)',
@@ -1368,7 +1400,7 @@ export function AdvertiseClient() {
 
             {/* Optional Quick Formats Picker */}
             <div>
-              <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1.5 block uppercase tracking-wider">
+              <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1 block uppercase tracking-wider">
                 {tr('sponsorship.modalFormatsLabel', {
                   es: 'Formatos de interés (opcional)',
                   en: 'Preferred formats (optional)',
@@ -1397,52 +1429,53 @@ export function AdvertiseClient() {
               </div>
             </div>
 
-            {/* Contact Name input */}
-            <div>
-              <label className="text-sm font-black text-gray-700 dark:text-gray-300 mb-1.5 block uppercase tracking-wider">
-                {t('modal.labelName')} *
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400 dark:text-gray-500 pointer-events-none">
-                  <Users className="w-4 h-4" />
-                </span>
-                <Input
-                  required
-                  type="text"
-                  disabled={sending}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="pl-10 bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl h-[46px]"
-                />
+            {/* Name + Company side-by-side on desktop to fit cleanly within 900px viewport */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1 block uppercase tracking-wider">
+                  {t('modal.labelName')} *
+                </label>
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 dark:text-gray-500 pointer-events-none">
+                    <Users className="w-4 h-4" />
+                  </span>
+                  <Input
+                    required
+                    type="text"
+                    disabled={sending}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="pl-9 bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl h-10 text-sm"
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* Company / Shop Name input */}
-            <div>
-              <label className="text-sm font-black text-gray-700 dark:text-gray-300 mb-1.5 block uppercase tracking-wider">
-                {t('modal.labelCompany')}
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400 dark:text-gray-500 pointer-events-none">
-                  <Building2 className="w-4 h-4" />
-                </span>
-                <Input
-                  type="text"
-                  disabled={sending}
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
-                  className="pl-10 bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl h-[46px]"
-                />
+              <div>
+                <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1 block uppercase tracking-wider">
+                  {t('modal.labelCompany')}
+                </label>
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 dark:text-gray-500 pointer-events-none">
+                    <Building2 className="w-4 h-4" />
+                  </span>
+                  <Input
+                    type="text"
+                    disabled={sending}
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    className="pl-9 bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl h-10 text-sm"
+                  />
+                </div>
               </div>
             </div>
 
             {/* Email input */}
             <div>
-              <label className="text-sm font-black text-gray-700 dark:text-gray-300 mb-1.5 block uppercase tracking-wider">
+              <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1 block uppercase tracking-wider">
                 {t('modal.labelEmail')} *
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400 dark:text-gray-500 pointer-events-none">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 dark:text-gray-500 pointer-events-none">
                   <Mail className="w-4 h-4" />
                 </span>
                 <Input
@@ -1451,14 +1484,14 @@ export function AdvertiseClient() {
                   disabled={sending}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10 bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl h-[46px]"
+                  className="pl-9 bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl h-10 text-sm"
                 />
               </div>
             </div>
 
             {/* Message input */}
             <div>
-              <label className="text-sm font-black text-gray-700 dark:text-gray-300 mb-1.5 block uppercase tracking-wider">
+              <label className="text-xs font-black text-gray-700 dark:text-gray-300 mb-1 block uppercase tracking-wider">
                 {t('modal.labelMessage')} *
               </label>
               <Textarea
@@ -1467,19 +1500,19 @@ export function AdvertiseClient() {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder={t('modal.placeholderMessage')}
-                rows={4}
-                className="bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl p-3 resize-none"
+                rows={3}
+                className="bg-gray-50 dark:bg-gray-900 border-2 border-black focus-visible:ring-indigo-500 text-gray-900 dark:text-white font-semibold rounded-xl p-2.5 text-sm resize-none"
               />
             </div>
 
             {/* Footer Buttons */}
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-3 border-t border-gray-150 dark:border-gray-700">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2.5 border-t border-gray-200 dark:border-gray-700">
               <Button
                 type="button"
                 variant="secondary"
                 disabled={sending}
                 onClick={() => setIsOpen(false)}
-                className="px-5 py-3 h-[46px] rounded-xl border-2 border-black font-extrabold text-black dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="px-4 py-2 h-10 rounded-xl border-2 border-black font-extrabold text-black dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-sm"
               >
                 {tr('sponsorship.modalCancel', {
                   es: 'Cancelar',
@@ -1492,7 +1525,7 @@ export function AdvertiseClient() {
                 disabled={
                   sending || !name.trim() || !email.trim() || !message.trim()
                 }
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-black px-6 py-3 h-[46px] rounded-xl border-2 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:-translate-y-0.5 transition-all"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-black px-5 py-2 h-10 rounded-xl border-2 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:-translate-y-0.5 transition-all text-sm"
               >
                 {sending ? t('modal.sending') : t('modal.submit')}
               </Button>

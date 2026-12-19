@@ -5,6 +5,8 @@ import { QUERY_KEYS } from '@/lib/queryKeys';
 import { CREDIT_WALLET_QUERY_KEY } from '@/hooks/marketplace/useHighlightCredits';
 import { toast } from 'sonner';
 
+export const PENDING_WELCOME_TOAST_KEY = 'cc_pending_welcome_bonus_toast';
+
 export function useCopyTemplate() {
   const supabase = useSupabaseClient();
   const queryClient = useQueryClient();
@@ -60,8 +62,28 @@ export function useCopyTemplate() {
           const { data: afterWallet } = await (supabase as any).rpc('get_my_credit_wallet');
           if (afterWallet && afterWallet.welcome_bonus_claimed === true) {
             const newBalance = Number(afterWallet.balance ?? prevBalance);
-            const delta = newBalance - prevBalance;
+            const delta = Math.max(
+              newBalance - prevBalance,
+              Number(afterWallet?.config?.welcome_bonus_credits ?? 25)
+            );
             if (delta > 0) {
+              // Persist in sessionStorage so the toast ALSO displays cleanly after
+              // useRouter() performs hard window.location.href navigation to /mis-plantillas/[copyId]
+              try {
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem(
+                    PENDING_WELCOME_TOAST_KEY,
+                    JSON.stringify({
+                      delta,
+                      ts: Date.now(),
+                      originPath: window.location.pathname,
+                    })
+                  );
+                }
+              } catch {
+                // Ignore storage errors
+              }
+
               toast.success(
                 `🎉 ¡+${delta} créditos de bienvenida desbloqueados! Ya están en tu saldo.`,
                 { duration: 5500 }

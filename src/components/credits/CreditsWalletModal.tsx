@@ -357,7 +357,7 @@ export function CreditsWalletModal({
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent
-        className="w-[calc(100vw-1.5rem)] sm:max-w-lg p-0 overflow-hidden max-h-[90dvh] flex flex-col rounded-2xl border-2 border-black dark:border-amber-400/60 shadow-2xl bg-white dark:bg-gray-900"
+        className="w-[calc(100%-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-lg p-0 overflow-hidden overflow-x-hidden max-h-[90dvh] flex flex-col rounded-2xl border-2 border-black dark:border-amber-400/60 shadow-2xl bg-white dark:bg-gray-900"
         showCloseButton={false}
       >
         <VisuallyHidden>
@@ -365,7 +365,7 @@ export function CreditsWalletModal({
         </VisuallyHidden>
 
         {/* ── Neo-Brutalist Gold Hero Header ───────────────────────────────── */}
-        <div className="relative bg-gradient-to-br from-[#FFC000] via-amber-400 to-amber-500 px-5 pt-6 pb-5 border-b-2 border-black shrink-0">
+        <div className="relative bg-gradient-to-br from-[#FFC000] via-amber-400 to-amber-500 px-4 sm:px-5 pt-5 sm:pt-6 pb-4 sm:pb-5 border-b-2 border-black shrink-0 min-w-0">
           <button
             type="button"
             onClick={onClose}
@@ -440,7 +440,7 @@ export function CreditsWalletModal({
         </div>
 
         {/* ── Scrollable Body ──────────────────────────────────────────────── */}
-        <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0">
+        <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto overflow-x-hidden flex-1 min-h-0 min-w-0">
           {/* TAB 1: EARN */}
           {activeTab === 'earn' && (
             <>
@@ -489,24 +489,26 @@ export function CreditsWalletModal({
                     type="button"
                     onClick={handleWatchAd}
                     disabled={watchingAd || adCapReached || maxAdBalanceReached}
-                    className="w-full bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-black uppercase text-xs h-10 rounded-xl shadow-[2px_2px_0_#000] disabled:opacity-60"
+                    className="w-full bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-black uppercase text-xs min-h-10 h-auto py-2 px-3 rounded-xl shadow-[2px_2px_0_#000] disabled:opacity-60"
                   >
                     {watchingAd ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="h-4 w-4 mr-1.5 animate-spin shrink-0" />
                     ) : (
-                      <Tv2 className="h-4 w-4 mr-2" />
+                      <Tv2 className="h-4 w-4 mr-1.5 shrink-0" />
                     )}
-                    {adCapReached
-                      ? tr('adCapReachedBtn', 'Límite diario completado')
-                      : maxAdBalanceReached
-                        ? tr('adMaxBalanceBtn', 'Saldo máximo por anuncios alcanzado')
-                        : watchingAd
-                          ? tr('adWatching', 'Mostrando anuncio...')
-                          : adLoading
-                            ? tr('adPreparing', 'Preparando anuncio...')
-                            : tr('watchAdBtn', 'Ver anuncio (+{amount} cr)', {
-                                amount: adRewardCredits,
-                              })}
+                    <span className="truncate">
+                      {adCapReached
+                        ? tr('adCapReachedBtn', 'Límite diario completado')
+                        : maxAdBalanceReached
+                          ? tr('adMaxBalanceBtn', 'Saldo máximo por anuncios alcanzado')
+                          : watchingAd
+                            ? tr('adWatching', 'Mostrando anuncio...')
+                            : adLoading
+                              ? tr('adPreparing', 'Preparando anuncio...')
+                              : tr('watchAdBtn', 'Ver anuncio (+{amount} cr)', {
+                                  amount: adRewardCredits,
+                                })}
+                    </span>
                   </Button>
                 </div>
               ) : (
@@ -523,13 +525,13 @@ export function CreditsWalletModal({
               )}
 
               {/* 2. Referral Card (+50 cr each) */}
-              <div className="rounded-xl border-2 border-black dark:border-gray-700 bg-white dark:bg-gray-800/90 p-4 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-3 min-w-0">
+              <div className="rounded-xl border-2 border-black dark:border-gray-700 bg-white dark:bg-gray-800/90 p-3.5 sm:p-4 space-y-3 min-w-0 overflow-hidden">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                     <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-700 shrink-0">
                       <Users className="h-4 w-4" />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="font-black text-sm text-gray-900 dark:text-white leading-tight">
                         {tr('referralTitle', 'Invita a un coleccionista')}
                       </p>
@@ -548,15 +550,15 @@ export function CreditsWalletModal({
                 </div>
 
                 {referralUrl && (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2">
-                      <code className="text-xs font-mono text-gray-800 dark:text-gray-200 truncate flex-1 min-w-0">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-2.5 py-2 min-w-0 overflow-hidden">
+                      <code className="block text-[11px] sm:text-xs font-mono text-gray-800 dark:text-gray-200 truncate flex-1 min-w-0">
                         {referralUrl}
                       </code>
                       <button
                         type="button"
                         onClick={handleCopyReferral}
-                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-black text-[#FFC000] text-[11px] font-black uppercase hover:bg-gray-800 transition-colors"
+                        className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-black text-[#FFC000] text-[11px] font-black uppercase hover:bg-gray-800 transition-colors"
                       >
                         {copiedRef ? (
                           <>
@@ -712,9 +714,9 @@ export function CreditsWalletModal({
           {activeTab === 'spend' && (
             <>
               {/* 1. Match Boost 24h (30 cr) — Everyone (Free & PRO) */}
-              <div className="rounded-xl border-2 border-black dark:border-[#FFC000] bg-gradient-to-br from-amber-50 to-yellow-50/80 dark:from-amber-950/30 dark:to-gray-800 p-4 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
+              <div className="rounded-xl border-2 border-black dark:border-[#FFC000] bg-gradient-to-br from-amber-50 to-yellow-50/80 dark:from-amber-950/30 dark:to-gray-800 p-3.5 sm:p-4 space-y-3 min-w-0 overflow-hidden">
+                <div className="flex items-start justify-between gap-2.5 min-w-0">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                     <div className="p-2 rounded-lg bg-[#FFC000] text-black border-2 border-black shrink-0">
                       <Zap className="h-4 w-4 fill-black" />
                     </div>
@@ -749,31 +751,33 @@ export function CreditsWalletModal({
                   type="button"
                   onClick={handleActivateMatchBoost}
                   disabled={boostingMatch}
-                  className="w-full bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-black uppercase text-xs h-10 rounded-xl shadow-[2px_2px_0_#000]"
+                  className="w-full bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-black uppercase text-xs h-10 rounded-xl shadow-[2px_2px_0_#000] px-3"
                 >
                   {boostingMatch ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin shrink-0" />
                   ) : (
-                    <Zap className="h-4 w-4 mr-2 fill-black" />
+                    <Zap className="h-4 w-4 mr-1.5 fill-black shrink-0" />
                   )}
-                  {isMatchBoosted
-                    ? tr('matchBoostExtendBtn', 'Extender +24h ({cost} cr)', {
-                        cost: matchBoostCost,
-                      })
-                    : balance >= matchBoostCost
-                      ? tr('matchBoostBtn', '⚡ Impulsar mi perfil 24h ({cost} cr)', {
+                  <span className="truncate">
+                    {isMatchBoosted
+                      ? tr('matchBoostExtendBtn', 'Extender +24h ({cost} cr)', {
                           cost: matchBoostCost,
                         })
-                      : tr('matchBoostNeedMore', 'Necesitas {needed} cr más · Ganar gratis', {
-                          needed: matchBoostCost - balance,
-                        })}
+                      : balance >= matchBoostCost
+                        ? tr('matchBoostBtn', 'Impulsar mi perfil 24h ({cost} cr)', {
+                            cost: matchBoostCost,
+                          })
+                        : tr('matchBoostNeedMore', 'Necesitas {needed} cr más · Ganar gratis', {
+                            needed: matchBoostCost - balance,
+                          })}
+                  </span>
                 </Button>
               </div>
 
               {/* 2. Highlight a Listing (75 cr / 200 cr) */}
-              <div className="rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/80 p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
+              <div className="rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/80 p-3.5 sm:p-4 space-y-2.5 min-w-0 overflow-hidden">
+                <div className="flex items-start justify-between gap-2.5 min-w-0">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                     <div className="p-2 rounded-lg bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 shrink-0">
                       <Sparkles className="h-4 w-4" />
                     </div>
@@ -807,8 +811,8 @@ export function CreditsWalletModal({
               </div>
 
               {/* 3. Extra Single Listing (10 cr) */}
-              <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-3.5 flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0">
+              <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-3.5 flex items-start justify-between gap-2.5 min-w-0 overflow-hidden">
+                <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                   <div className="p-2 rounded-lg bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 shrink-0">
                     <PlusCircle className="h-4 w-4" />
                   </div>
@@ -832,8 +836,8 @@ export function CreditsWalletModal({
 
               {/* 4. PRO Upsell (if not PRO) */}
               {!wallet.isPro && (
-                <div className="rounded-xl bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-950/40 dark:to-gray-800 border-2 border-amber-400/70 p-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="rounded-xl bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-950/40 dark:to-gray-800 border-2 border-amber-400/70 p-3.5 flex items-center justify-between gap-2.5 min-w-0 overflow-hidden">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div className="p-2 rounded-full bg-[#FFC000] text-black shrink-0">
                       <Crown className="h-4 w-4" />
                     </div>

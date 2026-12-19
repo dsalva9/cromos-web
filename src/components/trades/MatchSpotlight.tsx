@@ -235,7 +235,7 @@ export function MatchSpotlight({
           {/* Gold header */}
           <div className="bg-gradient-to-r from-gold via-yellow-400 to-gold px-4 py-2.5 sm:py-3.5 border-b-2 border-black flex items-center justify-center gap-2 flex-wrap">
             <p className="text-xs sm:text-sm font-black uppercase text-gray-900/70 text-center">
-              ⚡ {ts('matchIn', { collection: collectionTitle })}
+              {ts('matchIn', { collection: collectionTitle })}
             </p>
             {match.is_match_boosted && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black text-[#FFC000] text-[10px] font-black uppercase tracking-wider">

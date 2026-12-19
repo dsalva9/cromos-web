@@ -275,20 +275,20 @@ function ProfileContent() {
         <div className="mb-12">
           <ModernCard className="bg-white dark:bg-gray-800 border-2 border-black dark:border-gray-700 rounded-md shadow-xl overflow-hidden">
             {/* Gradient Header */}
-            <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6">
-              <div className="flex items-center space-x-6">
+            <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-4 sm:p-6">
+              <div className="flex items-center gap-4 sm:gap-6 min-w-0">
                 {/* Avatar */}
-                <div className="relative">
-                  <div className="w-24 h-24 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center shadow-xl border-4 border-white/30">
-                    <User className="w-12 h-12 text-white" />
+                <div className="relative shrink-0">
+                  <div className="w-16 h-16 sm:w-24 sm:h-24 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center shadow-xl border-4 border-white/30">
+                    <User className="w-8 h-8 sm:w-12 sm:h-12 text-white" />
                   </div>
-                  <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-green-400 rounded-full flex items-center justify-center shadow-lg">
-                    <CheckCircle className="w-5 h-5 text-white" />
+                  <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-8 sm:h-8 bg-green-400 rounded-full flex items-center justify-center shadow-lg">
+                    <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                   </div>
                 </div>
 
                 {/* Profile Info */}
-                <div className="flex-1 text-white">
+                <div className="flex-1 min-w-0 text-white">
                   {editingNickname ? (
                     <div className="space-y-3">
                       <div className="flex space-x-2">
@@ -296,13 +296,13 @@ function ProfileContent() {
                           value={tempNickname}
                           onChange={e => setTempNickname(e.target.value)}
                           placeholder={t('usernamePlaceholder')}
-                          className="bg-gray-50 border-2 border-black text-gray-900 focus:border-gold focus:ring-gold flex-1"
+                          className="bg-gray-50 border-2 border-black text-gray-900 focus:border-gold focus:ring-gold flex-1 min-w-0"
                           onKeyDown={handleKeyDown}
                           ref={inputRef}
                           disabled={actionLoading['nick-user']}
                         />
                       </div>
-                      <div className="flex space-x-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           onClick={handleSaveNickname}
@@ -333,24 +333,26 @@ function ProfileContent() {
                       </div>
                     </div>
                   ) : (
-                    <div>
-                      <div className="flex items-center space-x-3 mb-2">
-                        <h2 className="text-3xl font-bold">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 sm:gap-3 mb-1.5 min-w-0">
+                        <h2 className="text-xl sm:text-3xl font-bold truncate">
                           {displayNickname || t('noName')}
                         </h2>
                         <Button
                           size="sm"
                           onClick={handleEditNickname}
-                          className="bg-white/20 hover:bg-white/30 backdrop-blur-sm border border-white/30 text-white p-2"
+                          className="bg-white/20 hover:bg-white/30 backdrop-blur-sm border border-white/30 text-white p-2 shrink-0"
                           type="button"
                         >
                           <Edit3 className="w-4 h-4" />
                         </Button>
                       </div>
-                      <p className="text-white/90 mb-3">{user?.email}</p>
-                      <div className="flex items-center space-x-6 text-sm">
-                        <div className="flex items-center space-x-2">
-                          <Calendar className="w-4 h-4" />
+                      <p className="text-white/90 text-xs sm:text-sm mb-3 break-all">
+                        {user?.email}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="w-4 h-4 shrink-0" />
                           <span>
                             {t('since')}{' '}
                             {new Date(
@@ -358,8 +360,8 @@ function ProfileContent() {
                             ).toLocaleDateString()}
                           </span>
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <Users className="w-4 h-4" />
+                        <div className="flex items-center gap-1.5">
+                          <Users className="w-4 h-4 shrink-0" />
                           <span>
                             {(ownedCollections?.length || 0) === 1
                               ? t('collectionsCount', { count: 1 })

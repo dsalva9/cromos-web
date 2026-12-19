@@ -149,7 +149,7 @@ export function useMatchSwiper(): UseMatchSwiperReturn {
   const selectedCollectionId = selectedCopyId; // exposed as selectedCollectionId for API compat
   const selectedTemplateId = selectedCollection?.template_id ?? null;
 
-  // ---- Auto-select collection ----
+  // ---- Auto-select collection (or exit loading cleanly when user has 0 collections) ----
   useEffect(() => {
     if (collections.length > 0 && !collectionInitRef.current) {
       collectionInitRef.current = true;
@@ -157,8 +157,10 @@ export function useMatchSwiper(): UseMatchSwiperReturn {
       const id = active ? active.copy_id : collections[0].copy_id;
       setSelectedCopyId(id);
       setSeenIds(loadSeen(id));
+    } else if (!authLoading && !collectionsLoading && collections.length === 0) {
+      setPhase('exhausted');
     }
-  }, [collections]);
+  }, [collections, authLoading, collectionsLoading]);
 
   // ---- Restore geo from localStorage ----
   useEffect(() => {
@@ -377,7 +379,7 @@ export function useMatchSwiper(): UseMatchSwiperReturn {
     selectedTemplateId,
     selectedCollectionTitle: selectedCollection?.title ?? null,
     collections,
-    collectionsLoading,
+    collectionsLoading: authLoading || collectionsLoading,
     filters,
     geoCoords,
     error,

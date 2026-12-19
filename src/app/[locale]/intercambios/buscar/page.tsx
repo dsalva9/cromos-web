@@ -298,6 +298,23 @@ function MatchFinderContent() {
     setIsCollDropdownOpen(true);
   }, []);
 
+  // ---- No collections (check BEFORE loading phase so 0-collection users never spin forever) ----
+  if (!swiper.collectionsLoading && swiper.collections.length === 0) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+        <div className="container mx-auto px-4 py-8 max-w-6xl">
+          <EmptyState
+            icon={ArrowRightLeft}
+            title={t('noCollections')}
+            description={t('noCollectionsDesc')}
+            actionLabel={t('addCollectionCta')}
+            actionHref="/templates"
+          />
+        </div>
+      </div>
+    );
+  }
+
   // ---- Loading state ----
   if (swiper.phase === 'loading' && !swiper.error) {
     return (
@@ -307,23 +324,6 @@ function MatchFinderContent() {
           <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">
             Buscando matches...
           </p>
-        </div>
-      </div>
-    );
-  }
-
-  // ---- No collections ----
-  if (swiper.collections.length === 0 && !swiper.collectionsLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-        <div className="container mx-auto px-4 py-8 max-w-6xl">
-          <EmptyState
-            icon={ArrowRightLeft}
-            title={t('noCollections')}
-            description={t('noCollectionsDesc')}
-            actionLabel={t('addCollectionCta')}
-            actionHref="/marketplace"
-          />
         </div>
       </div>
     );
@@ -461,10 +461,10 @@ function MatchFinderContent() {
               )}
               <span className="truncate">
                 {isMatchBoosted && boostRemaining
-                  ? trMatch('boostActiveCta', '⚡ Impulsado · {time}', {
+                  ? trMatch('boostActiveCta', 'Impulsado · {time}', {
                       time: boostRemaining,
                     })
-                  : trMatch('boostCta', '⚡ Impulsar mi perfil 24h ({cost} cr)', {
+                  : trMatch('boostCta', 'Impulsar mi perfil 24h ({cost} cr)', {
                       cost: matchBoostCost,
                     })}
               </span>

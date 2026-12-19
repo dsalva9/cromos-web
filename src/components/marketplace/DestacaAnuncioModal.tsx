@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
 import { Sparkles, Clock, X, Tv2, Loader2, CheckCircle2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -214,6 +215,9 @@ export function DestacaAnuncioModal({
         className="sm:max-w-md p-0 overflow-y-auto max-h-[90vh] rounded-2xl border-0 shadow-2xl"
         showCloseButton={false}
       >
+        <VisuallyHidden>
+          <DialogTitle>{t('title')}</DialogTitle>
+        </VisuallyHidden>
         {/* ── Golden Header (same for both modes) ─────────────────────────── */}
         <div className="relative bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-400 px-6 pt-8 pb-6 text-center">
           <button

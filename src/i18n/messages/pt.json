@@ -147,7 +147,21 @@
         "rateLimited": "Aguarde antes de ver outro anúncio",
         "dailyLimitReached": "Atingiu o limite diário de créditos",
         "openWallet": "Minha Carteira"
-      }
+      },
+      "subtitle": "Gerencie sua conta, saldo de Créditos e coleções",
+      "ignoredUsers": "Usuários ignorados",
+      "since": "Membro desde",
+      "collectionsCount": "{count} coleção",
+      "collectionsCountPlural": "{count} coleções",
+      "successMessage": "Nome atualizado com sucesso",
+      "errorMessage": "Erro ao atualizar o nome",
+      "errorTitle": "Erro ao carregar o perfil",
+      "retryButton": "Tentar novamente",
+      "usernamePlaceholder": "Seu nome de usuário",
+      "saving": "Salvando...",
+      "saveButton": "Salvar",
+      "cancelButton": "Cancelar",
+      "noName": "Sem nome"
     },
     "completar": {
       "title": "Complete o seu Perfil",
@@ -2186,6 +2200,13 @@
         },
         "warning": "Esta ação é irreversível",
         "button": "Excluir minha conta"
+      },
+      "proCard": {
+        "title": "Assinatura PRO",
+        "descPro": "Gerencie sua assinatura, consulte benefícios e data de renovação.",
+        "descFree": "Assine o PRO para ter anúncios ativos ilimitados, zero publicidade e 800 Créditos/mês.",
+        "ctaPro": "Gerenciar PRO",
+        "ctaFree": "Ver planos PRO"
       }
     },
     "legal": {
@@ -3228,8 +3249,8 @@
         "swipeHint": "Deslize para decidir",
         "keyboardHint": "← Passar · → Propor · Espaço = Detalhe"
       },
-      "boostCta": "⚡ Impulsionar meu perfil 24h ({cost} cr)",
-      "boostActiveCta": "⚡ Impulsionado · {time}",
+      "boostCta": "Impulsionar meu perfil 24h ({cost} cr)",
+      "boostActiveCta": "Impulsionado · {time}",
       "boostNeedCredits": "Você precisa de mais {needed} Créditos para impulsionar seu perfil por 24h.",
       "boostSuccess": "⚡ Perfil impulsionado por 24h! Você aparecerá primeiro no Match.",
       "boostError": "Não foi possível ativar o Impulso Match.",
@@ -3530,7 +3551,7 @@
     "matchBoostTitle": "Impulsionar meu perfil no Match (24h)",
     "matchBoostDesc": "Apareça primeiro nas buscas do Match e no buscador de repetidas com selo dourado por 24 horas.",
     "matchBoostActiveTime": "Ativo · {time}",
-    "matchBoostBtn": "⚡ Impulsionar perfil 24h ({cost} cr)",
+    "matchBoostBtn": "Impulsionar perfil 24h ({cost} cr)",
     "matchBoostExtendBtn": "Estender +24h ({cost} cr)",
     "matchBoostNeedMore": "Faltam {needed} cr · Ganhar grátis",
     "matchBoostSuccess": "⚡ Impulso Match ativado por 24 horas!",
@@ -3561,6 +3582,7 @@
       "spend_ai_scan": "Scanner IA",
       "admin_grant": "Admin",
       "refund": "Reembolso"
-    }
+    },
+    "welcomeUnlockedToast": "🎉 +{amount} Créditos de boas-vindas desbloqueados! Já estão no seu saldo."
   }
 }

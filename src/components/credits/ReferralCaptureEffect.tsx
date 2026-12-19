@@ -7,6 +7,7 @@ import { useDeviceId } from '@/hooks/useDeviceId';
 import { safeStorage } from '@/lib/safeStorage';
 import { toast } from '@/lib/toast';
 import { CREDIT_WALLET_QUERY_KEY } from '@/hooks/marketplace/useHighlightCredits';
+import { PENDING_WELCOME_TOAST_KEY } from '@/hooks/templates/useCopyTemplate';
 import { useTranslations } from 'next-intl';
 
 export const PENDING_REFERRAL_STORAGE_KEY = 'cc_pending_referral_code';
@@ -50,6 +51,41 @@ export function ReferralCaptureEffect() {
       // Non-fatal
     }
   }, []);
+
+  // 1b. Surface deferred +25 cr welcome bonus toast after hard redirect to /mis-plantillas/[copyId]
+  useEffect(() => {
+    if (typeof window === 'undefined' || loading || !user?.id) return;
+    try {
+      const raw = sessionStorage.getItem(PENDING_WELCOME_TOAST_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        delta?: number;
+        ts?: number;
+        originPath?: string;
+      };
+      const isFresh = typeof parsed.ts === 'number' && Date.now() - parsed.ts < 60_000;
+      const navigatedAway = parsed.originPath !== window.location.pathname;
+      if (!isFresh) {
+        sessionStorage.removeItem(PENDING_WELCOME_TOAST_KEY);
+        return;
+      }
+      if (navigatedAway && parsed.delta && parsed.delta > 0) {
+        sessionStorage.removeItem(PENDING_WELCOME_TOAST_KEY);
+        queryClient.invalidateQueries({ queryKey: CREDIT_WALLET_QUERY_KEY });
+        const fn = t as unknown as {
+          has?: (k: string) => boolean;
+          (k: string, v?: Record<string, string | number>): string;
+        };
+        const msg =
+          typeof fn.has === 'function' && fn.has('welcomeUnlockedToast')
+            ? fn('welcomeUnlockedToast', { amount: parsed.delta })
+            : `🎉 ¡+${parsed.delta} créditos de bienvenida desbloqueados! Ya están en tu saldo.`;
+        toast.success(msg, { duration: 5500 });
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [loading, user?.id, queryClient, t]);
 
   // 2. Register stored referral code once user is authenticated
   useEffect(() => {

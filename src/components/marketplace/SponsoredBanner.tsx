@@ -70,6 +70,23 @@ export function SponsoredBanner({
     : 0;
   const showRating = visibleRating > 0;
 
+  const clampOffset = (value: number | undefined, limit: number) => {
+    const n = Number(value) || 0;
+    return Math.max(-limit, Math.min(limit, n));
+  };
+  const clampScale = (value: number | undefined) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return 1;
+    return Math.max(0.6, Math.min(2.2, n));
+  };
+
+  const mobileTransform = affiliate.image_config?.mobile
+    ? `translate(${clampOffset(affiliate.image_config.mobile.x, 18)}px, ${clampOffset(affiliate.image_config.mobile.y, 18)}px) scale(${clampScale(affiliate.image_config.mobile.scale)}) rotate(3deg)`
+    : undefined;
+  const desktopTransform = affiliate.image_config?.desktop
+    ? `translate(${clampOffset(affiliate.image_config.desktop.x, 24)}px, ${clampOffset(affiliate.image_config.desktop.y, 24)}px) scale(${clampScale(affiliate.image_config.desktop.scale)}) rotate(3deg)`
+    : undefined;
+
   const handleClick = () => {
     if (affiliate.id) {
       recordAffiliateEvent(affiliate.id, 'click');
@@ -137,13 +154,15 @@ export function SponsoredBanner({
           onClick={handleClick}
           className="flex items-center gap-3 bg-gradient-to-r from-amber-50 to-orange-50/70 dark:from-amber-950/15 dark:to-orange-950/10 border border-amber-200/80 dark:border-amber-900/40 rounded-xl p-2.5 sm:p-3 shadow-sm hover:border-amber-300 dark:hover:border-amber-800 transition-all duration-300 cursor-pointer group"
         >
-          <div className="relative w-10 h-14 sm:w-12 sm:h-16 shrink-0 rounded-md overflow-hidden border border-gray-200/40 dark:border-gray-800 shadow-[2px_2px_0px_0px_rgba(245,158,11,0.15)] bg-white dark:bg-gray-800 flex items-center justify-center p-0.5">
+          <div className="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-lg overflow-hidden border border-amber-200/70 dark:border-amber-800/50 shadow-[2px_2px_0px_0px_rgba(245,158,11,0.15)] bg-white flex items-center justify-center p-1">
             <Image
               src={affiliate.image_url}
               alt={affiliate.title}
-              fill
-              className="object-contain p-0.5 transition-transform duration-300 group-hover:scale-105"
-              sizes="(max-width: 640px) 40px, 48px"
+              width={56}
+              height={56}
+              priority
+              className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+              sizes="(max-width: 640px) 48px, 56px"
             />
           </div>
           <div className="flex-1 min-w-0 text-left">
@@ -215,20 +234,15 @@ export function SponsoredBanner({
           {/* Right Column: Rotated Image with glowing backdrop */}
           <div className="col-span-4 flex justify-end relative h-16 w-full pr-1">
             <div className="absolute w-12 h-12 bg-purple-600/10 rounded-full blur-xs top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-            <div className="relative w-16 h-16">
+            <div className="relative w-16 h-16 overflow-hidden rounded-lg bg-white/95 p-1 flex items-center justify-center">
               <Image
                 src={affiliate.image_url}
                 alt={affiliate.title}
-                fill
-                className="object-contain transform rotate-3"
-                style={
-                  affiliate.image_config
-                    ? {
-                        transform: `translate(${affiliate.image_config.mobile?.x || 0}px, ${affiliate.image_config.mobile?.y || 0}px) scale(${affiliate.image_config.mobile?.scale || 1}) rotate(3deg)`,
-                      }
-                    : undefined
-                }
-                sizes="80px"
+                width={64}
+                height={64}
+                className="w-full h-full object-contain transform rotate-3"
+                style={mobileTransform ? { transform: mobileTransform } : undefined}
+                sizes="64px"
                 priority
               />
             </div>
@@ -314,13 +328,7 @@ export function SponsoredBanner({
               alt={affiliate.title}
               fill
               className="object-contain transform rotate-3 group-hover:rotate-6 transition-transform duration-300"
-              style={
-                affiliate.image_config
-                  ? {
-                      transform: `translate(${affiliate.image_config.desktop?.x || 0}px, ${affiliate.image_config.desktop?.y || 0}px) scale(${affiliate.image_config.desktop?.scale || 1}) rotate(3deg)`,
-                    }
-                  : undefined
-              }
+              style={desktopTransform ? { transform: desktopTransform } : undefined}
               sizes="100px"
               priority
             />

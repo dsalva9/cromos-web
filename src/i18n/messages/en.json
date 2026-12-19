@@ -147,7 +147,21 @@
         "rateLimited": "Please wait before watching another ad",
         "dailyLimitReached": "You've reached the daily credit limit",
         "openWallet": "My Wallet"
-      }
+      },
+      "subtitle": "Manage your account, Credits balance, and collections",
+      "ignoredUsers": "Ignored users",
+      "since": "Member since",
+      "collectionsCount": "{count} collection",
+      "collectionsCountPlural": "{count} collections",
+      "successMessage": "Username updated successfully",
+      "errorMessage": "Error updating username",
+      "errorTitle": "Error loading profile",
+      "retryButton": "Retry",
+      "usernamePlaceholder": "Your username",
+      "saving": "Saving...",
+      "saveButton": "Save",
+      "cancelButton": "Cancel",
+      "noName": "No name"
     },
     "completar": {
       "title": "Complete Your Profile",
@@ -2082,6 +2096,13 @@
         },
         "warning": "This action is irreversible",
         "button": "Delete my account"
+      },
+      "proCard": {
+        "title": "PRO Subscription",
+        "descPro": "Manage your subscription, review benefits, and check your renewal date.",
+        "descFree": "Go PRO for unlimited active listings, zero ads, and 800 Credits/month.",
+        "ctaPro": "Manage PRO",
+        "ctaFree": "See PRO plans"
       }
     },
     "legal": {
@@ -3228,8 +3249,8 @@
         "swipeHint": "Swipe to decide",
         "keyboardHint": "← Pass · → Propose · Space = Detail"
       },
-      "boostCta": "⚡ Boost my profile 24h ({cost} cr)",
-      "boostActiveCta": "⚡ Boosted · {time}",
+      "boostCta": "Boost my profile 24h ({cost} cr)",
+      "boostActiveCta": "Boosted · {time}",
       "boostNeedCredits": "You need {needed} more Credits to boost your profile for 24h.",
       "boostSuccess": "⚡ Profile boosted for 24h! You now appear first in Match.",
       "boostError": "Could not activate Match Boost.",
@@ -3530,7 +3551,7 @@
     "matchBoostTitle": "Boost my Match profile (24h)",
     "matchBoostDesc": "Appear first in Match searches and duplicate finders with a golden badge for 24 hours.",
     "matchBoostActiveTime": "Active · {time}",
-    "matchBoostBtn": "⚡ Boost my profile 24h ({cost} cr)",
+    "matchBoostBtn": "Boost my profile 24h ({cost} cr)",
     "matchBoostExtendBtn": "Extend +24h ({cost} cr)",
     "matchBoostNeedMore": "Need {needed} more cr · Earn free",
     "matchBoostSuccess": "⚡ Match Boost activated for 24 hours!",
@@ -3561,6 +3582,7 @@
       "spend_ai_scan": "AI Scan",
       "admin_grant": "Admin",
       "refund": "Refund"
-    }
+    },
+    "welcomeUnlockedToast": "🎉 +{amount} welcome Credits unlocked! Already in your balance."
   }
 }

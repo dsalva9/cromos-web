@@ -70,12 +70,18 @@ export function SystemSettingsTab() {
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white mb-2">
-                Suscripción PRO
+                {(t as unknown as { has?: (k: string) => boolean }).has?.('system.proCard.title')
+                  ? t('system.proCard.title')
+                  : 'Suscripción PRO'}
               </h3>
               <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mb-4">
                 {isPro
-                  ? 'Gestiona tu suscripción, consulta beneficios y fecha de renovación.'
-                  : 'Hazte PRO para disfrutar de subidas ilimitadas, sin anuncios y más.'}
+                  ? ((t as unknown as { has?: (k: string) => boolean }).has?.('system.proCard.descPro')
+                      ? t('system.proCard.descPro')
+                      : 'Gestiona tu suscripción, consulta beneficios y fecha de renovación.')
+                  : ((t as unknown as { has?: (k: string) => boolean }).has?.('system.proCard.descFree')
+                      ? t('system.proCard.descFree')
+                      : 'Hazte PRO para disfrutar de anuncios activos ilimitados, sin publicidad y 800 créditos/mes.')}
               </p>
               <Button
                 asChild
@@ -83,7 +89,13 @@ export function SystemSettingsTab() {
               >
                 <Link href="/pro">
                   <Crown className="h-4 w-4 mr-2" />
-                  {isPro ? 'Gestionar PRO' : 'Ver planes PRO'}
+                  {isPro
+                    ? ((t as unknown as { has?: (k: string) => boolean }).has?.('system.proCard.ctaPro')
+                        ? t('system.proCard.ctaPro')
+                        : 'Gestionar PRO')
+                    : ((t as unknown as { has?: (k: string) => boolean }).has?.('system.proCard.ctaFree')
+                        ? t('system.proCard.ctaFree')
+                        : 'Ver planes PRO')}
                 </Link>
               </Button>
             </div>
