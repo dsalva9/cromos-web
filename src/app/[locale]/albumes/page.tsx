@@ -8,6 +8,7 @@ import {
 } from '@/lib/templates/server-templates';
 import { PublicAlbumsContent } from '@/components/albums/PublicAlbumsContent';
 import {
+  DEFAULT_TEMPLATE_SORT,
   getDefaultOriginForWorld,
   isTemplateCategory,
   isTemplateSortOption,
@@ -72,7 +73,7 @@ export default async function AlbumesPage({ params, searchParams }: Props) {
   const initialOrigin = parseOriginParam(sp.tab, initialCategory);
   const initialSortBy: TemplateSortOption = isTemplateSortOption(sp.sort)
     ? sp.sort
-    : 'recent';
+    : DEFAULT_TEMPLATE_SORT;
   const initialSearch = sp.search?.trim() || '';
 
   const isFeaturedFilter =

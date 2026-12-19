@@ -5,6 +5,7 @@ import {
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { TemplatesContent } from '@/components/templates/TemplatesContent';
 import {
+  DEFAULT_TEMPLATE_SORT,
   getDefaultOriginForWorld,
   isTemplateCategory,
   isTemplateSortOption,
@@ -83,7 +84,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
   const initialOrigin = parseOriginParam(sp.tab, initialCategory);
   const initialSortBy: TemplateSortOption = isTemplateSortOption(sp.sort)
     ? sp.sort
-    : 'recent';
+    : DEFAULT_TEMPLATE_SORT;
   const initialSearch = sp.search?.trim() || '';
 
   const isFeaturedFilter =

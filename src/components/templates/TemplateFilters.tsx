@@ -89,9 +89,9 @@ export function TemplateFilters({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="recent">{t('sortRecent')}</SelectItem>
-                <SelectItem value="active">{t('sortActive')}</SelectItem>
                 <SelectItem value="popular">{t('sortPopular')}</SelectItem>
+                <SelectItem value="active">{t('sortActive')}</SelectItem>
+                <SelectItem value="recent">{t('sortRecent')}</SelectItem>
                 <SelectItem value="rating">{t('sortRating')}</SelectItem>
               </SelectContent>
             </Select>

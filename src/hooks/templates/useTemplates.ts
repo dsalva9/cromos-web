@@ -5,10 +5,11 @@ import { useProfileCompletion } from '@/components/providers/ProfileCompletionPr
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { QUERY_KEYS } from '@/lib/queryKeys';
 import type { TemplateCategory } from '@/types/v1.6.0';
-import type {
-  TemplateLiquidityMetrics,
-  TemplateOriginFilter,
-  TemplateSortOption,
+import {
+  DEFAULT_TEMPLATE_SORT,
+  type TemplateLiquidityMetrics,
+  type TemplateOriginFilter,
+  type TemplateSortOption,
 } from '@/types/templates';
 export {
   TEMPLATE_CATEGORIES,
@@ -74,7 +75,7 @@ interface UseTemplatesParams {
  */
 export function useTemplates({
   search = '',
-  sortBy = 'recent',
+  sortBy = DEFAULT_TEMPLATE_SORT,
   originFilter = 'all',
   category = null,
   limit = 12,
@@ -83,7 +84,7 @@ export function useTemplates({
   initialOrigin = 'official',
   initialCategory = null,
   initialSearch = '',
-  initialSortBy = 'recent',
+  initialSortBy = DEFAULT_TEMPLATE_SORT,
   initialCounts,
 }: UseTemplatesParams = {}) {
   const supabase = useSupabaseClient();

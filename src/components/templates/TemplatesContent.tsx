@@ -11,6 +11,7 @@ import {
   type PublicTemplateCounts,
 } from '@/hooks/templates/useTemplates';
 import {
+  DEFAULT_TEMPLATE_SORT,
   getDefaultOriginForWorld,
   isTemplateSortOption,
   readPreferredWorldFromStorage,
@@ -61,7 +62,7 @@ export function TemplatesContent({
   initialCategory = null,
   initialOrigin,
   initialSearch = '',
-  initialSortBy = 'recent',
+  initialSortBy = DEFAULT_TEMPLATE_SORT,
   hasExplicitCategoryParam = false,
 }: TemplatesContentProps) {
   const { user } = useUser();
@@ -128,7 +129,7 @@ export function TemplatesContent({
     }
   }, [hasExplicitCategoryParam, categoryParam, initialCategory]);
 
-  // Keep state in sync if URL ?tab= or ?category= changes externally (e.g. browser back/forward)
+  // Keep state in sync if URL ?tab=, ?category=, or ?sort= changes externally (e.g. browser back/forward)
   useEffect(() => {
     if (isFirstUrlSyncRef.current) {
       isFirstUrlSyncRef.current = false;
@@ -147,7 +148,9 @@ export function TemplatesContent({
     } else if (!originManuallySelectedRef.current) {
       setOriginFilter(getDefaultOriginForWorld(nextCategory));
     }
-  }, [tabParam, categoryParam, initialCategory]);
+
+    setSortBy(isTemplateSortOption(sortParam) ? sortParam : initialSortBy);
+  }, [tabParam, categoryParam, sortParam, initialCategory, initialSortBy]);
 
   const {
     templates: fetchedTemplates,
@@ -184,7 +187,7 @@ export function TemplatesContent({
     setSortBy(value);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      if (value === 'recent') {
+      if (value === DEFAULT_TEMPLATE_SORT) {
         url.searchParams.delete('sort');
       } else {
         url.searchParams.set('sort', value);

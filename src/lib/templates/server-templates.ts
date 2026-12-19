@@ -7,9 +7,10 @@ import type {
     ItemFieldDefinition,
     TemplateCategory,
 } from '@/types/v1.6.0';
-import type {
-    TemplateLiquidityMetrics,
-    TemplateSortOption,
+import {
+    DEFAULT_TEMPLATE_SORT,
+    type TemplateLiquidityMetrics,
+    type TemplateSortOption,
 } from '@/types/templates';
 export {
     TEMPLATE_CATEGORIES,
@@ -98,7 +99,7 @@ async function createTemplatesServerClient() {
 export async function getPublicTemplates(params: GetTemplatesParams = {}) {
     const {
         search = '',
-        sortBy = 'recent',
+        sortBy = DEFAULT_TEMPLATE_SORT,
         limit = 12,
         offset = 0,
         countryCode,

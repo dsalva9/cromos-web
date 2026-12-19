@@ -11,6 +11,8 @@ export type TemplateOriginFilter = 'official' | 'community' | 'all';
 export type TemplateSortOption = 'recent' | 'active' | 'popular' | 'rating';
 export type PreferredWorld = 'all' | TemplateCategory;
 
+export const DEFAULT_TEMPLATE_SORT: TemplateSortOption = 'popular';
+
 export const PREFERRED_WORLD_STORAGE_KEY = 'cambiocromos_preferred_world';
 
 export const COLLECTORS_COLD_START_THRESHOLD = 10;

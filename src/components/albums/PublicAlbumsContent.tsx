@@ -27,6 +27,7 @@ import {
   type PublicTemplateCounts,
 } from '@/hooks/templates/useTemplates';
 import {
+  DEFAULT_TEMPLATE_SORT,
   getDefaultOriginForWorld,
   isTemplateSortOption,
   readPreferredWorldFromStorage,
@@ -64,7 +65,7 @@ export function PublicAlbumsContent({
   initialCategory = null,
   initialOrigin,
   initialSearch = '',
-  initialSortBy = 'recent',
+  initialSortBy = DEFAULT_TEMPLATE_SORT,
   hasExplicitCategoryParam = false,
 }: PublicAlbumsContentProps) {
   const t = useTranslations('albumes');
@@ -116,15 +117,13 @@ export function PublicAlbumsContent({
         setOriginFilter(getDefaultOriginForWorld(nextCategory));
       }
 
-      if (isTemplateSortOption(sort)) {
-        setSortBy(sort);
-      }
+      setSortBy(isTemplateSortOption(sort) ? sort : initialSortBy);
     };
 
     syncFromUrl();
     window.addEventListener('popstate', syncFromUrl);
     return () => window.removeEventListener('popstate', syncFromUrl);
-  }, [hasExplicitCategoryParam, initialCategory]);
+  }, [hasExplicitCategoryParam, initialCategory, initialSortBy]);
 
   const handleOriginFilterChange = useCallback(
     (next: TemplateOriginFilter) => {
@@ -171,7 +170,7 @@ export function PublicAlbumsContent({
     setSortBy(next);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      if (next === 'recent') {
+      if (next === DEFAULT_TEMPLATE_SORT) {
         url.searchParams.delete('sort');
       } else {
         url.searchParams.set('sort', next);
@@ -262,14 +261,14 @@ export function PublicAlbumsContent({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="recent">
-                      {tTemplates('filters.sortRecent')}
+                    <SelectItem value="popular">
+                      {tTemplates('filters.sortPopular')}
                     </SelectItem>
                     <SelectItem value="active">
                       {tTemplates('filters.sortActive')}
                     </SelectItem>
-                    <SelectItem value="popular">
-                      {tTemplates('filters.sortPopular')}
+                    <SelectItem value="recent">
+                      {tTemplates('filters.sortRecent')}
                     </SelectItem>
                     <SelectItem value="rating">
                       {tTemplates('filters.sortRating')}
