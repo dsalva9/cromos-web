@@ -1,8 +1,13 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
+import { QUERY_KEYS } from '@/lib/queryKeys';
+import { CREDIT_WALLET_QUERY_KEY } from '@/hooks/marketplace/useHighlightCredits';
+import { toast } from 'sonner';
 
 export function useCopyTemplate() {
   const supabase = useSupabaseClient();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
 
   const copyTemplate = async (
@@ -12,8 +17,22 @@ export function useCopyTemplate() {
     try {
       setLoading(true);
 
+      // Snapshot welcome bonus status before copying so we can celebrate when DB trigger unlocks +25 cr
+      let wasWelcomeUnclaimed = false;
+      let prevBalance = 0;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: beforeWallet } = await (supabase as any).rpc('get_my_credit_wallet');
+        if (beforeWallet && beforeWallet.welcome_bonus_claimed === false) {
+          wasWelcomeUnclaimed = true;
+          prevBalance = Number(beforeWallet.balance ?? 0);
+        }
+      } catch {
+        // Non-fatal
+      }
+
       const { data, error } = await supabase.rpc('copy_template', {
-        p_template_id: parseInt(templateId),
+        p_template_id: parseInt(templateId, 10),
         p_custom_title: customTitle || undefined,
       });
 
@@ -30,9 +49,31 @@ export function useCopyTemplate() {
         throw new Error('No se devolvió ningún ID de copia');
       }
 
+      // Refresh collections & wallet caches
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userCollections() });
+      queryClient.invalidateQueries({ queryKey: CREDIT_WALLET_QUERY_KEY });
+
+      // Check if DB onboarding trigger just granted +25 welcome credits (+ optional +50 referral)
+      if (wasWelcomeUnclaimed) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const { data: afterWallet } = await (supabase as any).rpc('get_my_credit_wallet');
+          if (afterWallet && afterWallet.welcome_bonus_claimed === true) {
+            const newBalance = Number(afterWallet.balance ?? prevBalance);
+            const delta = newBalance - prevBalance;
+            if (delta > 0) {
+              toast.success(
+                `🎉 ¡+${delta} créditos de bienvenida desbloqueados! Ya están en tu saldo.`,
+                { duration: 5500 }
+              );
+            }
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
       return data.toString();
-    } catch (error) {
-      throw error;
     } finally {
       setLoading(false);
     }

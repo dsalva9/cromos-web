@@ -5,7 +5,7 @@ import {
   User,
   TrendingUp,
   MapPin,
-  Heart,
+  Zap,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
@@ -18,6 +18,7 @@ interface TradeMatch {
   total_mutual_overlap: number;
   distance_km?: number | null;
   postcode?: string | null;
+  is_match_boosted?: boolean;
 }
 
 interface MatchCardProps {
@@ -42,13 +43,24 @@ function formatDistanceShort(km: number | null): string | null {
   return '> 500 km';
 }
 
-export function MatchCard({ match, collectionId, rank }: MatchCardProps) {
+export function MatchCard({ match }: MatchCardProps) {
   const t = useTranslations('trades.finder');
   const displayName = match.nickname || 'Usuario';
   const distText = formatDistanceShort(match.distance_km ?? null);
 
+  const boostedLabel =
+    (t as unknown as { has?: (k: string) => boolean }).has?.('boostedBadge')
+      ? t('boostedBadge')
+      : 'Impulsado';
+
   return (
-    <ModernCard className="bg-white dark:bg-gray-800 border-2 border-black transition-all duration-200 hover:border-gold hover:shadow-2xl cursor-pointer h-full">
+    <ModernCard
+      className={`bg-white dark:bg-gray-800 border-2 transition-all duration-200 hover:border-gold hover:shadow-2xl cursor-pointer h-full ${
+        match.is_match_boosted
+          ? 'border-[#FFC000] ring-2 ring-[#FFC000]/40'
+          : 'border-black'
+      }`}
+    >
       <ModernCardContent className="p-5">
         {/* User Header — bigger avatar, name + distance */}
         <div className="flex items-center space-x-3 mb-4">
@@ -61,14 +73,22 @@ export function MatchCard({ match, collectionId, rank }: MatchCardProps) {
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-bold uppercase text-gray-900 dark:text-white truncate text-sm">
-              <UserLink
-                userId={match.match_user_id}
-                nickname={match.nickname}
-                variant="bold"
-                forceSpan={true}
-              />
-            </h3>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h3 className="font-bold uppercase text-gray-900 dark:text-white truncate text-sm">
+                <UserLink
+                  userId={match.match_user_id}
+                  nickname={match.nickname}
+                  variant="bold"
+                  forceSpan={true}
+                />
+              </h3>
+              {match.is_match_boosted && (
+                <Badge className="bg-[#FFC000] text-black border border-black font-black uppercase text-[9px] px-1.5 py-0 h-4 inline-flex items-center gap-0.5 shrink-0">
+                  <Zap className="w-2.5 h-2.5 fill-black" />
+                  {boostedLabel}
+                </Badge>
+              )}
+            </div>
             <div className="flex items-center gap-2 mt-0.5">
               {distText && (
                 <span className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-0.5">

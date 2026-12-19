@@ -27,6 +27,7 @@ import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { Bell, Crown } from 'lucide-react';
 import { ProAvatarRing } from '@/components/ui/ProBadge';
+import { CreditsHeaderChip } from '@/components/credits/CreditsHeaderChip';
 
 type NavigationLink = {
   href: string;
@@ -286,7 +287,7 @@ export default function SiteHeader() {
                   className="object-contain"
                 />
               </div>
-              <span className="text-sm sm:text-lg lg:text-xl xl:text-2xl tracking-tight whitespace-nowrap hidden min-[340px]:inline">
+              <span className="text-xs sm:text-lg lg:text-xl xl:text-2xl tracking-tight whitespace-nowrap hidden min-[375px]:inline">
                 {siteConfig.name}
               </span>
             </NavLink>
@@ -316,6 +317,7 @@ export default function SiteHeader() {
               </ul>
               {!loading && user ? (
                 <div className="ml-2 xl:ml-3 flex items-center gap-1.5 xl:gap-2 shrink-0">
+                  <CreditsHeaderChip variant="desktop" />
                   {!profile?.is_pro && (
                     <Link
                       href="/pro"
@@ -349,6 +351,7 @@ export default function SiteHeader() {
               ) : (
                 user ? (
                   <>
+                    <CreditsHeaderChip variant="mobile" />
                     {!profile?.is_pro && (
                       <Link
                         href="/pro"

@@ -1,9 +1,11 @@
 'use client';
 
 import { useRef, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import { isNative } from '@/lib/platform';
 import { safeStorage } from '@/lib/safeStorage';
 import { logger } from '@/lib/logger';
+import { isInterstitialExemptRoute } from '@/hooks/useCustomInterstitial';
 
 // ── Ad Unit IDs ────────────────────────────────────────────────────────────
 const ADMOB_INTERSTITIAL_ID = 'ca-app-pub-4603075992850630/2878917537';
@@ -11,8 +13,8 @@ const ADMOB_INTERSTITIAL_TEST_ID = 'ca-app-pub-3940256099942544/1033173712';
 const IS_TESTING = false;
 
 // ── Throttle / Cap constants ───────────────────────────────────────────────
-const INITIAL_COOLDOWN_MS = 1 * 60 * 1000; // 1 minute before first interstitial
-const COOLDOWN_MS = 3 * 60 * 1000;         // 3 minutes between subsequent ones
+const INITIAL_COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes before first interstitial
+const COOLDOWN_MS = 4 * 60 * 1000;         // 4 minutes between subsequent ones
 const MAX_PER_SESSION = 5;                 // hard cap per app session
 
 function getLastShownAt(): number {
@@ -46,15 +48,16 @@ function setSessionCount(n: number) {
  *
  * This hook manages the full lifecycle:
  *   1. Pre-loading an AdMob interstitial on native so it's ready instantly
- *   2. Enforcing a cooldown between impressions (1m initial / 3m subsequent)
+ *   2. Enforcing a cooldown between impressions (2m initial / 4m subsequent)
  *   3. Capping at 5 impressions per session
- *   4. Skipping entirely for PRO / patrons (`isAdFree`)
+ *   4. Skipping entirely for PRO / patrons (`isAdFree`) and exempt routes (`/marketplace/create`, `/publicar/*`)
  *   5. Routing Web (Desktop/Mobile) impressions to `onShowCustomInterstitial`
  */
 export function useInterstitialAdEngine(
     isPatron: boolean,
     onShowCustomInterstitial?: () => Promise<boolean>
 ) {
+    const pathname = usePathname();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const admobRef = useRef<any>(null);
     const isAdReadyRef = useRef(false);
@@ -108,6 +111,15 @@ export function useInterstitialAdEngine(
             // ── Patron / PRO guard ──
             if (isPatron) {
                 logger.debug('[Interstitial] Blocked: user is patron/pro');
+                return false;
+            }
+
+            // ── Exempt route guard (never interrupt listing publication / auth flows) ──
+            const currentPath =
+                pathname ||
+                (typeof window !== 'undefined' ? window.location.pathname : null);
+            if (isInterstitialExemptRoute(currentPath)) {
+                logger.debug('[Interstitial] Blocked: exempt route', currentPath);
                 return false;
             }
 
@@ -199,7 +211,7 @@ export function useInterstitialAdEngine(
                 return false;
             }
         },
-        [isPatron, prepareAd, onShowCustomInterstitial]
+        [isPatron, pathname, prepareAd, onShowCustomInterstitial]
     );
 
     return { maybeShowInterstitial, prepareAd };

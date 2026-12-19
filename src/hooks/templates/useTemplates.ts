@@ -153,10 +153,10 @@ export function useTemplates({
         {
           p_limit: limit,
           p_offset: pageParam,
-          p_search: deferredSearch || null,
+          p_search: deferredSearch || undefined,
           p_sort_by: sortBy,
-          p_country_code: effectiveCountryCode ?? null,
-          p_is_featured: pIsFeatured,
+          p_country_code: effectiveCountryCode ?? undefined,
+          p_is_featured: pIsFeatured ?? undefined,
           ...(category ? { p_category: category } : {}),
         }
       );
@@ -188,8 +188,8 @@ export function useTemplates({
       const { data: rpcData, error: rpcError } = await supabase.rpc(
         'get_public_template_counts',
         {
-          p_search: deferredSearch || null,
-          p_country_code: effectiveCountryCode ?? null,
+          p_search: deferredSearch || undefined,
+          p_country_code: effectiveCountryCode ?? undefined,
           ...(category ? { p_category: category } : {}),
         }
       );

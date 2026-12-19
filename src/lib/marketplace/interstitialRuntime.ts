@@ -1,7 +1,12 @@
 import { createClient } from '@/lib/supabase/client';
 import { isNative } from '@/lib/platform';
 import { safeStorage } from '@/lib/safeStorage';
-import type { AffiliateLink } from '@/types/affiliates';
+import {
+  AFFILIATE_WORLDS,
+  type AffiliateLink,
+  type AffiliateWorld,
+} from '@/types/affiliates';
+import { fetchInterstitialAffiliate } from '@/lib/marketplace/interstitialAffiliate';
 import type {
   InterstitialMode,
   InterstitialRuntimeConfig,
@@ -170,29 +175,72 @@ export function detectPlatform(): SelfPromoPlatform {
 }
 
 /**
- * Fetches the active interstitial runtime configuration (`off`, `affiliate`, or `self_promo`).
+ * Fetches the active interstitial runtime configuration (`off`, `affiliate`, or `self_promo`),
+ * resolving world-targeted affiliate interstitials (`p_world` -> fallback `'all'`).
  * Fails silently and returns `{ active_mode: 'off', affiliate: null, campaign: null }` on error.
  */
-export async function fetchInterstitialRuntimeConfig(): Promise<InterstitialRuntimeConfig> {
+export async function fetchInterstitialRuntimeConfig(
+  world?: AffiliateWorld | string | null
+): Promise<InterstitialRuntimeConfig> {
   try {
     const supabase = createClient();
+    const cleanedWorld =
+      typeof world === 'string' ? world.trim().toLowerCase() : '';
+    const targetWorld: AffiliateWorld = (
+      AFFILIATE_WORLDS as readonly string[]
+    ).includes(cleanedWorld)
+      ? (cleanedWorld as AffiliateWorld)
+      : 'all';
+
+    let usedLegacyRuntimeRpc = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = (await (supabase.rpc as any)('get_interstitial_runtime_config')) as {
+    let { data, error } = (await (supabase.rpc as any)(
+      'get_interstitial_runtime_config',
+      { p_world: targetWorld }
+    )) as {
       data: Record<string, unknown> | null;
       error: unknown;
     };
+
+    if (error) {
+      usedLegacyRuntimeRpc = true;
+      // Graceful fallback if DB migration adding p_world is not deployed yet
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const legacy = (await (supabase.rpc as any)(
+        'get_interstitial_runtime_config'
+      )) as {
+        data: Record<string, unknown> | null;
+        error: unknown;
+      };
+      data = legacy.data;
+      error = legacy.error;
+    }
 
     if (error || !data || typeof data !== 'object') {
       return DEFAULT_RUNTIME_CONFIG;
     }
 
     const activeMode = normalizeInterstitialMode(data.active_mode);
-    const affiliate =
-      activeMode === 'affiliate' && data.affiliate && typeof data.affiliate === 'object'
+    let affiliate: AffiliateLink | null =
+      activeMode === 'affiliate' &&
+      data.affiliate &&
+      typeof data.affiliate === 'object'
         ? (data.affiliate as AffiliateLink)
         : null;
+
+    // Ensure world-targeted resolution via get_active_interstitial_affiliate(p_world)
+    // when active_mode is 'affiliate' and runtime RPC was legacy or returned no row.
+    if (activeMode === 'affiliate' && (usedLegacyRuntimeRpc || !affiliate)) {
+      const resolvedAffiliate = await fetchInterstitialAffiliate(targetWorld);
+      if (resolvedAffiliate) {
+        affiliate = resolvedAffiliate;
+      }
+    }
+
     const campaign =
-      activeMode === 'self_promo' ? normalizeSelfPromoCampaign(data.campaign) : null;
+      activeMode === 'self_promo'
+        ? normalizeSelfPromoCampaign(data.campaign)
+        : null;
 
     return {
       active_mode: activeMode,

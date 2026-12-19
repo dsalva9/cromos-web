@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
@@ -9,6 +9,7 @@ import {
   hasSeenSelfPromoCampaign,
   incrementSelfPromoCampaignView,
 } from '@/lib/marketplace/interstitialRuntime';
+import { resolveActiveAffiliateWorld } from '@/lib/marketplace/affiliates';
 import { safeStorage } from '@/lib/safeStorage';
 import type { InterstitialRuntimeConfig } from '@/types/selfPromo';
 
@@ -36,6 +37,7 @@ const INTERSTITIAL_EXEMPT_PATHS = [
   '/elegir-mundo',
   '/advertise',
   '/admin',
+  '/marketplace/create',
 ];
 
 /**
@@ -45,6 +47,7 @@ export function isInterstitialExemptRoute(pathname?: string | null): boolean {
   if (!pathname) return true;
   const clean = pathname.replace(/^\/(es|en|pt)(?=\/|$)/, '') || '/';
   if (clean.startsWith('/auth')) return true;
+  if (clean.includes('/publicar/') || clean.endsWith('/publicar')) return true;
   return INTERSTITIAL_EXEMPT_PATHS.some(
     (p) => clean === p || clean.startsWith(p + '/')
   );
@@ -52,9 +55,17 @@ export function isInterstitialExemptRoute(pathname?: string | null): boolean {
 
 export function useCustomInterstitial(isAdFree: boolean) {
   const { user, loading: authLoading } = useUser();
-  const { isComplete, loading: profileLoading, initialFetchDone } = useProfileCompletion();
+  const { profile, isComplete, loading: profileLoading, initialFetchDone } = useProfileCompletion();
   const pathname = usePathname();
   const userId = user?.id ?? null;
+
+  const activeWorld = useMemo(
+    () =>
+      resolveActiveAffiliateWorld({
+        profilePreferredWorld: profile?.preferred_world,
+      }),
+    [profile?.preferred_world]
+  );
 
   const [runtimeConfig, setRuntimeConfig] = useState<InterstitialRuntimeConfig>(
     EMPTY_RUNTIME_CONFIG
@@ -93,13 +104,13 @@ export function useCustomInterstitial(isAdFree: boolean) {
   }, [authLoading, userId]);
 
   const loadRuntimeConfig = useCallback(async (): Promise<InterstitialRuntimeConfig> => {
-    const data = await fetchInterstitialRuntimeConfig();
+    const data = await fetchInterstitialRuntimeConfig(activeWorld);
     runtimeConfigRef.current = data;
     setRuntimeConfig(data);
     runtimeLoadedRef.current = true;
     setRuntimeLoaded(true);
     return data;
-  }, []);
+  }, [activeWorld]);
 
   // Fetch runtime config for ALL authenticated users (including PRO/Patron for Self-Promotion news)
   useEffect(() => {
@@ -108,7 +119,7 @@ export function useCustomInterstitial(isAdFree: boolean) {
     runtimeLoadedRef.current = false;
     setRuntimeLoaded(false);
 
-    void fetchInterstitialRuntimeConfig().then((data) => {
+    void fetchInterstitialRuntimeConfig(activeWorld).then((data) => {
       if (cancelled) return;
       runtimeConfigRef.current = data;
       setRuntimeConfig(data);
@@ -119,7 +130,7 @@ export function useCustomInterstitial(isAdFree: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, userId]);
+  }, [authLoading, userId, activeWorld]);
 
   // Detect new session (>30 min inactivity) and update activity timestamp for ALL authenticated users
   useEffect(() => {

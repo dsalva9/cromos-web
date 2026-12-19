@@ -6,7 +6,13 @@
 import jsQR from 'jsqr';
 
 
-interface ProcessImageOptions {
+export interface DetectedSlabQr {
+  url: string;
+  grader: string;
+  certNumber?: string;
+}
+
+export interface ProcessImageOptions {
   /** Maximum file size in MB (default: 2) */
   maxSizeMB?: number;
   /** Maximum width or height in pixels (default: 1600) */
@@ -19,12 +25,88 @@ interface ProcessImageOptions {
   forceSquare?: boolean;
 }
 
-interface ProcessImageResult {
+export interface ProcessImageResult {
   blob: Blob;
   width: number;
   height: number;
   originalSize: number;
   processedSize: number;
+  /** Populated when an allowlisted grading-slab verification QR is detected */
+  detectedSlabQr?: DetectedSlabQr;
+}
+
+/**
+ * Allowlisted third-party grading company QR domains (case-insensitive hostname match).
+ * Slabs from these graders print verification QR codes on the label and must NOT be blocked.
+ */
+const GRADING_QR_DOMAINS: ReadonlyArray<{ domain: string; grader: string }> = [
+  { domain: 'psacard.com', grader: 'PSA' },
+  { domain: 'cgccards.com', grader: 'CGC' },
+  { domain: 'cgccomics.com', grader: 'CGC' },
+  { domain: 'beckett.com', grader: 'BGS' },
+  { domain: 'pcagrade.com', grader: 'PCA' },
+  { domain: 'graad.eu', grader: 'GRAAD' },
+  { domain: 'apgrading.de', grader: 'AP' },
+  { domain: 'acegrading.com', grader: 'ACE' },
+];
+
+/**
+ * Inspect a decoded QR payload and return grading slab metadata if its hostname
+ * matches an allowlisted grading company domain.
+ */
+export function detectGradingSlabQr(rawData: string): DetectedSlabQr | null {
+  const trimmed = rawData.trim();
+  if (!trimmed) return null;
+
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    // Some slab labels omit the scheme (e.g. "www.psacard.com/cert/12345678")
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(\/|$|\?)/i.test(trimmed)) {
+      try {
+        parsed = new URL(`https://${trimmed}`);
+      } catch {
+        parsed = null;
+      }
+    }
+  }
+
+  if (!parsed) return null;
+
+  const hostname = parsed.hostname.toLowerCase();
+  const matched = GRADING_QR_DOMAINS.find(
+    ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`)
+  );
+  if (!matched) return null;
+
+  // Best-effort extraction of certification number from query params or path segments
+  let certNumber: string | undefined;
+  const queryCertKeys = ['cert', 'certnumber', 'cert_number', 'certification', 'code', 'id', 'serial', 'number'];
+  for (const key of queryCertKeys) {
+    const val = parsed.searchParams.get(key)?.trim();
+    if (val && /^[a-z0-9-]{4,24}$/i.test(val)) {
+      certNumber = val;
+      break;
+    }
+  }
+
+  if (!certNumber) {
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const seg = segments[i].trim();
+      if (/^\d{5,16}$/.test(seg) || /^[A-Z]{0,3}\d{5,14}$/i.test(seg)) {
+        certNumber = seg;
+        break;
+      }
+    }
+  }
+
+  return {
+    url: parsed.toString(),
+    grader: matched.grader,
+    ...(certNumber ? { certNumber } : {}),
+  };
 }
 
 function canvasToBlob(
@@ -160,7 +242,9 @@ export async function processImageBeforeUpload(
           }
 
           // Check for QR code in the image.
-          // Exception: CambioCromos own trade-match QR codes are allowed.
+          // Exception: CambioCromos own trade-match QR codes and allowlisted
+          // grading slab verification QR codes (PSA, CGC, BGS, PCA, GRAAD, AP, ACE).
+          let detectedSlabQr: DetectedSlabQr | undefined;
           try {
             const imageData = ctx.getImageData(0, 0, targetWidth, targetHeight);
 
@@ -189,9 +273,12 @@ export async function processImageBeforeUpload(
 
             if (qrCode) {
               const data = qrCode.data;
-              const isOwnQR = data.includes('cambiocromos.com/match/');
+              const isOwnQR = data.toLowerCase().includes('cambiocromos.com/match/');
+              const slabQr = isOwnQR ? null : detectGradingSlabQr(data);
 
-              if (!isOwnQR) {
+              if (slabQr) {
+                detectedSlabQr = slabQr;
+              } else if (!isOwnQR) {
                 cleanup();
                 reject(
                   new Error(
@@ -276,6 +363,7 @@ export async function processImageBeforeUpload(
             height: finalHeight,
             originalSize,
             processedSize,
+            ...(detectedSlabQr ? { detectedSlabQr } : {}),
           });
         } catch (error) {
           cleanup();

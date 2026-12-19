@@ -27,6 +27,7 @@ import { isWeb } from '@/lib/platform';
 import { getSupportMailtoUrl } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 import { readSafeRedirectParam } from '@/lib/auth/safe-redirect';
+import { Gift } from 'lucide-react';
 
 function CompleteProfileContent() {
   const { user } = useUser();
@@ -284,6 +285,14 @@ function CompleteProfileContent() {
       <div className="container mx-auto px-4">
         <div className="max-w-3xl mx-auto bg-white border-2 border-black rounded-xl shadow-xl p-8">
           <header className="mb-8">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FFFBEB] border-2 border-black shadow-[2px_2px_0_#000] text-xs font-black text-gray-900 mb-4">
+              <Gift className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>
+                {(t as unknown as { has?: (k: string) => boolean }).has?.('welcomeBonusBanner')
+                  ? t('welcomeBonusBanner')
+                  : 'Paso 1 de 2 · Completa tu código postal y añade tu 1ª colección para ganar +25 créditos'}
+              </span>
+            </div>
             <h1 className="text-3xl md:text-4xl font-black text-gray-900">
               {t('title')}
             </h1>

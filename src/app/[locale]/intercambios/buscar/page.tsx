@@ -21,6 +21,8 @@ import {
   Lightbulb,
   Sparkles,
   ScanLine,
+  Zap,
+  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +37,11 @@ import { ExhaustedCard } from '@/components/trades/RadiusExpansionCard';
 import { useMatchSwiper, RADIUS_TIERS } from '@/hooks/trades/useMatchSwiper';
 import AuthGuard from '@/components/AuthGuard';
 import { QRScannerModal } from '@/components/qr/QRScannerModal';
+import { useHighlightCredits } from '@/hooks/marketplace/useHighlightCredits';
+import {
+  CreditsWalletModal,
+  formatRemainingHoursMinutes,
+} from '@/components/credits/CreditsWalletModal';
 
 // ------------------------------------------------------------------
 // Constants
@@ -133,6 +140,96 @@ function MatchFinderContent() {
 
   // ---- QR scanner ----
   const [scannerOpen, setScannerOpen] = useState(false);
+
+  // ---- Match Boost 24h (30 cr — Free & PRO) ----
+  const {
+    balance: creditBalance,
+    matchBoostCost,
+    isMatchBoosted,
+    matchBoostExpiresAt,
+    activateMatchBoost,
+  } = useHighlightCredits();
+  const [boostingProfile, setBoostingProfile] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [walletModalTab, setWalletModalTab] = useState<'earn' | 'spend'>('earn');
+
+  const boostRemaining = formatRemainingHoursMinutes(matchBoostExpiresAt);
+
+  const trMatch = useCallback(
+    (
+      key: string,
+      fallback: string,
+      values?: Record<string, string | number>
+    ): string => {
+      try {
+        const fn = t as unknown as {
+          has?: (k: string) => boolean;
+          (k: string, v?: Record<string, string | number>): string;
+        };
+        if (typeof fn.has === 'function' && fn.has(key)) {
+          return fn(key, values);
+        }
+      } catch {}
+      if (!values) return fallback;
+      return fallback.replace(/\{(\w+)\}/g, (_, k: string) =>
+        values[k] !== undefined ? String(values[k]) : `{${k}}`
+      );
+    },
+    [t]
+  );
+
+  const handleMatchBoostClick = useCallback(async () => {
+    if (boostingProfile) return;
+
+    if (isMatchBoosted) {
+      setWalletModalTab('spend');
+      setWalletModalOpen(true);
+      return;
+    }
+
+    if (creditBalance < matchBoostCost) {
+      setWalletModalTab('earn');
+      setWalletModalOpen(true);
+      toast.info(
+        trMatch(
+          'boostNeedCredits',
+          'Necesitas {needed} créditos más para impulsar tu perfil 24h.',
+          { needed: matchBoostCost - creditBalance }
+        )
+      );
+      return;
+    }
+
+    setBoostingProfile(true);
+    try {
+      await activateMatchBoost();
+      toast.success(
+        trMatch(
+          'boostSuccess',
+          '⚡ ¡Perfil impulsado durante 24h! Aparecerás el primero en Match.'
+        )
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('insufficient_credits')) {
+        setWalletModalTab('earn');
+        setWalletModalOpen(true);
+      } else {
+        toast.error(
+          trMatch('boostError', 'No se pudo activar el Impulso Match.')
+        );
+      }
+    } finally {
+      setBoostingProfile(false);
+    }
+  }, [
+    boostingProfile,
+    isMatchBoosted,
+    creditBalance,
+    matchBoostCost,
+    activateMatchBoost,
+    trMatch,
+  ]);
 
   // ---- Carousel history (last passed card for peek) ----
   const [lastPassedMatch, setLastPassedMatch] = useState<typeof swiper.currentMatch>(null);
@@ -292,50 +389,86 @@ function MatchFinderContent() {
           </div>
 
           <QRScannerModal open={scannerOpen} onOpenChange={setScannerOpen} />
+          <CreditsWalletModal
+            open={walletModalOpen}
+            onClose={() => setWalletModalOpen(false)}
+            defaultTab={walletModalTab}
+          />
 
-          {/* Collection selector — always visible as a compact bar */}
-          <div className="mt-3 relative">
-            <button
-              onClick={() => setIsCollDropdownOpen(!isCollDropdownOpen)}
-              className="w-full sm:w-auto bg-white dark:bg-gray-800 border-2 border-black rounded-md px-4 py-2 text-left flex items-center justify-between gap-3 hover:border-gold focus:outline-none focus:ring-2 focus:ring-gold transition-colors text-gray-900 dark:text-white font-bold text-sm"
-            >
-              <span className="truncate">
-                📁 {selectedCollection?.title || t('collectionPlaceholder')}
-              </span>
-              <div className="flex items-center gap-2">
-                {selectedCollection?.is_active && (
-                  <Badge variant="secondary" className="bg-gold text-gray-900 border border-black font-bold text-[10px]">
-                    {t('activeBadge')}
-                  </Badge>
-                )}
-                <ChevronDown className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-              </div>
-            </button>
-
-            {isCollDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setIsCollDropdownOpen(false)} />
-                <div className="absolute z-20 w-full sm:w-80 mt-1 bg-white dark:bg-gray-800 border-2 border-black rounded-md shadow-xl max-h-60 overflow-y-auto">
-                  {swiper.collections.map(collection => (
-                    <button
-                      key={collection.copy_id}
-                      onClick={() => {
-                        swiper.setCollection(collection.copy_id);
-                        setIsCollDropdownOpen(false);
-                      }}
-                      className={`w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-between focus:outline-none text-gray-900 dark:text-white font-medium transition-colors border-b border-gray-200 dark:border-gray-700 last:border-b-0 ${collection.copy_id === swiper.selectedCollectionId ? 'bg-gold/10' : ''}`}
-                    >
-                      <span className="truncate">{collection.title}</span>
-                      {collection.is_active && (
-                        <Badge variant="secondary" className="ml-2 bg-gold text-gray-900 border border-black font-bold text-xs">
-                          {t('activeBadge')}
-                        </Badge>
-                      )}
-                    </button>
-                  ))}
+          {/* Collection selector + Match Boost 24h CTA bar */}
+          <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1 sm:flex-initial">
+              <button
+                onClick={() => setIsCollDropdownOpen(!isCollDropdownOpen)}
+                className="w-full sm:w-auto bg-white dark:bg-gray-800 border-2 border-black rounded-md px-4 py-2 text-left flex items-center justify-between gap-3 hover:border-gold focus:outline-none focus:ring-2 focus:ring-gold transition-colors text-gray-900 dark:text-white font-bold text-sm"
+              >
+                <span className="truncate">
+                  📁 {selectedCollection?.title || t('collectionPlaceholder')}
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {selectedCollection?.is_active && (
+                    <Badge variant="secondary" className="bg-gold text-gray-900 border border-black font-bold text-[10px]">
+                      {t('activeBadge')}
+                    </Badge>
+                  )}
+                  <ChevronDown className="w-4 h-4 text-gray-600 dark:text-gray-400" />
                 </div>
-              </>
-            )}
+              </button>
+
+              {isCollDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setIsCollDropdownOpen(false)} />
+                  <div className="absolute z-20 w-full sm:w-80 mt-1 bg-white dark:bg-gray-800 border-2 border-black rounded-md shadow-xl max-h-60 overflow-y-auto">
+                    {swiper.collections.map(collection => (
+                      <button
+                        key={collection.copy_id}
+                        onClick={() => {
+                          swiper.setCollection(collection.copy_id);
+                          setIsCollDropdownOpen(false);
+                        }}
+                        className={`w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-between focus:outline-none text-gray-900 dark:text-white font-medium transition-colors border-b border-gray-200 dark:border-gray-700 last:border-b-0 ${collection.copy_id === swiper.selectedCollectionId ? 'bg-gold/10' : ''}`}
+                      >
+                        <span className="truncate">{collection.title}</span>
+                        {collection.is_active && (
+                          <Badge variant="secondary" className="ml-2 bg-gold text-gray-900 border border-black font-bold text-xs">
+                            {t('activeBadge')}
+                          </Badge>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Match Boost 24h Button / Active Countdown Badge */}
+            <Button
+              type="button"
+              onClick={handleMatchBoostClick}
+              disabled={boostingProfile}
+              className={
+                isMatchBoosted
+                  ? 'w-full sm:w-auto h-10 px-3.5 rounded-md border-2 border-black bg-emerald-500 hover:bg-emerald-600 text-white font-black uppercase text-xs shadow-[2px_2px_0_#000] shrink-0'
+                  : 'w-full sm:w-auto h-10 px-3.5 rounded-md border-2 border-black bg-[#FFC000] hover:bg-amber-400 text-black font-black uppercase text-xs shadow-[2px_2px_0_#000] shrink-0'
+              }
+            >
+              {boostingProfile ? (
+                <Loader2 className="w-4 h-4 mr-1.5 animate-spin shrink-0" />
+              ) : isMatchBoosted ? (
+                <Clock className="w-4 h-4 mr-1.5 shrink-0" />
+              ) : (
+                <Zap className="w-4 h-4 mr-1.5 fill-black shrink-0" />
+              )}
+              <span className="truncate">
+                {isMatchBoosted && boostRemaining
+                  ? trMatch('boostActiveCta', '⚡ Impulsado · {time}', {
+                      time: boostRemaining,
+                    })
+                  : trMatch('boostCta', '⚡ Impulsar mi perfil 24h ({cost} cr)', {
+                      cost: matchBoostCost,
+                    })}
+              </span>
+            </Button>
           </div>
         </div>
 

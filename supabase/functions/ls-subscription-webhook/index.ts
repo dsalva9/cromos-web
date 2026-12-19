@@ -119,32 +119,73 @@ Deno.serve(async (req) => {
           pro_expires_at: expiresAt,
         }).eq("id", userId);
 
-        // Grant highlight credits
-        await supabase.rpc("purchase_highlight_credits", {
-          p_user_id: userId,
-          p_amount: 800,
-          p_source: "admin_grant",
-          p_ls_order_id: `ls_${lsSubscriptionId}_${Date.now()}`,
-        });
+        // Idempotent PRO credit grant — prevents double-800 cr when LemonSqueezy
+        // fires both subscription_created and subscription_payment_success on signup
+        // (atomic per-day unique key in payment_events + 24h midnight-boundary check).
+        const invoiceOrSubId = isPaymentEvent
+          ? String(payload?.data?.id || lsSubscriptionId)
+          : lsSubscriptionId;
+        const dayBucket = new Date().toISOString().slice(0, 10);
+        const creditEventKey = `ls_sub_credit_${lsSubscriptionId}_${dayBucket}`;
+        const recentWindowIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-        // Send welcome email
-        try {
-          const { data: profile } = await supabase.from("profiles").select("nickname").eq("id", userId).single();
-          const { data: auth } = await supabase.auth.admin.getUserById(userId);
-          if (auth?.user?.email) {
-            await fetch(`${SUPABASE_URL}/functions/v1/send-pro-email`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` },
-              body: JSON.stringify({
-                type: "welcome_subscription",
-                user_id: userId,
-                email: auth.user.email,
-                nickname: profile?.nickname || "",
-                plan,
-              }),
+        const { data: recentGrant } = await supabase
+          .from("highlight_credit_transactions")
+          .select("id")
+          .eq("user_id", userId)
+          .like("ls_order_id", `ls_${lsSubscriptionId}_%`)
+          .gt("created_at", recentWindowIso)
+          .limit(1);
+
+        if (recentGrant && recentGrant.length > 0) {
+          console.log(`[ls-webhook] Skipping duplicate credit grant within 24h for sub ${lsSubscriptionId} (${eventName})`);
+        } else {
+          const { error: peError } = await supabase.from("payment_events").insert({
+            user_id: userId,
+            event_type: eventName,
+            ls_event_id: creditEventKey,
+            payload: { lsSubscriptionId, invoiceOrSubId, plan, eventName },
+          });
+
+          if (peError?.code === "23505") {
+            console.log(`[ls-webhook] Duplicate webhook credit cycle ${creditEventKey} — skipping credit grant`);
+          } else {
+            const { data: monthlyCfg } = await supabase
+              .from("pro_config")
+              .select("value")
+              .eq("key", "highlight_credits_monthly")
+              .maybeSingle();
+            const monthlyCredits = Number(monthlyCfg?.value?.total_credits) || 800;
+
+            await supabase.rpc("purchase_highlight_credits", {
+              p_user_id: userId,
+              p_amount: monthlyCredits,
+              p_source: "pro_grant",
+              p_ls_order_id: `ls_${lsSubscriptionId}_${invoiceOrSubId}`,
             });
           }
-        } catch (e) { console.error("[ls-webhook] Email error:", e); }
+        }
+
+        // Send welcome email only on initial creation (not duplicate on first invoice event)
+        if (!existing) {
+          try {
+            const { data: profile } = await supabase.from("profiles").select("nickname").eq("id", userId).single();
+            const { data: auth } = await supabase.auth.admin.getUserById(userId);
+            if (auth?.user?.email) {
+              await fetch(`${SUPABASE_URL}/functions/v1/send-pro-email`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` },
+                body: JSON.stringify({
+                  type: "welcome_subscription",
+                  user_id: userId,
+                  email: auth.user.email,
+                  nickname: profile?.nickname || "",
+                  plan,
+                }),
+              });
+            }
+          } catch (e) { console.error("[ls-webhook] Email error:", e); }
+        }
 
         console.log(`[ls-webhook] Activated/renewed PRO for ${userId}, plan: ${plan}`);
         break;

@@ -34,10 +34,14 @@ async function getListingById(id: string): Promise<Listing | null> {
     }
   );
 
-  const { data, error } = await supabase
-    .from('trade_listings')
-    .select(
-      `
+  const numericId = parseInt(id, 10);
+  if (isNaN(numericId)) return null;
+
+  const [{ data, error }, { data: imageRows }] = await Promise.all([
+    supabase
+      .from('trade_listings')
+      .select(
+        `
       *,
       author:profiles!user_id (
         nickname,
@@ -46,11 +50,39 @@ async function getListingById(id: string): Promise<Listing | null> {
         deleted_at
       )
     `
-    )
-    .eq('id', parseInt(id))
-    .single();
+      )
+      .eq('id', numericId)
+      .single(),
+    supabase
+      .from('listing_images')
+      .select('id, image_url, thumbnail_url, role, sort_order')
+      .eq('listing_id', numericId)
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true }),
+  ]);
 
   if (error || !data) return null;
+
+  const raw = data as Record<string, unknown>;
+  const images =
+    imageRows && imageRows.length > 0
+      ? imageRows.map((img) => ({
+          id: img.id,
+          image_url: img.image_url,
+          thumbnail_url: img.thumbnail_url ?? null,
+          role: img.role ?? 'detail',
+          sort_order: img.sort_order ?? 0,
+        }))
+      : data.image_url
+        ? [
+            {
+              image_url: data.image_url,
+              thumbnail_url: (raw.thumbnail_url as string | null) ?? null,
+              role: 'front',
+              sort_order: 0,
+            },
+          ]
+        : [];
 
   return {
     id: data.id,
@@ -65,19 +97,26 @@ async function getListingById(id: string): Promise<Listing | null> {
     sticker_number: data.sticker_number,
     collection_name: data.collection_name,
     image_url: data.image_url,
+    thumbnail_url: (raw.thumbnail_url as string | null) ?? null,
     status: data.status ?? 'active',
     views_count: data.views_count ?? 0,
     created_at: data.created_at ?? '',
     copy_id: data.copy_id,
     slot_id: data.slot_id,
+    template_id: (raw.template_id as number | null) ?? null,
     page_number: data.page_number,
     page_title: data.page_title,
     slot_variant: data.slot_variant,
     global_number: data.global_number,
     is_group: data.is_group,
     group_count: data.group_count,
-    listing_type: ((data as Record<string, unknown>).listing_type as Listing['listing_type']) || 'intercambio',
-    price: (data as Record<string, unknown>).price as number | undefined,
+    listing_type: (raw.listing_type as Listing['listing_type']) || 'intercambio',
+    price: raw.price as number | undefined,
+    condition: (raw.condition as string | null) ?? null,
+    card_attributes:
+      (raw.card_attributes as Listing['card_attributes']) ?? null,
+    images,
+    images_count: images.length,
   };
 }
 

@@ -17,8 +17,8 @@ const benefits = [
   },
   {
     icon: Upload,
-    title: 'Subidas ilimitadas',
-    description: 'Sin límite de 2 subidas al día. Sube todo lo que quieras.',
+    title: 'Anuncios activos ilimitados',
+    description: 'Anuncios activos sin límite (vs 60 gratis) y hasta 50 cartas al día.',
   },
   {
     icon: MessageCircle,
@@ -27,8 +27,8 @@ const benefits = [
   },
   {
     icon: Star,
-    title: '800 créditos de destacados/mes',
-    description: 'Destaca tus anuncios cada mes sin coste adicional.',
+    title: '800 créditos/mes',
+    description: 'Úsalos cada mes para destacar anuncios, impulsar tu perfil en Match y más.',
   },
   {
     icon: Crown,
@@ -400,7 +400,7 @@ export default function ProPage() {
             >
               {isActivating ? 'Activando...' : '🎁 Activar prueba gratuita'}
             </Button>
-            <p className="text-gray-400 dark:text-gray-500 text-xs mt-2">200 créditos de destacados incluidos</p>
+            <p className="text-gray-400 dark:text-gray-500 text-xs mt-2">200 créditos incluidos</p>
           </ModernCardContent>
         </ModernCard>
 
@@ -462,8 +462,8 @@ export default function ProPage() {
           <h3 className="text-gray-900 dark:text-white font-bold text-center">Preguntas frecuentes</h3>
           {[
             { q: '¿Puedo cancelar cuando quiera?', a: 'Sí, puedes cancelar en cualquier momento desde Google Play o tu cuenta web. Mantendrás PRO hasta el final del periodo pagado.' },
-            { q: '¿Qué pasa con mis créditos al cancelar?', a: 'Los créditos de destacados que te quedan se mantienen y puedes usarlos aunque dejes de ser PRO.' },
-            { q: '¿La prueba gratuita tiene todos los beneficios?', a: 'Sí, exactamente los mismos beneficios. Solo cambian los créditos de destacados (200 en trial vs 800/mes en suscripción).' },
+            { q: '¿Qué pasa con mis créditos al cancelar?', a: 'Los créditos que te quedan se mantienen y puedes usarlos aunque dejes de ser PRO.' },
+            { q: '¿La prueba gratuita tiene todos los beneficios?', a: 'Sí, exactamente los mismos beneficios. Solo cambian los créditos incluidos (200 en trial vs 800/mes en suscripción).' },
           ].map(({ q, a }) => (
             <ModernCard key={q}>
               <ModernCardContent className="p-4">

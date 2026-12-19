@@ -7,7 +7,7 @@ import { Sparkles, Clock, X, Tv2, Loader2, CheckCircle2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { isNative } from '@/lib/platform';
-import { useHighlightCredits, HIGHLIGHT_COSTS, CREDITS_PER_AD } from '@/hooks/marketplace/useHighlightCredits';
+import { useHighlightCredits } from '@/hooks/marketplace/useHighlightCredits';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { useInAppPurchase, PRODUCT_IDS } from '@/hooks/useInAppPurchase';
 import { toast } from '@/lib/toast';
@@ -66,6 +66,7 @@ export function DestacaAnuncioModal({
       trackedRef.current = true;
       track('destacar_modal_opened', { listing_id: String(listingId), is_new_listing: isNewListing ? 'true' : 'false' });
       const supabase = createClient();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase.from('analytics_events' as any).insert({
         event_name: 'destacar_modal_opened',
         user_id: userId,
@@ -82,19 +83,27 @@ export function DestacaAnuncioModal({
   // Shared state
   const [selected, setSelected] = useState<HighlightDuration | null>(null);
 
-  // Android-only state
-  const { balance, loading: creditsLoading, refresh: refreshBalance, earnCredits, activateHighlight } = useHighlightCredits();
+  // Credits & ad hooks (dynamic costs from pro_config.credit_economy)
+  const {
+    balance,
+    loading: creditsLoading,
+    highlightCosts,
+    adRewardCredits,
+    refresh: refreshBalance,
+    earnCredits,
+    activateHighlight,
+  } = useHighlightCredits();
   const { loadAd, showRewardedAd, isLoading: adLoading, isLoaded: adLoaded } = useRewardedAd();
-  const { purchaseProduct, isReady: storeReady } = useInAppPurchase();
+  const { purchaseProduct } = useInAppPurchase();
   const [watchingAd, setWatchingAd] = useState(false);
   const [activating, setActivating] = useState(false);
   const [creditFlash, setCreditFlash] = useState(false);
   const [purchasingGP, setPurchasingGP] = useState(false);
 
-  const creditCost = selected ? HIGHLIGHT_COSTS[selected] : 0;
+  const creditCost = selected ? highlightCosts[selected] : 0;
   const hasEnoughCredits = selected ? balance >= creditCost : false;
   const shortfall = selected ? Math.max(0, creditCost - balance) : 0;
-  const adsNeeded = Math.ceil(shortfall / CREDITS_PER_AD);
+  const adsNeeded = Math.ceil(shortfall / Math.max(1, adRewardCredits));
 
   // Map highlight duration → Google Play product ID
   const gpProductForDuration = (d: HighlightDuration) =>
@@ -126,8 +135,8 @@ export function DestacaAnuncioModal({
           await earnCredits();
           setCreditFlash(true);
           setTimeout(() => setCreditFlash(false), 2500);
-        } catch (err: any) {
-          const msg = err?.message ?? '';
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : '';
           if (msg === 'credit_grant_timeout') {
             // SSV callback slow — refresh balance and show info toast
             await refreshBalance();
@@ -135,6 +144,8 @@ export function DestacaAnuncioModal({
           } else if (msg.includes('rate_limited')) {
             toast.error(t('rateLimited'));
           } else if (msg.includes('daily_limit_reached')) {
+            toast.error(t('dailyLimitReached'));
+          } else if (msg.includes('max_ad_balance_reached')) {
             toast.error(t('dailyLimitReached'));
           } else {
             toast.error(t('adError'));
@@ -158,8 +169,8 @@ export function DestacaAnuncioModal({
       await activateHighlight(listingId, selected);
       toast.success(t('activateSuccess'));
       onClose();
-    } catch (err: any) {
-      const msg = err?.message ?? '';
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
       if (msg.includes('already_highlighted')) toast.error(t('alreadyHighlighted'));
       else if (msg.includes('listing_not_active')) toast.error(t('listingNotActive'));
       else toast.error(t('activateError'));
@@ -183,8 +194,9 @@ export function DestacaAnuncioModal({
       } else if (result.error !== 'cancelled') {
         toast.error(result.error || 'Error');
       }
-    } catch (err: any) {
-      toast.error(err?.message || t('activateError'));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      toast.error(msg || t('activateError'));
     } finally {
       setPurchasingGP(false);
     }
@@ -237,7 +249,7 @@ export function DestacaAnuncioModal({
               }
               <span className="font-black text-sm">
                 {creditsLoading ? '...' : creditFlash
-                  ? t('creditsGranted', { amount: CREDITS_PER_AD })
+                  ? t('creditsGranted', { amount: adRewardCredits })
                   : t('creditsBalance', { count: balance })
                 }
               </span>
@@ -275,7 +287,7 @@ export function DestacaAnuncioModal({
               <div className="text-right shrink-0 ml-3">
                 {isAndroid || balance > 0 ? (
                   <p className="font-black text-amber-600 dark:text-amber-400 text-sm leading-tight">
-                    {HIGHLIGHT_COSTS['48_hours']}
+                    {highlightCosts['48_hours']}
                     <span className="text-xs font-medium block">{t('credits')}</span>
                     {!isAndroid && <span className="text-[10px] text-gray-400 block">o 1,20€</span>}
                   </p>
@@ -316,7 +328,7 @@ export function DestacaAnuncioModal({
               <div className="text-right shrink-0 ml-3">
                 {isAndroid || balance > 0 ? (
                   <p className="font-black text-amber-600 dark:text-amber-400 text-sm leading-tight">
-                    {HIGHLIGHT_COSTS['7_days']}
+                    {highlightCosts['7_days']}
                     <span className="text-xs font-medium block">{t('credits')}</span>
                     {!isAndroid && <span className="text-[10px] text-gray-400 block">o 3,50€</span>}
                   </p>
@@ -372,7 +384,7 @@ export function DestacaAnuncioModal({
                   ? t('watchAdLoading')
                   : adLoading
                     ? t('watchAdPreparing')
-                    : t('watchAd', { amount: CREDITS_PER_AD })
+                    : t('watchAd', { amount: adRewardCredits })
                 }
               </Button>
 

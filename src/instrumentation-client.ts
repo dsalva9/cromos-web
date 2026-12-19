@@ -64,9 +64,17 @@ if (SENTRY_DSN) {
             // Already caught and shown to the user as a toast, so this is just noise.
             'The operation was aborted.',
             'StorageUnknownError',
-            // Daily listing quota reached (expected business constraint handled in-app via modal)
+            // Daily listing quota & Phase 0 anti-spam limits (expected business constraints handled via modal)
             'daily_listing_limit_reached',
             'DailyLimitReachedError',
+            'ERR_LONE_FOOTBALL_DAILY_LIMIT',
+            'ERR_LONE_FOOTBALL_ACTIVE_LIMIT',
+            'ERR_PACK_DAILY_LIMIT',
+            'ERR_PACK_PER_TEMPLATE_LIMIT',
+            'ERR_CARD_WORLD_DAILY_LIMIT',
+            'ERR_CARD_WORLD_ACTIVE_LIMIT',
+            'ERR_LISTING_BURST_LIMIT',
+            'ERR_DUPLICATE_ACTIVE_SLOT',
             // Third-party / in-app WebView injected scripts syntax errors (e.g. ChatGPT Android WebView evaluateJavascript)
             "Unexpected token 'else'",
             // Safari Private Browsing / restricted storage: localStorage is null.
@@ -139,9 +147,17 @@ if (SENTRY_DSN) {
                 return null;
             }
 
-            // Drop expected daily listing limit errors (handled by in-app ListingLimitModal)
+            // Drop expected daily listing & anti-spam limit errors (handled by in-app ListingLimitModal)
             if (
                 message.includes('daily_listing_limit_reached') ||
+                message.includes('ERR_LONE_FOOTBALL_DAILY_LIMIT') ||
+                message.includes('ERR_LONE_FOOTBALL_ACTIVE_LIMIT') ||
+                message.includes('ERR_PACK_DAILY_LIMIT') ||
+                message.includes('ERR_PACK_PER_TEMPLATE_LIMIT') ||
+                message.includes('ERR_CARD_WORLD_DAILY_LIMIT') ||
+                message.includes('ERR_CARD_WORLD_ACTIVE_LIMIT') ||
+                message.includes('ERR_LISTING_BURST_LIMIT') ||
+                message.includes('ERR_DUPLICATE_ACTIVE_SLOT') ||
                 type === 'DailyLimitReachedError'
             ) {
                 return null;

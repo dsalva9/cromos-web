@@ -3,15 +3,39 @@ import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { Listing } from '@/types/v1.6.0';
 import { logger } from '@/lib/logger';
 
+export interface ListingImageRecord {
+  id?: number;
+  image_url: string;
+  thumbnail_url?: string | null;
+  role?: 'front' | 'back' | 'detail' | 'slab_label' | string;
+  sort_order: number;
+}
+
+export interface ListingCardAttributesMap {
+  language?: string;
+  finish?: string;
+  slab_company?: string;
+  slab_grade?: string;
+  [key: string]: string | undefined;
+}
+
+export interface ListingWithMedia extends Listing {
+  condition?: string | null;
+  card_attributes?: ListingCardAttributesMap | null;
+  images?: ListingImageRecord[];
+  images_count?: number;
+}
+
 export function useListing(listingId: string) {
   const supabase = useSupabaseClient();
-  const [listing, setListing] = useState<Listing | null>(null);
+  const [listing, setListing] = useState<ListingWithMedia | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchListing = useCallback(async () => {
     try {
       setLoading(true);
+      const numericId = parseInt(listingId, 10);
 
       // Get listing with author info
       const { data, error: fetchError } = await supabase
@@ -32,7 +56,7 @@ export function useListing(listingId: string) {
           )
         `
         )
-        .eq('id', parseInt(listingId))
+        .eq('id', numericId)
         .single();
 
       if (fetchError) throw fetchError;
@@ -61,21 +85,46 @@ export function useListing(listingId: string) {
           }
         }
 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const raw = data as any;
+        const legacyFallbackImages: ListingImageRecord[] = data.image_url
+          ? [
+              {
+                image_url: data.image_url,
+                thumbnail_url: raw.thumbnail_url ?? null,
+                role: 'front',
+                sort_order: 0,
+              },
+            ]
+          : [];
+
+        const rawCondition: string | null =
+          typeof raw.condition === 'string' && raw.condition.length > 0
+            ? raw.condition
+            : null;
+        const rawCardAttributes: ListingCardAttributesMap | null =
+          raw.card_attributes &&
+          typeof raw.card_attributes === 'object' &&
+          !Array.isArray(raw.card_attributes)
+            ? (raw.card_attributes as ListingCardAttributesMap)
+            : null;
+
         setListing({
           id: data.id,
           user_id: data.user_id,
           author_nickname: data.author.nickname ?? '',
           author_avatar_url: data.author.avatar_url ?? null,
           author_location: authorLocation,
-          author_is_suspended: data.author.is_suspended,  // Include suspension status
-          author_deleted_at: data.author.deleted_at,  // Include author deletion timestamp
-          author_country_code: data.author.country_code ?? 'ES',  // For currency display
-          deleted_at: data.deleted_at,  // Include listing deletion timestamp
+          author_is_suspended: data.author.is_suspended, // Include suspension status
+          author_deleted_at: data.author.deleted_at, // Include author deletion timestamp
+          author_country_code: data.author.country_code ?? 'ES', // For currency display
+          deleted_at: data.deleted_at, // Include listing deletion timestamp
           title: data.title,
           description: data.description,
           sticker_number: data.sticker_number,
           collection_name: data.collection_name,
           image_url: data.image_url,
+          thumbnail_url: raw.thumbnail_url ?? null,
           status: data.status ?? 'active',
           views_count: data.views_count ?? 0,
           created_at: data.created_at ?? '',
@@ -90,27 +139,61 @@ export function useListing(listingId: string) {
           is_group: data.is_group,
           group_count: data.group_count,
           // Listing type (exchange/sale/both) — cast through any until DB types are regenerated
-          listing_type: (data as any).listing_type || 'intercambio',
-          price: (data as any).price,
+          listing_type: raw.listing_type || 'intercambio',
+          price: raw.price,
           author_completed_trades: Number(data.author.completed_trades ?? 0),
           author_is_patron: data.author.is_patron,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           author_is_pro: (data.author as any).is_pro ?? false,
           is_highlighted: false, // will be set below
+          condition: rawCondition,
+          card_attributes: rawCardAttributes,
+          images: legacyFallbackImages,
+          images_count: legacyFallbackImages.length,
         });
 
-        // Check active highlight separately
-        // Check active highlight separately (cast needed: table added after type generation)
-        const { data: hlData } = await (supabase as any)
-          .from('listing_highlights')
-          .select('id, expires_at')
-          .eq('listing_id', parseInt(listingId))
-          .gt('expires_at', new Date().toISOString())
-          .maybeSingle();
-        setListing(prev => prev ? {
-          ...prev,
-          is_highlighted: !!hlData,
-          highlight_expires_at: hlData?.expires_at ?? null,
-        } : null);
+        // Fetch listing_images and active highlight in parallel
+        const [imgsRes, hlRes] = await Promise.all([
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (supabase as any)
+            .from('listing_images')
+            .select('id, image_url, thumbnail_url, role, sort_order')
+            .eq('listing_id', numericId)
+            .order('sort_order', { ascending: true })
+            .then(
+              (res: { data: ListingImageRecord[] | null; error: unknown }) => res,
+              () => ({ data: null, error: null })
+            ),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (supabase as any)
+            .from('listing_highlights')
+            .select('id, expires_at')
+            .eq('listing_id', numericId)
+            .gt('expires_at', new Date().toISOString())
+            .maybeSingle()
+            .then(
+              (res: { data: { id: number; expires_at?: string | null } | null }) => res,
+              () => ({ data: null })
+            ),
+        ]);
+
+        const fetchedImages =
+          Array.isArray(imgsRes?.data) && imgsRes.data.length > 0
+            ? (imgsRes.data as ListingImageRecord[])
+            : legacyFallbackImages;
+        const hlData = hlRes?.data ?? null;
+
+        setListing((prev) =>
+          prev
+            ? {
+                ...prev,
+                is_highlighted: !!hlData,
+                highlight_expires_at: hlData?.expires_at ?? null,
+                images: fetchedImages,
+                images_count: fetchedImages.length,
+              }
+            : null
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
@@ -134,7 +217,7 @@ export function useListing(listingId: string) {
       }
 
       // Update local state
-      setListing(prev =>
+      setListing((prev) =>
         prev ? { ...prev, views_count: (prev.views_count || 0) + 1 } : null
       );
     } catch (err) {

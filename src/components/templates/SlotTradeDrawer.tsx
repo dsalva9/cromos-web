@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Users, ArrowLeftRight, MapPin, Loader2, Sparkles, Inbox, AlertCircle, RefreshCw } from 'lucide-react';
+import { Users, ArrowLeftRight, MapPin, Loader2, Sparkles, Inbox, AlertCircle, RefreshCw, Zap } from 'lucide-react';
 
 interface SlotTradeDrawerProps {
   open: boolean;
@@ -91,6 +91,11 @@ export function SlotTradeDrawer({
   const sortedUsers = useMemo(() => {
     if (!users || users.length === 0) return [];
     return [...users].sort((a, b) => {
+      // Boosted profiles always appear first
+      const aBoost = a.is_match_boosted ? 1 : 0;
+      const bBoost = b.is_match_boosted ? 1 : 0;
+      if (bBoost !== aBoost) return bBoost - aBoost;
+
       if (sortBy === 'distance') {
         const aDist = a.distance_km ?? Infinity;
         const bDist = b.distance_km ?? Infinity;
@@ -234,7 +239,12 @@ export function SlotTradeDrawer({
             return (
               <div
                 key={u.match_user_id}
-                className="p-3 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900/60 hover:border-gray-300 dark:hover:border-gray-700 transition-all flex items-center justify-between gap-3"
+                className={cn(
+                  "p-3 rounded-xl border bg-white dark:bg-gray-900/60 transition-all flex items-center justify-between gap-3",
+                  u.is_match_boosted
+                    ? "border-[#FFC000] ring-1 ring-[#FFC000]/40 bg-amber-50/40 dark:bg-amber-950/15"
+                    : "border-gray-200/80 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700"
+                )}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar className="w-10 h-10 border border-gray-200 dark:border-gray-700 shrink-0">
@@ -244,10 +254,16 @@ export function SlotTradeDrawer({
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold text-sm text-gray-900 dark:text-white truncate">
                         {u.nickname}
                       </span>
+                      {u.is_match_boosted && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFC000] text-black border border-black text-[9px] font-black uppercase shrink-0">
+                          <Zap className="w-2.5 h-2.5 fill-black" />
+                          Impulsado
+                        </span>
+                      )}
                       {distance && (
                         <span className="inline-flex items-center gap-0.5 text-[10px] text-gray-400 shrink-0">
                           <MapPin className="w-2.5 h-2.5" />

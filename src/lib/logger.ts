@@ -111,6 +111,14 @@ export const logger = {
       'qr codes are not allowed',
       'daily_listing_limit_reached',
       'dailylimitreachederror',
+      'err_lone_football_daily_limit',
+      'err_lone_football_active_limit',
+      'err_pack_daily_limit',
+      'err_pack_per_template_limit',
+      'err_card_world_daily_limit',
+      'err_card_world_active_limit',
+      'err_listing_burst_limit',
+      'err_duplicate_active_slot',
     ];
     const shouldIgnore = args.some((arg) => {
       if (typeof arg === 'string') {

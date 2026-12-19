@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -15,17 +15,41 @@ import Image from 'next/image';
 import AdminGuard from '@/components/AdminGuard';
 import { useDebounce } from '@/hooks/useDebounce';
 import { resolveAvatarUrl } from '@/lib/profile/resolveAvatarUrl';
+import { logger } from '@/lib/logger';
+
+interface ProSubscriberRow {
+  user_id: string;
+  nickname: string;
+  avatar_url: string | null;
+  plan_type: string;
+  status: string;
+  start_date: string;
+  expires_at: string;
+}
+
+interface SearchableProfileRow {
+  id: string;
+  nickname: string | null;
+  avatar_url: string | null;
+}
+
+interface ProConfigRow {
+  key: string;
+  value: Record<string, unknown> | number | string | null;
+  updated_at?: string;
+}
 
 function ProSubscribersTab() {
   const supabase = useSupabaseClient();
-  const [subscribers, setSubscribers] = useState<any[]>([]);
+  const [subscribers, setSubscribers] = useState<ProSubscriberRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
 
-  const fetchSubscribers = async () => {
+  const fetchSubscribers = useCallback(async () => {
     setLoading(true);
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase.rpc as any)('admin_get_pro_subscribers', {
         p_status: statusFilter === 'all' ? null : statusFilter,
         p_page: page,
@@ -33,48 +57,50 @@ function ProSubscribersTab() {
       });
 
       if (error) throw error;
-      const result = data || {};
+      const result = (data || {}) as { data?: ProSubscriberRow[] };
       setSubscribers(result.data || []);
-    } catch (err: any) {
-      toast.error(err.message || 'Error fetching subscribers');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error fetching subscribers');
     } finally {
       setLoading(false);
     }
-  };
+  }, [supabase, statusFilter, page]);
 
   useEffect(() => {
-    fetchSubscribers();
-  }, [statusFilter, page]);
+    void fetchSubscribers();
+  }, [fetchSubscribers]);
 
   const handleExtend = async (userId: string) => {
     const days = prompt('How many days to extend? (e.g. 7, 30, 90)');
     if (!days || isNaN(Number(days))) return;
 
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase.rpc as any)('admin_extend_pro', {
         p_user_id: userId,
         p_extra_days: Number(days)
       });
       if (error) throw error;
       toast.success(`Extended PRO for ${days} days`);
-      fetchSubscribers();
-    } catch (err: any) {
-      toast.error(err.message || 'Error extending PRO');
+      void fetchSubscribers();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error extending PRO');
     }
   };
 
   const handleRevoke = async (userId: string, nickname: string) => {
     if (!confirm(`Are you sure you want to revoke PRO from ${nickname}?`)) return;
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase.rpc as any)('admin_revoke_pro', {
         p_user_id: userId,
         p_reason: 'Revoked by admin'
       });
       if (error) throw error;
       toast.success('Revoked PRO successfully');
-      fetchSubscribers();
-    } catch (err: any) {
-      toast.error(err.message || 'Error revoking PRO');
+      void fetchSubscribers();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error revoking PRO');
     }
   };
 
@@ -176,8 +202,8 @@ function GrantManualTab() {
   const supabase = useSupabaseClient();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 500);
-  const [users, setUsers] = useState<any[]>([]);
-  const [selectedUser, setSelectedUser] = useState<any | null>(null);
+  const [users, setUsers] = useState<SearchableProfileRow[]>([]);
+  const [selectedUser, setSelectedUser] = useState<SearchableProfileRow | null>(null);
   
   const [duration, setDuration] = useState('30');
   const [reason, setReason] = useState('');
@@ -203,6 +229,7 @@ function GrantManualTab() {
     if (!selectedUser) return;
     setIsGranting(true);
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase.rpc as any)('admin_grant_pro', {
         p_user_id: selectedUser.id,
         p_duration_days: Number(duration),
@@ -213,8 +240,8 @@ function GrantManualTab() {
       setSelectedUser(null);
       setQuery('');
       setReason('');
-    } catch (err: any) {
-      toast.error(err.message || 'Error granting PRO');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error granting PRO');
     } finally {
       setIsGranting(false);
     }
@@ -246,7 +273,7 @@ function GrantManualTab() {
                   >
                     <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-600 flex items-center justify-center">
                       {u.avatar_url ? (
-                        <Image src={resolveAvatarUrl(u.avatar_url, supabase) || ''} alt={u.nickname} width={32} height={32} />
+                        <Image src={resolveAvatarUrl(u.avatar_url, supabase) || ''} alt={u.nickname || 'Usuario'} width={32} height={32} />
                       ) : (
                         <User size={16} />
                       )}
@@ -263,7 +290,7 @@ function GrantManualTab() {
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-600 flex items-center justify-center">
                   {selectedUser.avatar_url ? (
-                    <Image src={resolveAvatarUrl(selectedUser.avatar_url, supabase) || ''} alt={selectedUser.nickname} width={48} height={48} />
+                    <Image src={resolveAvatarUrl(selectedUser.avatar_url, supabase) || ''} alt={selectedUser.nickname || 'Usuario'} width={48} height={48} />
                   ) : (
                     <User size={24} />
                   )}
@@ -324,62 +351,131 @@ function GrantManualTab() {
   );
 }
 
+const ANTI_SPAM_FIELDS: Array<{ field: string; label: string }> = [
+  { field: 'lone_football_daily', label: 'Fútbol/Kiosco sueltos / día' },
+  { field: 'lone_football_active', label: 'Fútbol/Kiosco sueltos activos' },
+  { field: 'group_pack_daily', label: 'Lotes (packs) / día' },
+  { field: 'group_pack_per_template', label: 'Lotes activos / colección' },
+  { field: 'card_world_daily_free', label: 'Cartas (TCG/Poké) / día Gratis' },
+  { field: 'card_world_active_free', label: 'Cartas activas máx. Gratis' },
+  { field: 'card_world_daily_pro', label: 'Límite diario PRO (anti-bot)' },
+  { field: 'burst_10m', label: 'Ráfaga máx. / 10 min' },
+];
+
+const CREDIT_ECONOMY_FIELDS: Array<{ field: string; label: string }> = [
+  { field: 'ad_reward_credits', label: 'Créditos / anuncio recompensado' },
+  { field: 'ad_daily_cap_credits', label: 'Tope diario créditos por ads' },
+  { field: 'ad_cooldown_seconds', label: 'Cooldown entre ads (seg)' },
+  { field: 'highlight_48h_credits', label: 'Coste Destacado 48h' },
+  { field: 'highlight_7d_credits', label: 'Coste Destacado 7 días' },
+  { field: 'match_boost_24h_credits', label: 'Coste Impulso Match 24h' },
+  { field: 'extra_listing_credits', label: 'Coste +1 anuncio suelto extra' },
+  { field: 'welcome_bonus_credits', label: 'Bono bienvenida (+cr)' },
+  { field: 'trade_reward_credits', label: 'Bono intercambio confirmado' },
+  { field: 'trade_reward_weekly_max', label: 'Máx. bonos intercambio / sem.' },
+  { field: 'referral_bonus_credits', label: 'Bono invitación (ambos)' },
+  { field: 'max_free_ad_balance', label: 'Saldo máx. acumulable con ads' },
+];
+
 function ConfigTab() {
   const supabase = useSupabaseClient();
-  const [config, setConfig] = useState<any[]>([]);
+  const [config, setConfig] = useState<ProConfigRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [playPacksDraft, setPlayPacksDraft] = useState<{
+    play_packs_enabled: boolean;
+    packs: Array<{ id: string; credits: number; price_eur: number }>;
+  } | null>(null);
 
-  const fetchConfig = async () => {
+  const fetchConfig = useCallback(async () => {
     try {
-      // Fetching everything from pro_config, fallback to hardcoded if table doesn't exist
-      const { data, error } = await (supabase.from as any)('pro_config').select('*');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase.from as any)('pro_config').select('*').order('key');
       if (error) {
-        console.error(error);
-        // Fallback for UI if table doesn't exist yet
-        setConfig([
-          { key: 'trial_duration_days', value: '7', description: 'Default trial days' },
-          { key: 'daily_listing_limit_free', value: '10', description: 'Max listings for free users' },
-          { key: 'extra_listing_rewarded_ads', value: '1', description: 'Listings per ad watched' },
-          { key: 'highlight_credits_monthly', value: '5', description: 'Monthly highlight credits' }
-        ]);
+        logger.error('[AdminPro] Error fetching pro_config:', error);
+        setConfig([]);
         return;
       }
-      setConfig(data || []);
+      const rows = (data || []) as ProConfigRow[];
+      setConfig(rows);
+      const packsRow = rows.find((r) => r.key === 'credit_packs_config');
+      const packsVal =
+        packsRow?.value && typeof packsRow.value === 'object'
+          ? (packsRow.value as Record<string, unknown>)
+          : null;
+      if (packsVal) {
+        setPlayPacksDraft({
+          play_packs_enabled: Boolean(packsVal.play_packs_enabled),
+          packs: Array.isArray(packsVal.packs)
+            ? (packsVal.packs as Array<Record<string, unknown>>).map((p) => ({
+                id: String(p.id),
+                credits: Number(p.credits ?? 0),
+                price_eur: Number(p.price_eur ?? 0),
+              }))
+            : [],
+        });
+      }
     } catch (e) {
-      console.error(e);
+      logger.error('[AdminPro] Exception fetching pro_config:', e);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchConfig();
   }, [supabase]);
 
-  const handleSave = async (key: string, value: string) => {
+  useEffect(() => {
+    void fetchConfig();
+  }, [fetchConfig]);
+
+  const saveJsonConfig = async (key: string, jsonValue: Record<string, unknown>, successMsg = 'Configuración guardada') => {
+    setSavingKey(key);
     try {
-      // Reconstruct the JSONB value with the updated number
-      const configItem = config.find(c => c.key === key);
-      let jsonValue: any;
-      if (configItem?.value && typeof configItem.value === 'object') {
-        const firstKey = Object.keys(configItem.value)[0];
-        jsonValue = { ...configItem.value, [firstKey]: Number(value) };
-      } else {
-        jsonValue = { value: Number(value) };
-      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase.rpc as any)('admin_update_pro_config', {
         p_key: key,
-        p_value: jsonValue
+        p_value: jsonValue,
       });
       if (error) throw error;
-      toast.success('Configuración guardada');
-      fetchConfig();
-    } catch (err: any) {
-      toast.error(err.message || 'Error saving configuration');
+      toast.success(successMsg);
+      await fetchConfig();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error saving configuration');
+    } finally {
+      setSavingKey(null);
     }
   };
 
-  const getDisplayValue = (value: any): string => {
+  const handleSave = async (key: string, value: string) => {
+    const configItem = config.find(c => c.key === key);
+    let jsonValue: Record<string, unknown>;
+    if (configItem?.value && typeof configItem.value === 'object') {
+      const obj = configItem.value as Record<string, unknown>;
+      const firstKey = Object.keys(obj)[0];
+      jsonValue = { ...obj, [firstKey]: Number(value) };
+    } else {
+      jsonValue = { value: Number(value) };
+    }
+    await saveJsonConfig(key, jsonValue);
+  };
+
+  const handleSaveMultiNumeric = async (
+    key: string,
+    fields: Array<{ field: string; label: string }>,
+    existingValue: Record<string, unknown>
+  ) => {
+    const nextValue: Record<string, unknown> = { ...(existingValue || {}) };
+    for (const f of fields) {
+      const input = document.getElementById(`config-${key}-${f.field}`) as HTMLInputElement | null;
+      if (input) {
+        const parsed = Number(input.value);
+        if (!Number.isNaN(parsed)) {
+          nextValue[f.field] = parsed;
+        }
+      }
+    }
+    await saveJsonConfig(key, nextValue);
+  };
+
+  const getDisplayValue = (value: ProConfigRow['value']): string => {
     if (typeof value === 'object' && value !== null) {
       const vals = Object.values(value);
       return String(vals[0] ?? '');
@@ -389,37 +485,40 @@ function ConfigTab() {
 
   const getDisplayLabel = (key: string): string => {
     const labels: Record<string, string> = {
-      highlight_credits_monthly: 'Créditos destacados mensuales',
-      trial_duration_days: 'Días de prueba (default)',
-      daily_listing_limit_free: 'Límite diario subidas (gratis)',
-      extra_listing_rewarded_ads: 'Anuncios para subida extra',
-      extra_listing_price_cents: 'Precio subida extra (céntimos)',
-      highlight_credits_trial: 'Créditos destacados en prueba',
+      listing_anti_spam_limits: 'Límites Anti-Spam por Mundo (Pillar 1)',
+      credit_economy: 'Economía Unificada de Créditos (Pillar 2)',
+      credit_packs_config: 'Packs de Créditos — Google Play (Android)',
+      highlight_credits_monthly: 'Créditos mensuales PRO',
+      trial_duration_days: 'Días de prueba (default / patron)',
+      daily_listing_limit_free: 'Límite diario base legacy (referencia)',
+      extra_listing_rewarded_ads: 'Anuncios subida extra (legacy)',
+      extra_listing_price_cents: 'Precio subida extra céntimos (legacy)',
+      highlight_credits_trial: 'Créditos incluidos en prueba PRO',
       lemonsqueezy_variants: 'LemonSqueezy Suscripciones Web',
     };
     return labels[key] || key;
   };
 
-  const handleSaveLsVariants = async (item: any) => {
-    try {
-      const storeSlug = (document.getElementById('ls-store-slug') as HTMLInputElement)?.value || 'cambiocromos';
-      const monthlyId = (document.getElementById('ls-monthly-id') as HTMLInputElement)?.value || '';
-      const yearlyId = (document.getElementById('ls-yearly-id') as HTMLInputElement)?.value || '';
+  const handleSaveLsVariants = async () => {
+    const storeSlug = (document.getElementById('ls-store-slug') as HTMLInputElement)?.value || 'cambiocromos';
+    const monthlyId = (document.getElementById('ls-monthly-id') as HTMLInputElement)?.value || '';
+    const yearlyId = (document.getElementById('ls-yearly-id') as HTMLInputElement)?.value || '';
 
-      const { error } = await (supabase.rpc as any)('admin_update_pro_config', {
-        p_key: 'lemonsqueezy_variants',
-        p_value: {
-          store_slug: storeSlug,
-          monthly_variant_id: monthlyId,
-          yearly_variant_id: yearlyId,
-        }
-      });
-      if (error) throw error;
-      toast.success('Configuración de LemonSqueezy guardada');
-      fetchConfig();
-    } catch (err: any) {
-      toast.error(err.message || 'Error al guardar configuración LS');
-    }
+    const rawExisting = config.find(c => c.key === 'lemonsqueezy_variants')?.value;
+    const existing =
+      rawExisting && typeof rawExisting === 'object'
+        ? (rawExisting as Record<string, unknown>)
+        : {};
+    await saveJsonConfig(
+      'lemonsqueezy_variants',
+      {
+        ...existing,
+        store_slug: storeSlug,
+        monthly_variant_id: monthlyId,
+        yearly_variant_id: yearlyId,
+      },
+      'Configuración de LemonSqueezy guardada'
+    );
   };
 
   if (loading) return <div className="text-white">Cargando...</div>;
@@ -427,8 +526,187 @@ function ConfigTab() {
   return (
     <div className="space-y-4">
       {config.map((item) => {
+        if (item.key === 'listing_anti_spam_limits') {
+          const val = (item.value && typeof item.value === 'object'
+            ? item.value
+            : {}) as Record<string, unknown>;
+          return (
+            <ModernCard key={item.key}>
+              <ModernCardContent className="p-6 space-y-4">
+                <div>
+                  <h3 className="text-white font-bold">{getDisplayLabel(item.key)}</h3>
+                  <p className="text-gray-400 text-xs font-mono">{item.key}</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {ANTI_SPAM_FIELDS.map((f) => (
+                    <div key={f.field}>
+                      <Label className="text-xs text-gray-300">{f.label}</Label>
+                      <Input
+                        id={`config-${item.key}-${f.field}`}
+                        type="number"
+                        defaultValue={String(val[f.field] ?? 0)}
+                        className="bg-[#374151] border-2 border-black text-white mt-1"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    disabled={savingKey === item.key}
+                    onClick={() => handleSaveMultiNumeric(item.key, ANTI_SPAM_FIELDS, val)}
+                    className="bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold"
+                  >
+                    {savingKey === item.key ? 'Guardando...' : 'Guardar Límites Anti-Spam'}
+                  </Button>
+                </div>
+              </ModernCardContent>
+            </ModernCard>
+          );
+        }
+
+        if (item.key === 'credit_economy') {
+          const val = (item.value && typeof item.value === 'object'
+            ? item.value
+            : {}) as Record<string, unknown>;
+          return (
+            <ModernCard key={item.key}>
+              <ModernCardContent className="p-6 space-y-4">
+                <div>
+                  <h3 className="text-white font-bold">{getDisplayLabel(item.key)}</h3>
+                  <p className="text-gray-400 text-xs font-mono">{item.key}</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {CREDIT_ECONOMY_FIELDS.map((f) => (
+                    <div key={f.field}>
+                      <Label className="text-xs text-gray-300">{f.label}</Label>
+                      <Input
+                        id={`config-${item.key}-${f.field}`}
+                        type="number"
+                        defaultValue={String(val[f.field] ?? 0)}
+                        className="bg-[#374151] border-2 border-black text-white mt-1"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    disabled={savingKey === item.key}
+                    onClick={() => handleSaveMultiNumeric(item.key, CREDIT_ECONOMY_FIELDS, val)}
+                    className="bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold"
+                  >
+                    {savingKey === item.key ? 'Guardando...' : 'Guardar Economía de Créditos'}
+                  </Button>
+                </div>
+              </ModernCardContent>
+            </ModernCard>
+          );
+        }
+
+        if (item.key === 'credit_packs_config' && playPacksDraft) {
+          return (
+            <ModernCard key={item.key}>
+              <ModernCardContent className="p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-white font-bold">{getDisplayLabel(item.key)}</h3>
+                    <p className="text-gray-400 text-xs font-mono">
+                      credit_packs_config (solo Android Google Play — Web LS congelado)
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer bg-[#111827] border border-gray-700 px-3 py-2 rounded-lg">
+                    <input
+                      type="checkbox"
+                      checked={playPacksDraft.play_packs_enabled}
+                      onChange={(e) =>
+                        setPlayPacksDraft((prev) =>
+                          prev ? { ...prev, play_packs_enabled: e.target.checked } : prev
+                        )
+                      }
+                      className="h-4 w-4 accent-[#FFC000]"
+                    />
+                    <span className="text-xs font-bold text-white">
+                      play_packs_enabled ({playPacksDraft.play_packs_enabled ? 'ACTIVO' : 'OCULTO'})
+                    </span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {playPacksDraft.packs.map((pack, idx) => (
+                    <div
+                      key={pack.id}
+                      className="p-3 rounded-lg bg-[#111827] border border-gray-700 grid grid-cols-3 gap-2 items-end"
+                    >
+                      <div>
+                        <Label className="text-[11px] text-gray-400">SKU Play</Label>
+                        <Input
+                          value={pack.id}
+                          readOnly
+                          className="bg-gray-800 border-gray-700 text-gray-300 text-xs mt-1 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-[11px] text-gray-400">Créditos</Label>
+                        <Input
+                          type="number"
+                          value={pack.credits}
+                          onChange={(e) => {
+                            const valNum = Number(e.target.value);
+                            setPlayPacksDraft((prev) => {
+                              if (!prev) return prev;
+                              const next = [...prev.packs];
+                              next[idx] = { ...next[idx], credits: valNum };
+                              return { ...prev, packs: next };
+                            });
+                          }}
+                          className="bg-[#374151] border-2 border-black text-white text-xs mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-[11px] text-gray-400">Precio (€)</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={pack.price_eur}
+                          onChange={(e) => {
+                            const valNum = Number(e.target.value);
+                            setPlayPacksDraft((prev) => {
+                              if (!prev) return prev;
+                              const next = [...prev.packs];
+                              next[idx] = { ...next[idx], price_eur: valNum };
+                              return { ...prev, packs: next };
+                            });
+                          }}
+                          className="bg-[#374151] border-2 border-black text-white text-xs mt-1"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    disabled={savingKey === item.key}
+                    onClick={() =>
+                      saveJsonConfig(
+                        'credit_packs_config',
+                        playPacksDraft as unknown as Record<string, unknown>,
+                        'Configuración de Packs Google Play guardada'
+                      )
+                    }
+                    className="bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold"
+                  >
+                    {savingKey === item.key ? 'Guardando...' : 'Guardar Packs Google Play'}
+                  </Button>
+                </div>
+              </ModernCardContent>
+            </ModernCard>
+          );
+        }
+
         if (item.key === 'lemonsqueezy_variants') {
-          const val = item.value || {};
+          const val = (item.value && typeof item.value === 'object'
+            ? item.value
+            : {}) as Record<string, string | undefined>;
           return (
             <ModernCard key={item.key}>
               <ModernCardContent className="p-6 space-y-4">
@@ -467,7 +745,8 @@ function ConfigTab() {
                 </div>
                 <div className="flex justify-end">
                   <Button
-                    onClick={() => handleSaveLsVariants(item)}
+                    disabled={savingKey === item.key}
+                    onClick={handleSaveLsVariants}
                     className="bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold"
                   >
                     Guardar LemonSqueezy
@@ -478,13 +757,53 @@ function ConfigTab() {
           );
         }
 
+        if (item.key === 'trial_duration_days' && typeof item.value === 'object' && item.value !== null) {
+          const trialVal = item.value as Record<string, unknown>;
+          const trialFields = [
+            { field: 'default', label: 'Días de prueba (base)' },
+            { field: 'patron_bonus_days', label: 'Días extra Patrons' },
+          ];
+          return (
+            <ModernCard key={item.key}>
+              <ModernCardContent className="p-6 space-y-4">
+                <div>
+                  <h3 className="text-white font-bold">{getDisplayLabel(item.key)}</h3>
+                  <p className="text-gray-400 text-xs font-mono">{item.key}</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {trialFields.map((f) => (
+                    <div key={f.field}>
+                      <Label className="text-xs text-gray-300">{f.label}</Label>
+                      <Input
+                        id={`config-${item.key}-${f.field}`}
+                        type="number"
+                        defaultValue={String(trialVal[f.field] ?? 0)}
+                        className="bg-[#374151] border-2 border-black text-white mt-1"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    disabled={savingKey === item.key}
+                    onClick={() => handleSaveMultiNumeric(item.key, trialFields, trialVal)}
+                    className="bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold"
+                  >
+                    Guardar
+                  </Button>
+                </div>
+              </ModernCardContent>
+            </ModernCard>
+          );
+        }
+
         return (
           <ModernCard key={item.key}>
-            <ModernCardContent className="p-6 flex items-center justify-between">
+            <ModernCardContent className="p-6 flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-white font-bold">{getDisplayLabel(item.key)}</h3>
                 <p className="text-gray-400 text-sm font-mono">{item.key}</p>
-                {typeof item.value === 'object' && Object.keys(item.value).length > 1 && (
+                {typeof item.value === 'object' && item.value !== null && Object.keys(item.value).length > 1 && (
                   <p className="text-gray-500 text-xs mt-1">
                     {JSON.stringify(item.value)}
                   </p>
@@ -497,12 +816,13 @@ function ConfigTab() {
                   id={`config-${item.key}`}
                   className="w-24 bg-[#374151] border-2 border-black text-white"
                 />
-                <Button 
+                <Button
+                  disabled={savingKey === item.key}
                   onClick={() => {
                     const val = (document.getElementById(`config-${item.key}`) as HTMLInputElement).value;
                     handleSave(item.key, val);
                   }}
-                  className="bg-[#F59E0B] hover:bg-[#D97706] text-black"
+                  className="bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold"
                 >
                   Guardar
                 </Button>
@@ -528,9 +848,10 @@ function StatsTab() {
   useEffect(() => {
     const fetchStats = async () => {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data, error } = await (supabase.rpc as any)('admin_get_pro_stats');
         if (error) {
-          console.error(error);
+          logger.error('[AdminPro] Error fetching stats:', error);
           return;
         }
         if (data) {
@@ -542,7 +863,7 @@ function StatsTab() {
           });
         }
       } catch (err) {
-        console.error(err);
+        logger.error('[AdminPro] Exception fetching stats:', err);
       } finally {
         setLoading(false);
       }

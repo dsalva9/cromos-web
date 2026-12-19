@@ -39,7 +39,11 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2 } from 'lucide-react';
-import { ImageModal } from '@/components/ui/ImageModal';
+import {
+  ListingPhotoGallery,
+  ListingConditionBadges,
+  type GalleryImageItem,
+} from '@/components/marketplace/ListingDetailContent';
 import { getCurrencySymbol } from '@/constants/countries';
 import { getSupportMailtoUrl, cn } from '@/lib/utils';
 import { ShareButton } from '@/components/marketplace/ShareButton';
@@ -76,7 +80,6 @@ export default function ListingDetailPage() {
   const [checkingConversations, setCheckingConversations] = useState(true);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const { isAdmin } = useProfileCompletion();
-  const [imageModalOpen, setImageModalOpen] = useState(false);
   const viewIncrementedRef = useRef<string | null>(null);
   const [ignoringListing, setIgnoringListing] = useState(false);
   const [showIgnoreConfirm, setShowIgnoreConfirm] = useState(false);
@@ -322,60 +325,36 @@ export default function ListingDetailPage() {
     }
   };
 
+  const galleryImages: GalleryImageItem[] =
+    listing.images && listing.images.length > 0
+      ? listing.images
+      : listing.image_url
+        ? [
+            {
+              image_url: listing.image_url,
+              thumbnail_url: listing.thumbnail_url ?? null,
+              role: 'front',
+              sort_order: 0,
+            },
+          ]
+        : [];
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
-          {/* Image */}
+          {/* Multi-Photo Gallery */}
           <div className={cn(
             "self-start lg:sticky lg:top-24",
             listing.is_highlighted
               ? "rounded-xl ring-4 ring-amber-400/60 shadow-[0_0_32px_rgba(245,158,11,0.35)] dark:shadow-[0_0_32px_rgba(245,158,11,0.2)]"
               : ""
           )}>
-            <ModernCard>
-              <ModernCardContent className="p-0">
-                {/* Golden top strip for highlighted listings */}
-                {listing.is_highlighted && (
-                  <div className="h-[3px] bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-500 w-full" />
-                )}
-                <div
-                  className={cn(
-                    "relative min-h-[400px] flex items-center justify-center rounded-lg overflow-hidden cursor-zoom-in",
-                    listing.is_highlighted
-                      ? "bg-gradient-to-br from-amber-50 via-yellow-50/60 to-white dark:from-amber-950/30 dark:via-gray-900 dark:to-gray-800"
-                      : "bg-white dark:bg-gray-800"
-                  )}
-                  onClick={() => listing.image_url && setImageModalOpen(true)}
-                >
-                  {listing.image_url ? (
-                    <Image
-                      src={listing.image_url}
-                      alt={listing.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-contain"
-                      priority
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <div className="text-9xl font-black text-gray-600 dark:text-gray-400">
-                        {listing.title.charAt(0).toUpperCase()}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </ModernCardContent>
-            </ModernCard>
-
-            {listing.image_url && (
-              <ImageModal
-                isOpen={imageModalOpen}
-                onClose={() => setImageModalOpen(false)}
-                imageUrl={listing.image_url}
-                alt={listing.title}
-              />
-            )}
+            <ListingPhotoGallery
+              images={galleryImages}
+              title={listing.title}
+              isHighlighted={Boolean(listing.is_highlighted)}
+            />
           </div>
 
           {/* Details */}
@@ -482,9 +461,16 @@ export default function ListingDetailPage() {
                 )}
               </div>
 
-              <h1 className="text-3xl font-black text-gray-900 dark:text-white mb-4">
+              <h1 className="text-3xl font-black text-gray-900 dark:text-white mb-3">
                 {listing.title}
               </h1>
+
+              {/* EU Condition Pill + Card Attributes Chips */}
+              <ListingConditionBadges
+                condition={listing.condition}
+                cardAttributes={listing.card_attributes}
+                className="mb-4"
+              />
 
               {/* Basic Metadata */}
               <div className="flex flex-wrap gap-4 text-sm text-gray-600 dark:text-gray-400 mb-6">

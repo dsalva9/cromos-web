@@ -12,6 +12,7 @@ import {
   ArrowRightLeft,
   Heart,
   ExternalLink,
+  Zap,
 } from 'lucide-react';
 import type { TradeMatch } from '@/hooks/trades/useMatchSwiper';
 import { useFavorites } from '@/hooks/social/useFavorites';
@@ -230,12 +231,20 @@ export function MatchSpotlight({
         </div>
 
         {/* Card body — richer mobile layout */}
-        <div className="bg-white dark:bg-gray-800 border-2 border-black rounded-xl shadow-2xl overflow-hidden">
+        <div className={`bg-white dark:bg-gray-800 border-2 rounded-xl shadow-2xl overflow-hidden ${match.is_match_boosted ? 'border-[#FFC000] ring-2 ring-[#FFC000]/50' : 'border-black'}`}>
           {/* Gold header */}
-          <div className="bg-gradient-to-r from-gold via-yellow-400 to-gold px-4 py-2.5 sm:py-3.5 border-b-2 border-black">
+          <div className="bg-gradient-to-r from-gold via-yellow-400 to-gold px-4 py-2.5 sm:py-3.5 border-b-2 border-black flex items-center justify-center gap-2 flex-wrap">
             <p className="text-xs sm:text-sm font-black uppercase text-gray-900/70 text-center">
               ⚡ {ts('matchIn', { collection: collectionTitle })}
             </p>
+            {match.is_match_boosted && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black text-[#FFC000] text-[10px] font-black uppercase tracking-wider">
+                <Zap className="w-3 h-3 fill-[#FFC000]" />
+                {(t as unknown as { has?: (k: string) => boolean }).has?.('boostedBadge')
+                  ? t('boostedBadge')
+                  : 'Impulsado'}
+              </span>
+            )}
           </div>
 
           {/* User info */}

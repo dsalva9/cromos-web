@@ -1,311 +1,500 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Tv2, CreditCard, Crown, Loader2, CheckCircle2, X } from 'lucide-react';
+import {
+  PackagePlus,
+  ArrowLeftRight,
+  Coins,
+  Crown,
+  Loader2,
+  X,
+  Clock,
+  FolderOpen,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
-import { cn } from '@/lib/utils';
-import { isNative } from '@/lib/platform';
-import { useRewardedAd } from '@/hooks/useRewardedAd';
-import { useListingQuota, type AdViewResult } from '@/hooks/marketplace/useListingQuota';
-import { useInAppPurchase, PRODUCT_IDS } from '@/hooks/useInAppPurchase';
+import {
+  useListingQuota,
+  type ListingLimitErrorCode,
+} from '@/hooks/marketplace/useListingQuota';
+import { useHighlightCredits } from '@/hooks/marketplace/useHighlightCredits';
+import { CreditsWalletModal } from '@/components/credits/CreditsWalletModal';
 import { toast } from '@/lib/toast';
 import { createClient } from '@/lib/supabase/client';
 import { track } from '@vercel/analytics/react';
 
-// ─── LemonSqueezy config (web only) ──────────────────────────────────────────
-const LS_VARIANT_EXTRA_LISTING = process.env.NEXT_PUBLIC_LS_VARIANT_EXTRA_LISTING ?? '';
-const LS_STORE_SLUG = process.env.NEXT_PUBLIC_LS_STORE_SLUG ?? 'cambiocromos';
-
-interface ListingLimitModalProps {
+export interface ListingLimitModalProps {
   open: boolean;
   userId: string;
+  errorCode?: ListingLimitErrorCode | null;
+  /** Switches `/marketplace/create` form to Group/Pack mode in-place */
+  onSwitchToGroup?: () => void;
+  /** Linked album copy ID (e.g. on `/mis-plantillas/[copyId]/publicar/[slotId]`) */
+  copyId?: number | string | null;
   onClose: () => void;
-  /** Called after a successful unlock (ad or payment) so the parent can retry */
+  /** Called after unlocking +1 extra single listing with credits */
   onUnlocked?: () => void;
 }
 
-function buildExtraListingCheckoutUrl(userId: string): string {
-  if (!LS_VARIANT_EXTRA_LISTING) return '';
-  const params = new URLSearchParams({
-    'checkout[custom][user_id]': userId,
-    'checkout[custom][product]': 'listing_extra_upload',
-  });
-  return `https://${LS_STORE_SLUG}.lemonsqueezy.com/checkout/buy/${LS_VARIANT_EXTRA_LISTING}?${params.toString()}`;
-}
-
 /**
- * Modal shown when a free user tries to create a listing after reaching the
- * daily limit (2/day). Offers 3 unlock paths:
- *   1. Watch 5 rewarded ads (Android only)
- *   2. Pay 0.50€ (Google Play on Android, LemonSqueezy on Web)
- *   3. Upgrade to PRO (banner CTA)
+ * Anti-Spam Helper Modal shown when any Phase 0 listing guardrail triggers.
+ *
+ * Replaces the legacy 2/day paywall (10 rewarded ads / €0.50 upload) with a helpful
+ * guidance modal offering:
+ *   1. Primary CTA (free): Group spares into 1 Pack ("Agrupar repes en 1 Lote (gratis)")
+ *   2. Secondary CTA (free): Go to My Collection / Auto-Match
+ *   3. Credit CTA: Unlock 1 extra single listing with unified Créditos (default 10 cr),
+ *      or open CreditsWalletModal if balance is insufficient.
  */
 export function ListingLimitModal({
   open,
   userId,
+  errorCode = 'ERR_LONE_FOOTBALL_DAILY_LIMIT',
+  onSwitchToGroup,
+  copyId,
   onClose,
   onUnlocked,
 }: ListingLimitModalProps) {
   const t = useTranslations('listingLimitModal');
   const locale = useLocale();
-  const { quota, recordAdView, refresh: refreshQuota } = useListingQuota();
+  const { limits, spendCreditsForExtraListing, refresh: refreshQuota } = useListingQuota();
+  const { balance, extraListingCost, refresh: refreshWallet } = useHighlightCredits();
 
-  // ── Platform detection (post-hydration) ──────────────────────────────────
-  const [isAndroid, setIsAndroid] = useState(false);
-  useEffect(() => { setIsAndroid(isNative()); }, []);
+  const [spendingCredits, setSpendingCredits] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
 
-  // ── Ad state ─────────────────────────────────────────────────────────────
-  const { loadAd, showRewardedAd, isLoading: adLoading, isLoaded: adLoaded } = useRewardedAd();
-  const [watchingAd, setWatchingAd] = useState(false);
-  const [adsWatched, setAdsWatched] = useState(0);
-  const [justUnlocked, setJustUnlocked] = useState(false);
-  const [adLimitReached, setAdLimitReached] = useState(false);
+  const tr = useCallback(
+    (
+      key: string,
+      fallback: string,
+      values?: Record<string, string | number>
+    ): string => {
+      try {
+        const fn = t as unknown as {
+          has?: (k: string) => boolean;
+          (k: string, v?: Record<string, string | number>): string;
+        };
+        if (typeof fn.has === 'function' && fn.has(key)) {
+          return fn(key, values);
+        }
+      } catch {
+        // Fallback below
+      }
+      if (!values) return fallback;
+      return fallback.replace(/\{(\w+)\}/g, (_, k: string) =>
+        values[k] !== undefined ? String(values[k]) : `{${k}}`
+      );
+    },
+    [t]
+  );
 
-  // ── Google Play Billing ──────────────────────────────────────────────────
-  const { purchaseProduct, isReady: storeReady } = useInAppPurchase();
-  const [purchasing, setPurchasing] = useState(false);
+  const resolvedCode: ListingLimitErrorCode =
+    errorCode ?? 'ERR_LONE_FOOTBALL_DAILY_LIMIT';
+  const cost = extraListingCost || limits.extra_listing_credits || 10;
+  const hasEnoughCredits = balance >= cost;
 
-  // ── Analytics & State sync: track modal open & sync ad progress ───────────
+  // Analytics & refresh on open
   const trackedRef = useRef(false);
   useEffect(() => {
     if (open) {
       refreshQuota();
-      setAdsWatched(quota.adsWatched ?? 0);
+      void refreshWallet();
       if (!trackedRef.current) {
         trackedRef.current = true;
-        track('listing_limit_modal_opened', { used: String(quota.used), limit: String(quota.limit) });
+        track('listing_limit_modal_opened', {
+          code: resolvedCode,
+          lone_football_used: String(limits.lone_football.daily_used),
+          lone_football_limit: String(limits.lone_football.daily_limit),
+        });
         const supabase = createClient();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         supabase.from('analytics_events' as any).insert({
           event_name: 'listing_limit_modal_opened',
           user_id: userId,
-          metadata: { used: quota.used, limit: quota.limit },
+          metadata: {
+            error_code: resolvedCode,
+            lone_football_used: limits.lone_football.daily_used,
+            lone_football_limit: limits.lone_football.daily_limit,
+          },
         }).then(() => {});
       }
     } else {
       trackedRef.current = false;
-      setJustUnlocked(false);
-      setAdLimitReached(false);
-      setPurchasing(false);
+      setSpendingCredits(false);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep adsWatched in sync when quota updates
-  useEffect(() => {
-    if (open && quota.adsWatched !== undefined) {
-      setAdsWatched(quota.adsWatched);
+  const handleGroupPackAction = () => {
+    if (onSwitchToGroup) {
+      onSwitchToGroup();
+      onClose();
+      toast.success(
+        tr(
+          'switchedToPackToast',
+          'Modo Lote activado. ¡Agrupa varios repetidos gratis en un solo anuncio!'
+        )
+      );
+      return;
     }
-  }, [open, quota.adsWatched]);
-
-  // ── Preload rewarded ad on Android ───────────────────────────────────────
-  useEffect(() => {
-    if (isAndroid && open && !adLoaded && !adLoading) {
-      loadAd();
+    onClose();
+    if (copyId) {
+      window.location.href = `/${locale}/mis-plantillas/${copyId}`;
+    } else {
+      window.location.href = `/${locale}/marketplace/create?isGroup=true`;
     }
-  }, [isAndroid, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
 
-  // ── Watch ad handler ─────────────────────────────────────────────────────
-  const handleWatchAd = async () => {
-    if (watchingAd || justUnlocked || adLimitReached) return;
-    setWatchingAd(true);
+  const handleGoToMatchOrCollection = () => {
+    onClose();
+    if (copyId) {
+      window.location.href = `/${locale}/mis-plantillas/${copyId}`;
+    } else {
+      window.location.href = `/${locale}/intercambios/buscar`;
+    }
+  };
+
+  const handleManageListings = () => {
+    onClose();
+    window.location.href = `/${locale}/marketplace/my-listings`;
+  };
+
+  const handleSpendExtraListing = async () => {
+    if (spendingCredits) return;
+    if (!hasEnoughCredits) {
+      setWalletOpen(true);
+      return;
+    }
+
+    setSpendingCredits(true);
     try {
-      if (!adLoaded) await loadAd();
-      const rewarded = await showRewardedAd();
-      if (rewarded) {
-        try {
-          const result: AdViewResult = await recordAdView();
-          setAdsWatched(result.adsWatched);
-
-          if (result.unlocked) {
-            setJustUnlocked(true);
-            toast.success(t('optionAdsUnlocked'));
-            refreshQuota();
-            onUnlocked?.();
-          }
-
-          // Check if daily ad unlock limit reached
-          if (result.dailyAdUnlocksUsed >= result.dailyAdUnlocksMax) {
-            setAdLimitReached(true);
-          }
-
-          // Pre-load next ad
-          loadAd();
-        } catch (err: any) {
-          const msg = err?.message ?? '';
-          if (msg.includes('daily_ad_unlock_limit_reached')) {
-            setAdLimitReached(true);
-            toast.error(t('dailyAdLimitReached'));
-          } else {
-            toast.error('Error');
-          }
-        }
+      await spendCreditsForExtraListing();
+      await refreshWallet();
+      toast.success(
+        tr(
+          'extraListingUnlockedToast',
+          '¡+1 anuncio suelto desbloqueado! Ya puedes publicar.'
+        )
+      );
+      onUnlocked?.();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('insufficient_credits')) {
+        setWalletOpen(true);
+      } else {
+        toast.error(
+          tr('extraListingError', 'No se pudo desbloquear el anuncio extra. Inténtalo de nuevo.')
+        );
       }
-    } catch {
-      toast.error('Error');
     } finally {
-      setWatchingAd(false);
+      setSpendingCredits(false);
     }
   };
 
-  // ── Pay handler (Google Play — Android) ──────────────────────────────────
-  const handlePayAndroid = async () => {
-    if (purchasing) return;
-    setPurchasing(true);
-    try {
-      const result = await purchaseProduct(PRODUCT_IDS.LISTING_EXTRA_UPLOAD);
-      if (result.success) {
-        toast.success(t('optionAdsUnlocked'));
-        refreshQuota();
-        onUnlocked?.();
-      } else if (result.error !== 'cancelled') {
-        toast.error(result.error || 'Error');
-      }
-    } catch {
-      toast.error('Error');
-    } finally {
-      setPurchasing(false);
-    }
-  };
+  // Resolve tailored headline, subtitle & which actions apply for this errorCode
+  const isLoneFootballDaily =
+    resolvedCode === 'ERR_LONE_FOOTBALL_DAILY_LIMIT' ||
+    resolvedCode === 'daily_listing_limit_reached';
+  const isLoneFootballActive = resolvedCode === 'ERR_LONE_FOOTBALL_ACTIVE_LIMIT';
+  const isCardWorldDaily = resolvedCode === 'ERR_CARD_WORLD_DAILY_LIMIT';
+  const isCardWorldActive = resolvedCode === 'ERR_CARD_WORLD_ACTIVE_LIMIT';
+  const isPackDaily = resolvedCode === 'ERR_PACK_DAILY_LIMIT';
+  const isPackPerTemplate = resolvedCode === 'ERR_PACK_PER_TEMPLATE_LIMIT';
+  const isBurst = resolvedCode === 'ERR_LISTING_BURST_LIMIT';
+  const isDuplicateSlot = resolvedCode === 'ERR_DUPLICATE_ACTIVE_SLOT';
 
-  // ── Pay handler (Web — LemonSqueezy) ─────────────────────────────────────
-  const handlePayWeb = () => {
-    const url = buildExtraListingCheckoutUrl(userId);
-    if (url) {
-      window.location.href = url;
-    }
-  };
+  const showGroupPackCta = isLoneFootballDaily || isLoneFootballActive;
+  const showAutoMatchCta =
+    isLoneFootballDaily || isLoneFootballActive || isPackDaily || isPackPerTemplate;
+  const showCreditUnlockCta =
+    (isLoneFootballDaily || isCardWorldDaily) && !limits.is_pro;
+  const showManageListingsCta =
+    isLoneFootballActive ||
+    isCardWorldActive ||
+    isPackDaily ||
+    isPackPerTemplate ||
+    isDuplicateSlot;
 
-  // ── Progress dots ────────────────────────────────────────────────────────
-  const renderProgressDots = () => {
-    const total = 10;
-    return (
-      <div className="flex items-center gap-1.5">
-        {Array.from({ length: total }).map((_, i) => (
-          <div
-            key={i}
-            className={cn(
-              'w-2.5 h-2.5 rounded-full transition-all duration-300',
-              i < adsWatched
-                ? 'bg-amber-400 scale-110'
-                : 'bg-gray-300 dark:bg-gray-600',
-            )}
-          />
-        ))}
-        <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-          {t('optionAdsProgress', { watched: adsWatched, required: 10 })}
-        </span>
-      </div>
-    );
-  };
+  const headerCopy = (() => {
+    if (isLoneFootballDaily) {
+      return {
+        icon: PackagePlus,
+        title: tr('antiSpamTitle', '¡Muchos cromos sueltos hoy!'),
+        subtitle: tr(
+          'antiSpamSubtitle',
+          'Para mantener el Marketplace limpio tienes hasta {limit} cromos sueltos al día. ¡Agrúpalos en un Lote gratis o usa Match automático!',
+          { limit: limits.lone_football.daily_limit }
+        ),
+      };
+    }
+    if (isLoneFootballActive) {
+      return {
+        icon: PackagePlus,
+        title: tr('activeLoneTitle', 'Máximo de cromos sueltos activos'),
+        subtitle: tr(
+          'activeLoneSubtitle',
+          'Ya tienes {limit} anuncios de cromos sueltos activos. Agrúpalos en un Lote gratis, archiva antiguos o pásate a PRO.',
+          { limit: limits.lone_football.active_limit }
+        ),
+      };
+    }
+    if (isCardWorldDaily) {
+      return {
+        icon: Sparkles,
+        title: tr('cardDailyTitle', 'Límite diario de cartas alcanzado'),
+        subtitle: tr(
+          'cardDailySubtitle',
+          'Has alcanzado tu límite de {limit} cartas individuales hoy. Desbloquea +1 con créditos o pásate a PRO (50/día).',
+          { limit: limits.card_world.daily_limit }
+        ),
+      };
+    }
+    if (isCardWorldActive) {
+      return {
+        icon: FolderOpen,
+        title: tr('cardActiveTitle', 'Máximo de anuncios activos'),
+        subtitle: tr(
+          'cardActiveSubtitle',
+          'Has alcanzado el máximo gratuito de {limit} anuncios activos. Gestiona tus anuncios o pásate a PRO para tener ilimitados.',
+          { limit: limits.card_world.active_limit }
+        ),
+      };
+    }
+    if (isPackPerTemplate) {
+      return {
+        icon: PackagePlus,
+        title: tr('packPerTemplateTitle', 'Máximo de lotes en esta colección'),
+        subtitle: tr(
+          'packPerTemplateSubtitle',
+          'Puedes tener hasta {limit} lotes activos por colección. Edita uno existente para añadir más repetidos.',
+          { limit: limits.group_pack.per_template_limit }
+        ),
+      };
+    }
+    if (isPackDaily) {
+      return {
+        icon: PackagePlus,
+        title: tr('packDailyTitle', 'Límite diario de lotes alcanzado'),
+        subtitle: tr(
+          'packDailySubtitle',
+          'Has publicado {limit} lotes hoy. Edita tus lotes activos o busca intercambios en Match automático.',
+          { limit: limits.group_pack.daily_limit }
+        ),
+      };
+    }
+    if (isBurst) {
+      return {
+        icon: Clock,
+        title: tr('burstTitle', '¡Vas muy rápido!'),
+        subtitle: tr(
+          'burstSubtitle',
+          'Has publicado {limit} anuncios en menos de 10 minutos. Espera unos minutos antes de publicar el siguiente.',
+          { limit: limits.burst.limit_10m }
+        ),
+      };
+    }
+    if (isDuplicateSlot) {
+      return {
+        icon: ShieldAlert,
+        title: tr('duplicateSlotTitle', 'Ya tienes este cromo publicado'),
+        subtitle: tr(
+          'duplicateSlotSubtitle',
+          'Ya tienes un anuncio activo para este mismo cromo. Puedes editarlo o destacarlo desde Mis Anuncios.'
+        ),
+      };
+    }
+    return {
+      icon: PackagePlus,
+      title: tr('antiSpamTitle', '¡Muchos cromos sueltos hoy!'),
+      subtitle: tr(
+        'antiSpamSubtitle',
+        'Para mantener el Marketplace limpio tienes hasta {limit} cromos sueltos al día. ¡Agrúpalos en un Lote gratis o usa Match automático!',
+        { limit: limits.lone_football.daily_limit }
+      ),
+    };
+  })();
+
+  const HeaderIcon = headerCopy.icon;
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent
-        className="sm:max-w-md p-0 overflow-y-auto max-h-[90vh] rounded-2xl border-0 shadow-2xl"
-        showCloseButton={false}
-      >
-        {/* ── Warning Header ──────────────────────────────────────────────── */}
-        <div className="relative bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-400 px-6 pt-8 pb-6 text-center">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-black/10 hover:bg-black/20 text-white transition-colors"
-            aria-label={t('close')}
-          >
-            <X className="h-4 w-4" />
-          </button>
-          <div className="flex justify-center mb-3">
-            <div className="p-3 bg-white/20 rounded-full backdrop-blur-sm">
-              <AlertTriangle className="h-8 w-8 text-white" />
+    <>
+      <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+        <DialogContent
+          className="w-[calc(100vw-1.5rem)] sm:max-w-md p-0 overflow-hidden max-h-[90dvh] flex flex-col rounded-2xl border-2 border-black dark:border-amber-400/60 shadow-2xl bg-white dark:bg-gray-900"
+          showCloseButton={false}
+        >
+          <VisuallyHidden>
+            <DialogTitle>{headerCopy.title}</DialogTitle>
+          </VisuallyHidden>
+
+          {/* ── Neo-Brutalist Gold Header ─────────────────────────────────── */}
+          <div className="relative bg-gradient-to-br from-[#FFC000] via-amber-400 to-amber-500 px-5 pt-7 pb-5 text-center border-b-2 border-black shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-full bg-black/15 hover:bg-black/25 text-black transition-colors"
+              aria-label={tr('close', 'Cerrar')}
+            >
+              <X className="h-4 w-4 stroke-[2.5]" />
+            </button>
+            <div className="flex justify-center mb-3">
+              <div className="p-3 bg-black text-[#FFC000] rounded-2xl border-2 border-black shadow-[2px_2px_0_rgba(0,0,0,0.3)]">
+                <HeaderIcon className="h-7 w-7" />
+              </div>
             </div>
+            <h2 className="text-xl sm:text-2xl font-black text-black tracking-tight leading-tight">
+              {headerCopy.title}
+            </h2>
+            <p className="text-black/80 text-xs sm:text-sm font-medium mt-1.5 leading-relaxed">
+              {headerCopy.subtitle}
+            </p>
           </div>
-          <h2 className="text-2xl font-black text-white tracking-tight">
-            {t('title')}
-          </h2>
-          <p className="text-white/85 text-sm mt-1.5 leading-relaxed">
-            {t('subtitle', { limit: quota.limit })}
-          </p>
-        </div>
 
-        {/* ── Body ────────────────────────────────────────────────────────── */}
-        <div className="px-6 py-5 space-y-4 bg-white dark:bg-gray-900">
-
-          {/* ── Option 1: Watch 5 rewarded ads (Android only) ─────────────── */}
-          {isAndroid && (
-            <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-800">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg shrink-0">
-                  <Tv2 className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-gray-900 dark:text-white text-sm">
-                    {t('optionAdsTitle')}
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {t('optionAdsDescription', { required: 10 })}
-                  </p>
-                  <div className="mt-3">
-                    {renderProgressDots()}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3">
-                {justUnlocked ? (
-                  <div className="flex items-center justify-center gap-2 py-2 text-green-600 dark:text-green-400">
-                    <CheckCircle2 className="h-5 w-5" />
-                    <span className="font-medium text-sm">{t('optionAdsUnlocked')}</span>
-                  </div>
-                ) : adLimitReached ? (
-                  <p className="text-center text-xs text-gray-500 dark:text-gray-400 py-2">
-                    {t('dailyAdLimitReached')}
-                  </p>
-                ) : (
-                  <Button
-                    onClick={handleWatchAd}
-                    disabled={watchingAd || adLoading}
-                    variant="outline"
-                    className="w-full border-amber-300 dark:border-amber-600 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20"
-                  >
-                    {watchingAd || adLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    ) : (
-                      <Tv2 className="h-4 w-4 mr-2" />
-                    )}
-                    {t('optionAdsButton')}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-
-
-          {/* ── Option 3: PRO banner ─────────────────────────────────────── */}
-          <div className="rounded-xl bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-900/20 dark:to-yellow-900/20 border border-amber-200 dark:border-amber-700/50 p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-amber-400 rounded-full shrink-0">
-                <Crown className="h-5 w-5 text-white" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-amber-800 dark:text-amber-200 text-sm">
-                  CambioCromos PRO
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
-                  {t('proBanner')} — {t('proTrial')}
-                </p>
-              </div>
+          {/* ── Helpful Actions Body ─────────────────────────────────────── */}
+          <div className="p-5 space-y-3 overflow-y-auto flex-1 min-h-0 bg-white dark:bg-gray-900">
+            {/* 1. PRIMARY FREE CTA: Group spares into 1 Pack */}
+            {showGroupPackCta && (
               <Button
-                variant="ghost"
-                size="sm"
-                className="text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/30 font-semibold text-xs shrink-0"
-                onClick={() => { onClose(); window.location.href = `/${locale}/pro`; }}
+                type="button"
+                onClick={handleGroupPackAction}
+                className="w-full h-12 bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-black text-sm rounded-xl shadow-[3px_3px_0_#000] transition-transform active:translate-y-0.5"
               >
-                {t('proCta')}
+                <PackagePlus className="h-4 w-4 mr-2 shrink-0" />
+                <span className="truncate">
+                  {tr('ctaGroupPackFree', 'Agrupar repes en 1 Lote (gratis)')}
+                </span>
               </Button>
-            </div>
+            )}
+
+            {/* 2. SECONDARY FREE CTA: Auto-Match in My Collection */}
+            {showAutoMatchCta && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleGoToMatchOrCollection}
+                className="w-full h-11 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-2 border-black dark:border-gray-600 font-bold text-xs sm:text-sm rounded-xl"
+              >
+                <ArrowLeftRight className="h-4 w-4 mr-2 shrink-0 text-amber-600 dark:text-[#FFC000]" />
+                <span className="truncate">
+                  {tr('ctaGoToMatch', 'Ir a Mi Colección para Match automático')}
+                </span>
+              </Button>
+            )}
+
+            {/* Manage existing listings (for active/pack/duplicate slot caps) */}
+            {showManageListingsCta && (
+              <Button
+                type="button"
+                onClick={handleManageListings}
+                variant={showGroupPackCta ? 'outline' : 'default'}
+                className={
+                  showGroupPackCta
+                    ? 'w-full h-11 border-2 border-black dark:border-gray-600 font-bold text-xs sm:text-sm rounded-xl text-gray-900 dark:text-white'
+                    : 'w-full h-12 bg-[#FFC000] hover:bg-amber-400 text-black border-2 border-black font-black text-sm rounded-xl shadow-[3px_3px_0_#000]'
+                }
+              >
+                <FolderOpen className="h-4 w-4 mr-2 shrink-0" />
+                {tr('ctaManageListings', 'Ver y gestionar Mis Anuncios')}
+              </Button>
+            )}
+
+            {/* 3. CREDIT CTA: Unlock 1 extra single listing (10 credits) */}
+            {showCreditUnlockCta && (
+              <div className="rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/70 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-gray-700 dark:text-gray-300">
+                    {tr('creditUnlockLabel', '¿Prefieres subir este suelto ahora?')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-[#FFC000] font-black text-[11px] tabular-nums shrink-0">
+                    <Coins className="h-3 w-3" />
+                    {balance} cr
+                  </span>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={spendingCredits}
+                  onClick={handleSpendExtraListing}
+                  className="w-full h-10 rounded-xl border-2 border-amber-500 dark:border-[#FFC000] bg-amber-50/70 dark:bg-amber-950/30 text-amber-950 dark:text-[#FFC000] hover:bg-amber-100 dark:hover:bg-amber-900/40 font-black text-xs sm:text-sm"
+                >
+                  {spendingCredits ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Coins className="h-4 w-4 mr-2 shrink-0" />
+                  )}
+                  {hasEnoughCredits
+                    ? tr('ctaSpendExtraCredit', 'Publicar 1 suelto extra ({cost} créditos)', {
+                        cost,
+                      })
+                    : tr('ctaGetCreditsForExtra', 'Publicar 1 suelto extra ({cost} cr) · Conseguir créditos', {
+                        cost,
+                      })}
+                </Button>
+              </div>
+            )}
+
+            {/* 4. PRO Banner (when not PRO) */}
+            {!limits.is_pro && !isBurst && !isDuplicateSlot && (
+              <div className="rounded-xl bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-950/30 dark:to-gray-800 border border-amber-300 dark:border-amber-700/60 p-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-[#FFC000] text-black border border-black rounded-full shrink-0">
+                    <Crown className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-black text-gray-900 dark:text-white text-xs">
+                      CambioCromos PRO
+                    </p>
+                    <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5 leading-snug">
+                      {tr(
+                        'proBannerNew',
+                        'Anuncios activos ilimitados, 50/día, sin publicidad y 800 créditos/mes'
+                      )}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="bg-black text-[#FFC000] hover:bg-gray-800 font-black text-xs px-3 shrink-0 rounded-lg"
+                    onClick={() => {
+                      onClose();
+                      window.location.href = `/${locale}/pro`;
+                    }}
+                  >
+                    {tr('proCta', 'Ver PRO')}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Simple close CTA for burst / duplicate slot */}
+            {(isBurst || isDuplicateSlot) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                className="w-full h-10 border-2 border-black dark:border-gray-600 font-bold text-sm rounded-xl"
+              >
+                {tr('understood', 'Entendido')}
+              </Button>
+            )}
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+
+      {/* Opens directly if user needs more credits for the +1 extra single unlock */}
+      <CreditsWalletModal
+        open={walletOpen}
+        onClose={() => {
+          setWalletOpen(false);
+          void refreshWallet();
+          refreshQuota();
+        }}
+        defaultTab="earn"
+      />
+    </>
   );
 }

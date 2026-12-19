@@ -161,10 +161,10 @@ export function SuggestedCollectionPicker({
       const { data, error } = await supabase.rpc('list_public_templates', {
         p_limit: 20,
         p_offset: 0,
-        p_search: normalizedSearch || null,
+        p_search: normalizedSearch || undefined,
         p_sort_by: 'popular',
-        p_country_code: countryCode,
-        p_is_featured: null,
+        p_country_code: countryCode ?? undefined,
+        p_is_featured: undefined,
       });
 
       if (error) throw error;

@@ -1,74 +1,255 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
-import { Camera, X, RotateCcw } from 'lucide-react';
+import { Camera, X, RotateCcw, Loader2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
-import { processImageBeforeUpload, isQRCodeError } from '@/lib/images/processImageBeforeUpload';
+import {
+  processImageBeforeUpload,
+  isQRCodeError,
+} from '@/lib/images/processImageBeforeUpload';
+import {
+  isNativeCameraAvailable,
+  captureNativePhotoDetailed,
+  triggerHapticImpact,
+} from '@/lib/nativeCamera';
 import { logger } from '@/lib/logger';
 
 interface CameraCaptureModalProps {
   open: boolean;
   onClose: () => void;
   onCapture: (blob: Blob, fileName: string) => void;
+  /**
+   * When true, skips `processImageBeforeUpload` inside CameraCaptureModal and delivers the
+   * raw captured Blob to `onCapture` (so callers like `ImageUpload` process & QR-scan ONCE).
+   * Defaults to `false` to preserve compatibility with `TemplateBasicInfoForm.tsx`.
+   */
+  skipProcessing?: boolean;
+}
+
+interface CapturedFrame {
+  blob: Blob;
+  previewUrl: string;
 }
 
 export function CameraCaptureModal({
   open,
   onClose,
   onCapture,
+  skipProcessing = false,
 }: CameraCaptureModalProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const nativeAttemptedRef = useRef(false);
+
+  const [captured, setCaptured] = useState<CapturedFrame | null>(null);
   const [processing, setProcessing] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const [useWebViewFallback, setUseWebViewFallback] = useState(false);
+  const [nativeActive, setNativeActive] = useState(false);
 
-  // Start camera stream
+  const stopStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const clearCaptured = useCallback(() => {
+    setCaptured((prev) => {
+      if (prev?.previewUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(prev.previewUrl);
+      }
+      return null;
+    });
+  }, []);
+
+  // Process a raw Blob (if skipProcessing is false) and hand it off to onCapture
+  const deliverCapturedBlob = useCallback(
+    async (rawBlob: Blob, rawFileName: string): Promise<boolean> => {
+      if (rawBlob.size === 0) {
+        toast.error('La imagen capturada está vacía. Intenta repetir la foto.');
+        return false;
+      }
+
+      if (skipProcessing) {
+        onCapture(rawBlob, rawFileName);
+        onClose();
+        return true;
+      }
+
+      setProcessing(true);
+      try {
+        const file = new File([rawBlob], rawFileName, {
+          type: rawBlob.type || 'image/jpeg',
+        });
+
+        const result = await processImageBeforeUpload(file, {
+          maxSizeMB: 2,
+          maxWidthOrHeight: 1600,
+          convertToWebP: true,
+          quality: 0.85,
+        });
+
+        const ext = result.blob.type === 'image/jpeg' ? 'jpg' : 'webp';
+        const fileName = `photo-${Date.now()}.${ext}`;
+        onCapture(result.blob, fileName);
+        onClose();
+        return true;
+      } catch (error) {
+        logger.info('Processing error:', error);
+        if (isQRCodeError(error)) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Subida bloqueada: No se permiten códigos QR en las imágenes.'
+          );
+        } else {
+          toast.error('Error al procesar la foto');
+        }
+        return false;
+      } finally {
+        setProcessing(false);
+      }
+    },
+    [skipProcessing, onCapture, onClose]
+  );
+
+  // Reset modal state when closed
   useEffect(() => {
     if (!open) {
-      // Clean up
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-        setStream(null);
-      }
-      setCapturedImage(null);
+      stopStream();
+      clearCaptured();
       setPermissionDenied(false);
-      return;
+      setUseWebViewFallback(false);
+      setNativeActive(false);
+      setProcessing(false);
+      nativeAttemptedRef.current = false;
     }
+  }, [open, stopStream, clearCaptured]);
 
-    // Don't start camera if already running
-    if (stream) {
-      return;
-    }
+  // Ensure tracks and object URLs are always cleaned up on unmount
+  useEffect(() => {
+    return () => {
+      stopStream();
+    };
+  }, [stopStream]);
+
+  // Native Android/iOS camera path via Capacitor bridge (HDR, autofocus, flash)
+  useEffect(() => {
+    if (!open || useWebViewFallback) return;
+    if (!isNativeCameraAvailable()) return;
+    if (nativeAttemptedRef.current) return;
+
+    nativeAttemptedRef.current = true;
+    let cancelled = false;
+
+    void (async () => {
+      setNativeActive(true);
+      const outcome = await captureNativePhotoDetailed();
+      if (cancelled) return;
+
+      if (outcome.status === 'captured') {
+        void triggerHapticImpact('LIGHT');
+        const delivered = await deliverCapturedBlob(
+          outcome.photo.blob,
+          outcome.photo.fileName
+        );
+        if (!cancelled) {
+          setNativeActive(false);
+          if (!delivered) {
+            onClose();
+          }
+        }
+        return;
+      }
+
+      setNativeActive(false);
+      if (outcome.status === 'cancelled') {
+        onClose();
+        return;
+      }
+
+      // Native plugin unavailable or unexpected error: fall back smoothly to WebView camera
+      setUseWebViewFallback(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, useWebViewFallback, deliverCapturedBlob, onClose]);
+
+  // Web/PWA (or native fallback) getUserMedia camera stream
+  const shouldUseWebView =
+    open && (!isNativeCameraAvailable() || useWebViewFallback);
+
+  useEffect(() => {
+    if (!shouldUseWebView) return;
+    if (captured) return; // Pause acquiring new stream while reviewing captured photo
 
     let isMounted = true;
 
     async function startCamera() {
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
+        if (isMounted) {
+          setPermissionDenied(true);
+          toast.error('No se encontró ninguna cámara disponible en este dispositivo.');
+        }
+        return;
+      }
+
       try {
-        const mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' }, // Rear camera on mobile
-          audio: false,
-        });
+        let mediaStream: MediaStream;
+        try {
+          // Upgraded HD rear-camera request for sharp card text & corners
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: 'environment',
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            audio: false,
+          });
+        } catch (constraintErr) {
+          const name =
+            constraintErr instanceof DOMException ? constraintErr.name : '';
+          if (name === 'OverconstrainedError') {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: 'environment' },
+              audio: false,
+            });
+          } else {
+            throw constraintErr;
+          }
+        }
 
         if (!isMounted) {
-          // Component unmounted, stop tracks
-          mediaStream.getTracks().forEach(track => track.stop());
+          mediaStream.getTracks().forEach((track) => track.stop());
           return;
         }
 
-        setStream(mediaStream);
+        stopStream();
+        streamRef.current = mediaStream;
         if (videoRef.current) {
           videoRef.current.srcObject = mediaStream;
         }
       } catch (error) {
-        // Handle expected browser/device level errors gracefully without logging them to Sentry.
         const errorName = error instanceof DOMException ? error.name : '';
-        const isPermissionError = errorName === 'NotAllowedError' || errorName === 'NotFoundError';
-        const isDeviceBlockedError = errorName === 'NotReadableError' || errorName === 'OverconstrainedError';
+        const isPermissionError =
+          errorName === 'NotAllowedError' || errorName === 'NotFoundError';
+        const isDeviceBlockedError =
+          errorName === 'NotReadableError' ||
+          errorName === 'OverconstrainedError';
 
         if (isPermissionError) {
           logger.info(`Camera permission denied or no camera found (${errorName})`);
@@ -81,9 +262,13 @@ export function CameraCaptureModal({
         if (isMounted) {
           setPermissionDenied(true);
           if (errorName === 'NotReadableError') {
-            toast.error('La cámara está siendo usada por otra aplicación. Por favor, ciérrala e inténtalo de nuevo.');
+            toast.error(
+              'La cámara está siendo usada por otra aplicación. Por favor, ciérrala e inténtalo de nuevo.'
+            );
           } else if (errorName === 'NotAllowedError') {
-            toast.error('Permiso denegado para usar la cámara. Verifica la configuración de tu navegador.');
+            toast.error(
+              'Permiso denegado para usar la cámara. Verifica la configuración de tu navegador.'
+            );
           } else if (errorName === 'NotFoundError') {
             toast.error('No se encontró ninguna cámara en este dispositivo.');
           } else {
@@ -97,10 +282,11 @@ export function CameraCaptureModal({
 
     return () => {
       isMounted = false;
+      stopStream();
     };
-  }, [open, stream]);
+  }, [shouldUseWebView, captured, stopStream]);
 
-  // Capture photo
+  // Capture photo frame from live WebView video stream
   const handleCapture = () => {
     if (!videoRef.current || !canvasRef.current) return;
 
@@ -110,86 +296,79 @@ export function CameraCaptureModal({
 
     if (!context) return;
 
-    // Guard: video must have produced at least one frame
     if (video.videoWidth === 0 || video.videoHeight === 0) {
       toast.error('La cámara aún no está lista. Espera un momento.');
       return;
     }
 
-    // Set canvas dimensions to video dimensions
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-
-    // Draw video frame to canvas
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    // Convert to data URL
-    const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-    setCapturedImage(imageDataUrl);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob || blob.size === 0) {
+          toast.error('La imagen capturada está vacía. Intenta repetir la foto.');
+          return;
+        }
+        void triggerHapticImpact('LIGHT');
+        const previewUrl = URL.createObjectURL(blob);
+        stopStream();
+        setCaptured({ blob, previewUrl });
+      },
+      'image/jpeg',
+      0.92
+    );
   };
 
   // Retake photo
   const handleRetake = () => {
-    setCapturedImage(null);
+    clearCaptured();
   };
 
-  // Confirm and process
+  // Confirm captured WebView photo
   const handleConfirm = async () => {
-    if (!capturedImage) return;
-
-    // Guard: reject empty data URLs (e.g. from 0x0 canvas)
-    if (capturedImage === 'data:,' || capturedImage.length < 50) {
-      toast.error('La imagen capturada está vacía. Intenta repetir la foto.');
-      setCapturedImage(null);
-      return;
-    }
-
-    setProcessing(true);
-
-    try {
-      // Convert data URL to blob
-      const response = await fetch(capturedImage);
-      const blob = await response.blob();
-
-      // Guard: reject empty blobs
-      if (blob.size === 0) {
-        toast.error('La imagen capturada está vacía. Intenta repetir la foto.');
-        setCapturedImage(null);
-        return;
-      }
-
-      const file = new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' });
-
-      // Process image
-      const result = await processImageBeforeUpload(file, {
-        maxSizeMB: 2,
-        maxWidthOrHeight: 1600,
-        convertToWebP: true,
-        quality: 0.85,
-      });
-
-      const fileName = `photo-${Date.now()}.webp`;
-      onCapture(result.blob, fileName);
-      onClose();
-    } catch (error) {
-      logger.info('Processing error:', error);
-      if (isQRCodeError(error)) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : 'Subida bloqueada: No se permiten códigos QR en las imágenes.'
-        );
-      } else {
-        toast.error('Error al procesar la foto');
-      }
-    } finally {
-      setProcessing(false);
+    if (!captured) return;
+    const delivered = await deliverCapturedBlob(
+      captured.blob,
+      `photo-${Date.now()}.jpg`
+    );
+    if (!delivered) {
+      clearCaptured();
     }
   };
+
+  // While native Android/iOS camera UI is open, avoid flashing a WebView modal underneath
+  if (!open) return null;
+
+  if (nativeActive && !useWebViewFallback) {
+    if (!processing) return null;
+    return (
+      <Dialog open={open} onOpenChange={onClose}>
+        <DialogContent
+          className="max-w-xs p-6 bg-white dark:bg-gray-900 border-2 border-black dark:border-gray-700"
+          aria-describedby={undefined}
+        >
+          <VisuallyHidden>
+            <DialogTitle>Procesando foto</DialogTitle>
+          </VisuallyHidden>
+          <div className="flex flex-col items-center gap-3 py-2 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-gold" />
+            <p className="text-sm font-bold text-gray-900 dark:text-white">
+              Procesando foto...
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl p-0" aria-describedby={undefined}>
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent
+        className="max-w-2xl p-0 overflow-hidden border-2 border-black dark:border-gray-700"
+        aria-describedby={undefined}
+      >
         <VisuallyHidden>
           <DialogTitle>Capturar foto con cámara</DialogTitle>
         </VisuallyHidden>
@@ -204,55 +383,84 @@ export function CameraCaptureModal({
                 Para usar la cámara, habilita los permisos en la configuración de tu
                 navegador.
               </p>
-              <Button onClick={onClose}>Cerrar</Button>
+              <Button onClick={onClose} className="bg-gold text-black hover:bg-gold-light font-bold border-2 border-black">
+                Cerrar
+              </Button>
             </div>
-          ) : capturedImage ? (
+          ) : captured ? (
             // Preview captured image
             <div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={capturedImage}
+                src={captured.previewUrl}
                 alt="Captura"
-                className="w-full h-auto max-h-[500px] object-contain"
+                className="w-full h-auto max-h-[520px] object-contain bg-black"
               />
-              <div className="flex gap-4 p-4 bg-white dark:bg-gray-800">
+              <div className="flex gap-3 p-4 bg-white dark:bg-gray-900 border-t-2 border-black dark:border-gray-700">
                 <Button
+                  type="button"
                   onClick={handleRetake}
                   variant="outline"
-                  className="flex-1"
+                  className="flex-1 border-2 border-black dark:border-gray-600 font-bold"
                   disabled={processing}
                 >
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Repetir
                 </Button>
                 <Button
+                  type="button"
                   onClick={handleConfirm}
-                  className="flex-1 bg-gold text-black hover:bg-yellow-400"
+                  className="flex-1 bg-gold text-black hover:bg-yellow-400 font-black border-2 border-black"
                   disabled={processing}
                 >
-                  {processing ? 'Procesando...' : 'Usar foto'}
+                  {processing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Procesando...
+                    </>
+                  ) : (
+                    'Usar foto'
+                  )}
                 </Button>
               </div>
             </div>
           ) : (
-            // Live camera view
+            // Live WebView camera view
             <div>
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-auto max-h-[500px] object-contain"
-              />
+              <div className="relative">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-auto max-h-[520px] object-contain bg-black"
+                />
+                {/* Subtle card framing corner guides */}
+                <div
+                  className="pointer-events-none absolute inset-6 sm:inset-10"
+                  aria-hidden="true"
+                >
+                  <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-gold/80 rounded-tl" />
+                  <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-gold/80 rounded-tr" />
+                  <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-gold/80 rounded-bl" />
+                  <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-gold/80 rounded-br" />
+                </div>
+              </div>
               <canvas ref={canvasRef} className="hidden" />
-              <div className="flex gap-4 p-4 bg-white dark:bg-gray-800">
-                <Button onClick={onClose} variant="outline" className="flex-1">
+              <div className="flex gap-3 p-4 bg-white dark:bg-gray-900 border-t-2 border-black dark:border-gray-700">
+                <Button
+                  type="button"
+                  onClick={onClose}
+                  variant="outline"
+                  className="flex-1 border-2 border-black dark:border-gray-600 font-bold"
+                >
                   <X className="h-4 w-4 mr-2" />
                   Cancelar
                 </Button>
                 <Button
+                  type="button"
                   onClick={handleCapture}
-                  className="flex-1 bg-gold text-black hover:bg-yellow-400"
+                  className="flex-1 bg-gold text-black hover:bg-yellow-400 font-black border-2 border-black"
                 >
                   <Camera className="h-4 w-4 mr-2" />
                   Capturar

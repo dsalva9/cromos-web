@@ -5,6 +5,7 @@ import { Star, X, ExternalLink, Shield, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { AffiliateLink } from '@/types/affiliates';
 import { recordAffiliateEvent } from '@/lib/marketplace/interstitialAffiliate';
+import { hasVisibleRating } from '@/lib/marketplace/affiliates';
 
 interface CustomInterstitialOverlayProps {
   affiliate: AffiliateLink;
@@ -98,7 +99,10 @@ export function CustomInterstitialOverlay({
 
   const mobileConfig = affiliate.image_config?.mobile || { scale: 1, x: 0, y: 0 };
   const desktopConfig = affiliate.image_config?.desktop || { scale: 1, x: 0, y: 0 };
-  const ratingValue = Number(affiliate.rating) || 5.0;
+  const ratingValue: number = hasVisibleRating(affiliate.rating)
+    ? affiliate.rating
+    : 0;
+  const showRating = ratingValue > 0;
 
   const renderStars = (rating: number) => {
     return (
@@ -225,19 +229,21 @@ export function CustomInterstitialOverlay({
 
             {/* Content & CTA Section */}
             <div className="p-4 sm:p-6 flex flex-col gap-3 bg-white dark:bg-gray-900">
-              {/* Rating & Best Seller row */}
+              {/* Badge & optional rating row */}
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-[#FF9900]/15 text-[#C45500] dark:bg-[#FF9900]/25 dark:text-[#ffaa33] border border-[#C45500]/20 uppercase tracking-wider">
                   <Sparkles className="h-3 w-3" />
-                  Destacado Amazon
+                  {showRating ? 'Destacado' : 'Patrocinado'}
                 </span>
 
-                <div className="flex items-center gap-1.5">
-                  {renderStars(ratingValue)}
-                  <span className="text-xs sm:text-sm font-black text-gray-800 dark:text-gray-200">
-                    {ratingValue.toFixed(1)}
-                  </span>
-                </div>
+                {showRating && (
+                  <div className="flex items-center gap-1.5">
+                    {renderStars(ratingValue)}
+                    <span className="text-xs sm:text-sm font-black text-gray-800 dark:text-gray-200">
+                      {ratingValue.toFixed(1)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Title & Subtitle */}
@@ -255,7 +261,7 @@ export function CustomInterstitialOverlay({
               {/* Primary CTA Button */}
               <div className="mt-1 w-full bg-[#533FC6] hover:bg-[#4332A6] text-white font-black text-xs sm:text-sm uppercase py-3.5 px-5 rounded-2xl shadow-lg shadow-[#533FC6]/25 flex items-center justify-center gap-2 transition-all duration-200">
                 <Star className="h-4 w-4 fill-yellow-400 text-yellow-400 shrink-0" />
-                <span className="truncate">{affiliate.cta_text || 'Ver oferta en Amazon'}</span>
+                <span className="truncate">{affiliate.cta_text || 'Ver oferta'}</span>
                 <ExternalLink className="h-4 w-4 shrink-0" />
               </div>
 

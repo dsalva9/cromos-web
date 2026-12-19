@@ -23,13 +23,18 @@ const corsHeaders = {
 };
 
 // Product → action mapping
-const PRODUCT_ACTIONS: Record<
-  string,
-  { type: "listing_unlock" | "highlight" | "subscription"; duration?: string; plan?: "monthly" | "yearly" }
-> = {
+type ProductAction =
+  | { type: "listing_unlock" }
+  | { type: "highlight"; duration: "48_hours" | "7_days" }
+  | { type: "credit_pack"; credits: number }
+  | { type: "subscription"; plan: "monthly" | "yearly" };
+
+const PRODUCT_ACTIONS: Record<string, ProductAction> = {
   listing_extra_upload: { type: "listing_unlock" },
   highlight_48h: { type: "highlight", duration: "48_hours" },
   highlight_7d: { type: "highlight", duration: "7_days" },
+  credits_350: { type: "credit_pack", credits: 350 },
+  credits_900: { type: "credit_pack", credits: 900 },
   pro_monthly: { type: "subscription", plan: "monthly" },
   pro_yearly_cc: { type: "subscription", plan: "yearly" },
 };
@@ -384,13 +389,33 @@ Deno.serve(async (req) => {
         pro_expires_at: expiresAt,
       }).eq("id", user.id);
 
-      // Grant monthly 800 highlight credits
-      await supabaseAdmin.rpc("purchase_highlight_credits" as any, {
-        p_user_id: user.id,
-        p_amount: 800,
-        p_source: "admin_grant",
-        p_ls_order_id: `gplay_sub_${paymentId}`,
-      });
+      // Grant monthly PRO credits (idempotent via payment_events.ls_event_id)
+      const subEventKey = `gplay_sub_${paymentId}`;
+      const { error: subEventErr } = await supabaseAdmin
+        .from("payment_events")
+        .insert({
+          user_id: user.id,
+          event_type: "google_play_subscription",
+          ls_event_id: subEventKey,
+          payload: { productId, plan, paymentId, expiresAt },
+        });
+
+      const subAlreadyCredited = subEventErr?.code === "23505";
+      if (!subAlreadyCredited) {
+        const { data: monthlyCfg } = await supabaseAdmin
+          .from("pro_config")
+          .select("value")
+          .eq("key", "highlight_credits_monthly")
+          .maybeSingle();
+        const monthlyCredits = Number((monthlyCfg?.value as any)?.total_credits) || 800;
+
+        await supabaseAdmin.rpc("purchase_highlight_credits" as any, {
+          p_user_id: user.id,
+          p_amount: monthlyCredits,
+          p_source: "pro_grant",
+          p_ls_order_id: subEventKey,
+        });
+      }
 
       // Acknowledge subscription with Google Play
       await acknowledgeSubscription(productId, purchaseToken);
@@ -426,35 +451,37 @@ Deno.serve(async (req) => {
     }
 
     // ── In-App Consumable products handler ───────────────────────────────────
+    const rawTxnKey = transactionId || purchaseToken;
+    const preCheckEventKey = `gplay_${productId}_${rawTxnKey}`;
 
-    // Idempotency check: has this transaction already been processed?
-    const { data: existing } = await supabaseAdmin
-      .from("listing_unlock_transactions")
-      .select("id")
-      .eq("payment_id", transactionId || purchaseToken)
-      .limit(1);
-
-    if (existing && existing.length > 0) {
-      return new Response(
-        JSON.stringify({ ok: true, message: "Already processed" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Also check highlight payments for idempotency
-    if (action.type === "highlight") {
-      const { data: existingPayment } = await supabaseAdmin
-        .from("payment_events" as any)
+    // Idempotency check 1: listing_unlock_transactions (for legacy listing_extra_upload)
+    if (action.type === "listing_unlock") {
+      const { data: existing } = await supabaseAdmin
+        .from("listing_unlock_transactions")
         .select("id")
-        .eq("payment_id", transactionId || purchaseToken)
+        .eq("payment_id", rawTxnKey)
         .limit(1);
 
-      if (existingPayment && existingPayment.length > 0) {
+      if (existing && existing.length > 0) {
         return new Response(
           JSON.stringify({ ok: true, message: "Already processed" }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+    }
+
+    // Idempotency check 2: payment_events.ls_event_id (covers credit packs, highlights & unlocks)
+    const { data: existingPayment } = await supabaseAdmin
+      .from("payment_events")
+      .select("id")
+      .eq("ls_event_id", preCheckEventKey)
+      .limit(1);
+
+    if (existingPayment && existingPayment.length > 0) {
+      return new Response(
+        JSON.stringify({ ok: true, message: "Already processed" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Verify with Google Play Developer API
@@ -466,7 +493,41 @@ Deno.serve(async (req) => {
       );
     }
 
-    const paymentId = transactionId || verification.orderId || purchaseToken;
+    const paymentId = verification.orderId || transactionId || purchaseToken;
+    const finalEventKey = `gplay_${productId}_${paymentId}`;
+
+    // Atomic idempotency claim via payment_events UNIQUE(ls_event_id)
+    const { error: eventInsertError } = await supabaseAdmin
+      .from("payment_events")
+      .insert({
+        user_id: user.id,
+        event_type: `google_play_${action.type}`,
+        ls_event_id: finalEventKey,
+        payload: {
+          productId,
+          orderId: verification.orderId || null,
+          transactionId: transactionId || null,
+          paymentId,
+        },
+      });
+
+    if (eventInsertError) {
+      if (eventInsertError.code === "23505") {
+        await acknowledgePurchase(productId, purchaseToken);
+        return new Response(
+          JSON.stringify({ ok: true, message: "Already processed", paymentId }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      console.error("[verify-play-purchase] payment_events insert error:", eventInsertError);
+      return new Response(
+        JSON.stringify({ ok: false, error: "Failed to record payment event" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    let creditsGranted: number | undefined;
+    let newBalance: number | undefined;
 
     // Grant the product
     if (action.type === "listing_unlock") {
@@ -482,16 +543,47 @@ Deno.serve(async (req) => {
 
       if (grantError) {
         console.error("[verify-play-purchase] Grant error:", grantError);
+        await supabaseAdmin.from("payment_events").delete().eq("ls_event_id", finalEventKey);
         return new Response(
           JSON.stringify({ ok: false, error: "Failed to grant unlock" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-    } else if (action.type === "highlight" && action.duration) {
-      // Grant highlight credits via existing RPC
-      const creditAmount = action.duration === "48_hours" ? 100 : 300;
+    } else if (action.type === "credit_pack") {
+      const { data: updatedBalance, error: creditError } = await supabaseAdmin.rpc(
+        "purchase_highlight_credits" as any,
+        {
+          p_user_id: user.id,
+          p_amount: action.credits,
+          p_source: "google_play",
+          p_ls_order_id: paymentId,
+        }
+      );
 
-      const { error: creditError } = await supabaseAdmin.rpc(
+      if (creditError) {
+        console.error("[verify-play-purchase] Credit pack grant error:", creditError);
+        await supabaseAdmin.from("payment_events").delete().eq("ls_event_id", finalEventKey);
+        return new Response(
+          JSON.stringify({ ok: false, error: "Failed to grant credit pack" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      creditsGranted = action.credits;
+      newBalance = typeof updatedBalance === "number" ? updatedBalance : undefined;
+    } else if (action.type === "highlight" && action.duration) {
+      // Read configured highlight cost from pro_config.credit_economy (aligned with activate_highlight)
+      const { data: econCfg } = await supabaseAdmin
+        .from("pro_config")
+        .select("value")
+        .eq("key", "credit_economy")
+        .maybeSingle();
+      const econVal = (econCfg?.value as Record<string, unknown>) || {};
+      const creditAmount =
+        action.duration === "48_hours"
+          ? Number(econVal.highlight_48h_credits) || 75
+          : Number(econVal.highlight_7d_credits) || 200;
+
+      const { data: updatedBalance, error: creditError } = await supabaseAdmin.rpc(
         "purchase_highlight_credits" as any,
         {
           p_user_id: user.id,
@@ -503,11 +595,14 @@ Deno.serve(async (req) => {
 
       if (creditError) {
         console.error("[verify-play-purchase] Credit grant error:", creditError);
+        await supabaseAdmin.from("payment_events").delete().eq("ls_event_id", finalEventKey);
         return new Response(
           JSON.stringify({ ok: false, error: "Failed to grant highlight credits" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+      creditsGranted = creditAmount;
+      newBalance = typeof updatedBalance === "number" ? updatedBalance : undefined;
     }
 
     // Acknowledge the purchase with Google
@@ -518,7 +613,12 @@ Deno.serve(async (req) => {
     );
 
     return new Response(
-      JSON.stringify({ ok: true, paymentId }),
+      JSON.stringify({
+        ok: true,
+        paymentId,
+        ...(creditsGranted !== undefined ? { credits_granted: creditsGranted } : {}),
+        ...(newBalance !== undefined ? { new_balance: newBalance } : {}),
+      }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err: any) {

@@ -12,7 +12,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { UserLink } from '@/components/ui/user-link';
 import {
   Dialog,
   DialogContent,
@@ -41,11 +40,12 @@ import {
 import { toast } from '@/lib/toast';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
-import { User, Star, Heart, Package, MapPin, Pencil, Ban, Trash2, ArrowLeftRight, Coins, Tv2, Loader2, Sparkles, Crown, AlertTriangle } from 'lucide-react';
+import { User, Star, Heart, Package, MapPin, Pencil, Ban, Trash2, ArrowLeftRight, Coins, Tv2, Loader2, Sparkles, Crown, AlertTriangle, Copy, Check, Wallet } from 'lucide-react';
 import { isNative } from '@/lib/platform';
 import { ProBadge, ProAvatarRing } from '@/components/ui/ProBadge';
-import { useHighlightCredits, CREDITS_PER_AD } from '@/hooks/marketplace/useHighlightCredits';
+import { useHighlightCredits } from '@/hooks/marketplace/useHighlightCredits';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
+import { CreditsWalletModal } from '@/components/credits/CreditsWalletModal';
 
 import {
   AvatarPicker,
@@ -317,11 +317,35 @@ export default function UserProfilePage() {
     return counts;
   }, [listings]);
 
-  // Highlight credits and rewarded ad hooks for own profile
-  const { balance, loading: creditsLoading, earnCredits } = useHighlightCredits();
+  // Unified credits and rewarded ad hooks for own profile
+  const {
+    balance,
+    loading: creditsLoading,
+    wallet,
+    adRewardCredits,
+    earnCredits,
+  } = useHighlightCredits();
   const { loadAd, showRewardedAd, isLoading: adLoading, isLoaded: adLoaded } = useRewardedAd();
   const [watchingAd, setWatchingAd] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [copiedRef, setCopiedRef] = useState(false);
+
+  const referralUrl = wallet.referralCode
+    ? `https://www.cambiocromos.com/?ref=${wallet.referralCode}`
+    : '';
+
+  const handleCopyReferral = async () => {
+    if (!referralUrl) return;
+    try {
+      await navigator.clipboard.writeText(referralUrl);
+      setCopiedRef(true);
+      toast.success('Enlace de invitación copiado');
+      setTimeout(() => setCopiedRef(false), 2000);
+    } catch {
+      toast.error('No se pudo copiar el enlace');
+    }
+  };
 
   useEffect(() => {
     setIsAndroid(isNative());
@@ -344,17 +368,17 @@ export default function UserProfilePage() {
       const rewarded = await showRewardedAd();
       if (rewarded) {
         await earnCredits();
-        toast.success(tp('index.credits.successReward', { amount: CREDITS_PER_AD }));
+        toast.success(tp('index.credits.successReward', { amount: adRewardCredits }));
         // Preload next ad
         loadAd();
       }
-    } catch (err: any) {
-      const msg = err?.message ?? '';
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
       if (msg === 'credit_grant_timeout') {
         toast.info(tp('index.credits.rewardProcessing'));
       } else if (msg.includes('rate_limited')) {
         toast.error(tp('index.credits.rateLimited'));
-      } else if (msg.includes('daily_limit_reached')) {
+      } else if (msg.includes('daily_limit_reached') || msg.includes('max_ad_balance_reached')) {
         toast.error(tp('index.credits.dailyLimitReached'));
       } else {
         toast.error(tp('index.credits.adError'));
@@ -1028,17 +1052,17 @@ export default function UserProfilePage() {
                     <MatchStatCard userId={userId} renderStatCard={renderStatCard} />
                   </div>
 
-                  {/* HIGHLIGHT CREDITS CARD */}
+                  {/* UNIFIED CREDITS CARD */}
                   {isOwnProfile && (
                     <div className="mt-6 bg-gradient-to-br from-amber-500/10 via-yellow-500/5 to-orange-500/10 dark:from-amber-500/5 dark:to-orange-500/5 border-2 border-black dark:border-gray-700 rounded-2xl p-5 shadow-sm relative overflow-hidden">
                       <div className="absolute top-0 right-0 -mt-4 -mr-4 w-20 h-20 bg-amber-400/10 rounded-full blur-lg pointer-events-none" />
-                      
+
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div className="flex items-start gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
                           <div className="p-2.5 bg-amber-100 dark:bg-amber-950/40 rounded-xl text-amber-600 dark:text-amber-400 shrink-0 border border-amber-200 dark:border-amber-900/50">
                             <Coins className="w-6 h-6" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <h4 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-1.5">
                               {tp('index.credits.title')}
                             </h4>
@@ -1056,7 +1080,7 @@ export default function UserProfilePage() {
                             <span className="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-widest font-bold">
                               {tp('index.credits.title')}
                             </span>
-                            <div className="text-3xl font-black text-amber-600 dark:text-amber-400 flex items-center gap-1.5 justify-end">
+                            <div className="text-3xl font-black text-amber-600 dark:text-amber-400 flex items-center gap-1.5 justify-end tabular-nums">
                               {creditsLoading ? (
                                 <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
                               ) : (
@@ -1068,27 +1092,78 @@ export default function UserProfilePage() {
                             </div>
                           </div>
 
-                          {isAndroid && (
+                          <div className="flex flex-wrap gap-2 justify-end w-full sm:w-auto">
                             <Button
-                              onClick={handleWatchAd}
-                              disabled={watchingAd}
+                              type="button"
                               size="sm"
-                              className="w-full sm:w-auto bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-white font-black uppercase shadow-md px-4 py-1.5 h-9 rounded-lg text-xs"
+                              onClick={() => setWalletOpen(true)}
+                              className="bg-[#FFC000] hover:bg-amber-400 text-black font-black uppercase border-2 border-black shadow-[2px_2px_0_#000] px-3.5 h-9 rounded-lg text-xs"
                             >
-                              {watchingAd ? (
-                                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                              ) : (
-                                <Tv2 className="w-3.5 h-3.5 mr-1.5" />
-                              )}
-                              {watchingAd
-                                ? tp('index.credits.adLoading')
-                                : adLoading
-                                  ? tp('index.credits.adPreparing')
-                                  : tp('index.credits.watchAd', { amount: CREDITS_PER_AD })}
+                              <Wallet className="w-3.5 h-3.5 mr-1.5" />
+                              {(tp as unknown as { has?: (k: string) => boolean }).has?.('index.credits.openWallet')
+                                ? tp('index.credits.openWallet')
+                                : 'Mi Cartera'}
                             </Button>
-                          )}
+
+                            {isAndroid && (
+                              <Button
+                                onClick={handleWatchAd}
+                                disabled={watchingAd}
+                                size="sm"
+                                className="bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-white font-black uppercase shadow-md px-3.5 h-9 rounded-lg text-xs"
+                              >
+                                {watchingAd ? (
+                                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                ) : (
+                                  <Tv2 className="w-3.5 h-3.5 mr-1.5" />
+                                )}
+                                {watchingAd
+                                  ? tp('index.credits.adLoading')
+                                  : adLoading
+                                    ? tp('index.credits.adPreparing')
+                                    : tp('index.credits.watchAd', { amount: adRewardCredits })}
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </div>
+
+                      {referralUrl && (
+                        <div className="mt-4 pt-3 border-t border-black/10 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-black uppercase text-purple-700 dark:text-purple-300">
+                              🎁 Invita amigos (+{wallet.config.referral_bonus_credits} créditos cada uno)
+                            </p>
+                            <p className="text-[11px] text-gray-600 dark:text-gray-400 truncate mt-0.5">
+                              {referralUrl}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleCopyReferral}
+                            className="shrink-0 border-2 border-black dark:border-gray-600 font-bold text-xs h-8"
+                          >
+                            {copiedRef ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                                Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5 mr-1" />
+                                Copiar enlace
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      )}
+
+                      <CreditsWalletModal
+                        open={walletOpen}
+                        onClose={() => setWalletOpen(false)}
+                      />
                     </div>
                   )}
 

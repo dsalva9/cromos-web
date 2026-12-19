@@ -15,6 +15,7 @@ import { isAdBannerHidden } from '@/components/ads/AdBanner';
 import { isNative } from '@/lib/platform';
 import { useGlobalUnreadBadge } from '@/hooks/trades/useGlobalUnreadBadge';
 import { QRScannerModal } from '@/components/qr/QRScannerModal';
+import { CreditsHeaderChip } from '@/components/credits/CreditsHeaderChip';
 import { safeStorage } from '@/lib/safeStorage';
 
 /** Strip the locale prefix from a pathname for active-state matching. */
@@ -224,6 +225,13 @@ export function MobileBottomNav() {
             <DrawerTitle className="text-center font-bold text-lg">{t('menu')}</DrawerTitle>
           </DrawerHeader>
           <div className="p-4 space-y-2 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)]">
+            <CreditsHeaderChip
+              variant="drawer"
+              onBeforeOpen={() => {
+                hapticImpact();
+              }}
+            />
+
             <a
               href="/marketplace/my-listings"
               onClick={async (e) => {

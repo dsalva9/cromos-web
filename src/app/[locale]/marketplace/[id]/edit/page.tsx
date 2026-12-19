@@ -3,14 +3,13 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useListing } from '@/hooks/marketplace/useListing';
 import { useUpdateListing } from '@/hooks/marketplace/useUpdateListing';
-import { ListingForm } from '@/components/marketplace/ListingForm';
+import { ListingForm, type ExtendedEditListingPayload } from '@/components/marketplace/ListingForm';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import AuthGuard from '@/components/AuthGuard';
 import { toast } from 'sonner';
 import { useUser } from '@/components/providers/SupabaseProvider';
-import { CreateListingForm } from '@/types/v1.6.0';
 import { logger } from '@/lib/logger';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { getCurrencySymbol } from '@/constants/countries';
@@ -26,9 +25,14 @@ function EditListingContent() {
   const { profile } = useProfileCompletion();
   const currencySymbol = getCurrencySymbol(profile?.country_code);
 
-  const handleSubmit = async (data: CreateListingForm) => {
+  const handleSubmit = async (data: ExtendedEditListingPayload) => {
     try {
-      await updateListing(listingId, data);
+      await updateListing(listingId, {
+        ...data,
+        card_attributes: data.card_attributes
+          ? ({ ...data.card_attributes } as Record<string, string | undefined>)
+          : undefined,
+      });
       toast.success('¡Anuncio actualizado con éxito!');
       router.push(`/marketplace/${listingId}`);
     } catch (error) {
@@ -126,6 +130,7 @@ function EditListingContent() {
             title: listing.title,
             description: listing.description || '',
             image_url: listing.image_url || '',
+            thumbnail_url: listing.thumbnail_url ?? null,
             collection_name: listing.collection_name || '',
             sticker_number: listing.sticker_number || '',
             slot_variant: listing.slot_variant || '',
@@ -134,6 +139,9 @@ function EditListingContent() {
             global_number: listing.global_number,
             listing_type: listing.listing_type || 'intercambio',
             price: listing.price ?? undefined,
+            condition: (listing.condition as 'MT' | 'NM' | 'EX' | 'GD' | 'LP' | 'PL' | 'PO' | 'GRADED' | null) ?? null,
+            card_attributes: listing.card_attributes ?? null,
+            images: listing.images,
           }}
           currencySymbol={currencySymbol}
         />

@@ -35,6 +35,12 @@ interface RpcListingResponse {
   author_is_patron?: boolean;
   author_is_pro?: boolean;
   is_highlighted?: boolean | null;
+  template_id?: number | null;
+  listing_type?: 'intercambio' | 'venta' | 'ambos' | string | null;
+  price?: number | null;
+  condition?: string | null;
+  card_attributes?: Record<string, string | undefined> | null;
+  images_count?: number | null;
 }
 
 interface UseListingsParams {
@@ -79,6 +85,15 @@ function transformRow(item: RpcListingResponse): Listing {
     author_is_patron: item.author_is_patron,
     author_is_pro: item.author_is_pro,
     is_highlighted: item.is_highlighted,
+    template_id: item.template_id ?? null,
+    listing_type:
+      item.listing_type === 'venta' || item.listing_type === 'ambos'
+        ? item.listing_type
+        : 'intercambio',
+    price: item.price ?? null,
+    condition: item.condition ?? null,
+    card_attributes: item.card_attributes ?? null,
+    images_count: item.images_count ?? undefined,
   };
 }
 

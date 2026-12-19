@@ -14,6 +14,7 @@ export interface UserWithDuplicateSlot {
   overlap_from_me_to_them: number;
   total_mutual_overlap: number;
   distance_km: number | null;
+  is_match_boosted?: boolean;
 }
 
 /**

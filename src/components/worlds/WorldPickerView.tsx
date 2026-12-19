@@ -17,6 +17,7 @@ import {
   Store,
   Trophy,
   BookOpen,
+  Gift,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -342,10 +343,17 @@ export function WorldPickerView({ initialSummary }: WorldPickerViewProps) {
         {/* Hero Header */}
         <header className="text-center max-w-2xl mx-auto mb-7 sm:mb-10">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFBEB] dark:bg-amber-950/50 border-2 border-black dark:border-[#FFC000] text-[11px] sm:text-xs font-black uppercase tracking-wider text-gray-900 dark:text-[#FFC000] shadow-[0_2px_0_#000] dark:shadow-none mb-3.5">
-            <Compass className="h-3.5 w-3.5 stroke-[2.5] shrink-0" />
+            {isOnboarding ? (
+              <Gift className="h-3.5 w-3.5 stroke-[2.5] shrink-0 text-amber-600 dark:text-[#FFC000]" />
+            ) : (
+              <Compass className="h-3.5 w-3.5 stroke-[2.5] shrink-0" />
+            )}
             <span>
               {isOnboarding
-                ? safeT('onboardingBadge', '¡Perfil listo! Paso final')
+                ? safeT(
+                    'onboardingBonusBadge',
+                    'Paso 2 de 2 · Elige tu mundo y añade 1 colección para ganar +25 créditos'
+                  )
                 : safeT('badge', 'Mundos de colecciones')}
             </span>
           </div>

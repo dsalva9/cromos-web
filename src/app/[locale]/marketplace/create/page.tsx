@@ -7,6 +7,7 @@ import { SimplifiedListingForm } from '@/components/marketplace/SimplifiedListin
 import { DestacaAnuncioModal } from '@/components/marketplace/DestacaAnuncioModal';
 import { ListingLimitModal } from '@/components/marketplace/ListingLimitModal';
 import { useCreateListing, DailyLimitReachedError } from '@/hooks/marketplace/useCreateListing';
+import type { ListingLimitErrorCode } from '@/hooks/marketplace/useListingQuota';
 import AuthGuard from '@/components/AuthGuard';
 import { toast } from 'sonner';
 import { CreateListingForm, PackItem } from '@/types/v1.6.0';
@@ -31,8 +32,11 @@ function CreateListingContent() {
   const [highlightModalOpen, setHighlightModalOpen] = useState(false);
   const [newListingId, setNewListingId] = useState<number | null>(null);
 
-  // Listing limit modal state — shown when daily limit is reached
+  // Listing limit modal state — shown when anti-spam / daily limit is reached
   const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [limitErrorCode, setLimitErrorCode] = useState<ListingLimitErrorCode | null>(null);
+  const [forceGroupTrigger, setForceGroupTrigger] = useState(0);
+  const [linkedCopyId, setLinkedCopyId] = useState<number | null>(null);
 
   // Get initial data from query parameters
   const initialData = useMemo(() => {
@@ -46,7 +50,7 @@ function CreateListingContent() {
     const parsedTemplateId = rawTemplateId ? parseInt(rawTemplateId, 10) : NaN;
     const parsedCopyId = rawCopyId ? parseInt(rawCopyId, 10) : NaN;
 
-    if (!title && !collection && isNaN(parsedTemplateId)) return undefined;
+    if (!title && !collection && !isGroup && isNaN(parsedTemplateId)) return undefined;
 
     return {
       title: title || '',
@@ -77,13 +81,12 @@ function CreateListingContent() {
 
   const handleSubmit = async (data: CreateListingForm) => {
     try {
-      // Read structured pack items from sessionStorage if available
+      // Read structured pack items from sessionStorage if available (clear ONLY on success)
       let packItems: PackItem[] | undefined;
       try {
         const stored = sessionStorage.getItem('pending_pack_items');
         if (stored) {
           packItems = JSON.parse(stored) as PackItem[];
-          sessionStorage.removeItem('pending_pack_items');
         }
       } catch {
         // Ignore sessionStorage errors
@@ -93,12 +96,22 @@ function CreateListingContent() {
         ...data,
         pack_items: packItems,
       });
+
+      try {
+        if (packItems) {
+          sessionStorage.removeItem('pending_pack_items');
+        }
+      } catch {
+        // Ignore sessionStorage errors
+      }
+
       toast.success(t('successToast'));
       // Show highlight upsell modal instead of navigating immediately
       setNewListingId(Number(listingId));
       setHighlightModalOpen(true);
     } catch (error) {
       if (error instanceof DailyLimitReachedError) {
+        setLimitErrorCode(error.code);
         setLimitModalOpen(true);
       } else {
         logger.error('Create listing error:', error);
@@ -140,9 +153,14 @@ function CreateListingContent() {
           onSubmit={handleSubmit}
           loading={loading}
           initialData={initialData}
-          disablePackOption={initialData?.is_group}
+          disablePackOption={Boolean(
+            initialData?.is_group &&
+              (initialData?.copy_id || initialData?.group_count)
+          )}
           currencySymbol={currencySymbol}
           qrData={qrData}
+          forceGroupTrigger={forceGroupTrigger}
+          onLinkedCopyChange={setLinkedCopyId}
         />
       </div>
 
@@ -157,11 +175,21 @@ function CreateListingContent() {
         />
       )}
 
-      {/* Daily listing limit modal */}
+      {/* Anti-spam / Listing limit helper modal */}
       {user && (
         <ListingLimitModal
           open={limitModalOpen}
           userId={user.id}
+          errorCode={limitErrorCode}
+          copyId={linkedCopyId ?? copyId}
+          onSwitchToGroup={
+            Boolean(
+              initialData?.is_group &&
+                (initialData?.copy_id || initialData?.group_count)
+            )
+              ? undefined
+              : () => setForceGroupTrigger((prev) => prev + 1)
+          }
           onClose={() => setLimitModalOpen(false)}
           onUnlocked={() => setLimitModalOpen(false)}
         />

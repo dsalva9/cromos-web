@@ -58,8 +58,15 @@ export function QuickEntryModal({
       }
 
       try {
+        // Count tracks TOTAL copies owned (1 = owned, 2 = 1 spare, 3 = 2 spares, ...),
+        // matching SlotTile.tsx and TemplateSummaryHeader.tsx.
         const newStatus = slot.status === 'missing' ? 'owned' : 'duplicate';
-        const newCount = slot.status === 'duplicate' ? slot.count + 1 : 1;
+        const newCount =
+          slot.status === 'missing'
+            ? 1
+            : slot.status === 'owned'
+              ? 2
+              : Math.max(slot.count, 2) + 1;
 
         await onUpdateProgress(slot.slot_id, newStatus, newCount);
 
@@ -74,7 +81,7 @@ export function QuickEntryModal({
         setRecentUpdates(prev => [t('error', { error: String(error) }), ...prev.slice(0, 4)]);
       }
     },
-    [checklistInput, slots, onUpdateProgress]
+    [checklistInput, slots, onUpdateProgress, t]
   );
 
   const getSlotStatusBadge = (slot: SlotProgress) => {

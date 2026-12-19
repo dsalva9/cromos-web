@@ -25,6 +25,7 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { CookieConsentBanner } from '@/components/legal/CookieConsentBanner';
 import { NotificationPromptBanner } from '@/components/notifications/NotificationPromptBanner';
 import PWAInstallQueryHandler from '@/components/pwa/PWAInstallQueryHandler';
+import { ReferralCaptureEffect } from '@/components/credits/ReferralCaptureEffect';
 import { ForceUpdateScreen } from '@/components/native/ForceUpdateScreen';
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -96,6 +97,7 @@ export default async function LocaleLayout({ children, params }: Props) {
             <CookieConsentBanner />
             <NotificationPromptBanner />
             <PWAInstallQueryHandler />
+            <ReferralCaptureEffect />
             <Toaster
               position="top-right"
               richColors

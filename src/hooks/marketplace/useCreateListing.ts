@@ -3,28 +3,33 @@ import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { CreateListingForm } from '@/types/v1.6.0';
 import { QUERY_KEYS } from '@/lib/queryKeys';
 import { logger } from '@/lib/logger';
+import {
+  extractListingLimitErrorCode,
+  type ListingLimitErrorCode,
+} from '@/hooks/marketplace/useListingQuota';
 
-/** Custom error class for daily listing limit. */
+/** Custom error class for anti-spam / listing-limit backend constraints. */
 export class DailyLimitReachedError extends Error {
-  constructor() {
-    super('daily_listing_limit_reached');
+  public readonly code: ListingLimitErrorCode;
+  public readonly hint?: string;
+
+  constructor(
+    code: ListingLimitErrorCode = 'ERR_LONE_FOOTBALL_DAILY_LIMIT',
+    hint?: string
+  ) {
+    super(code);
     this.name = 'DailyLimitReachedError';
+    this.code = code;
+    this.hint = hint;
   }
 }
 
 /**
  * Hook for creating marketplace listings, powered by React Query `useMutation`.
  *
- * On success, automatically:
- * - Invalidates listings cache so new listing appears in the marketplace
- * - Invalidates marketplace availability cache (counts change)
- * - Invalidates listing quota cache (used count increased)
- * - If it's a pack listing with structured `pack_items`, inserts them
- *   into the `listing_pack_items` table for searchability.
- *
- * On error, if the backend returns `daily_listing_limit_reached`,
- * throws a `DailyLimitReachedError` so the UI can show the
- * `ListingLimitModal` instead of a generic error toast.
+ * Passes multi-photo (`p_images`), optional EU `p_condition`, and `p_card_attributes`
+ * to `create_trade_listing` and maps all Phase 0 `ERR_*` anti-spam codes into
+ * `DailyLimitReachedError` so callers can display the Anti-Spam Helper Modal.
  */
 export function useCreateListing() {
   const supabase = useSupabaseClient();
@@ -54,13 +59,23 @@ export function useCreateListing() {
           p_listing_type: data.listing_type || 'intercambio',
           p_price: data.price ?? null,
           p_template_id: data.template_id ?? null,
+          p_condition: data.condition || null,
+          p_card_attributes:
+            data.card_attributes && Object.keys(data.card_attributes).length > 0
+              ? data.card_attributes
+              : null,
+          p_images:
+            data.images && data.images.length > 0 ? data.images : null,
         }
       );
 
       if (error) {
-        // Detect daily listing limit error from the RPC
-        if (error.message?.includes('daily_listing_limit_reached')) {
-          throw new DailyLimitReachedError();
+        const limitCode = extractListingLimitErrorCode(error.message);
+        if (limitCode) {
+          throw new DailyLimitReachedError(
+            limitCode,
+            (error as { hint?: string }).hint || undefined
+          );
         }
         throw error;
       }
@@ -71,7 +86,7 @@ export function useCreateListing() {
       // 2. If pack listing with structured items, insert into listing_pack_items
       if (data.is_group && data.pack_items && data.pack_items.length > 0) {
         const rows = data.pack_items.map(item => ({
-          listing_id: parseInt(listingId),
+          listing_id: parseInt(listingId, 10),
           template_id: item.template_id,
           slot_number: item.slot_number,
           slot_variant: item.slot_variant ?? null,
@@ -93,16 +108,14 @@ export function useCreateListing() {
     },
 
     onSuccess: () => {
-      // Invalidate caches so UI reflects the new listing
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.listingsAll() });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.marketplaceAvailability() });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.listingQuota() });
     },
 
     onError: (error) => {
-      // Daily listing limit is an expected business constraint, not an application error
       if (error instanceof DailyLimitReachedError) {
-        logger.debug('[useCreateListing] Daily limit reached');
+        logger.debug('[useCreateListing] Listing anti-spam limit reached:', error.code);
         return;
       }
       logger.error('[useCreateListing] Mutation error:', error);
@@ -114,4 +127,3 @@ export function useCreateListing() {
     loading: mutation.isPending,
   };
 }
-

@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Image from 'next/image';
 import { useListings } from '@/hooks/marketplace/useListings';
 import { useMissingSlotBySearch } from '@/hooks/marketplace/useMissingSlotBySearch';
 import { ListingCard } from '@/components/marketplace/ListingCard';
@@ -15,14 +14,20 @@ import { SlotTradeDrawer } from '@/components/templates/SlotTradeDrawer';
 import { cn } from '@/lib/utils';
 import Link from '@/components/ui/link';
 import { ContextualTip } from '@/components/ui/ContextualTip';
-import { useUser } from '@/components/providers/SupabaseProvider';
+import { useSupabaseClient, useUser } from '@/components/providers/SupabaseProvider';
+import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { ListingCardSkeleton } from '@/components/skeletons/ListingCardSkeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Listing } from '@/types/v1.6.0';
 import { AnimatedList } from '@/components/ui/AnimatedList';
+import { SponsoredBanner } from '@/components/marketplace/SponsoredBanner';
 import { SponsoredCard } from '@/components/marketplace/SponsoredCard';
 import type { AffiliateLink } from '@/types/affiliates';
-import { fetchMarketplaceAffiliates } from '@/lib/marketplace/affiliates';
+import {
+    fetchMarketplaceAffiliates,
+    isProfileAdFree,
+    resolveActiveAffiliateWorld,
+} from '@/lib/marketplace/affiliates';
 import { InstallAppBanner } from '@/components/pwa/InstallAppBanner';
 import { AndroidInstallFullscreenModal } from '@/components/pwa/AndroidInstallFullscreenModal';
 import { useTranslations } from 'next-intl';
@@ -36,8 +41,10 @@ interface MarketplaceContentProps {
 
 export function MarketplaceContent({ initialListings, initialUserPostcode }: MarketplaceContentProps) {
     const t = useTranslations('marketplace.index');
-    const ts = useTranslations('marketplace.sponsored');
     const { user } = useUser();
+    const supabase = useSupabaseClient();
+    const { profile } = useProfileCompletion();
+    const isAdFree = isProfileAdFree(profile);
     const { maybeShowInterstitial } = useInterstitialAd();
     const searchParams = useSearchParams();
 
@@ -70,6 +77,7 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
         return null;
     });
     const [activeTemplateTitle, setActiveTemplateTitle] = useState<string | null>(null);
+    const [selectedTemplateCategory, setSelectedTemplateCategory] = useState<string | null>(null);
     const [showFilters, setShowFilters] = useState(() => Boolean(searchParams.get('collection')));
     const [slotTradeDrawerOpen, setSlotTradeDrawerOpen] = useState(false);
     const [searchBarExpanded, setSearchBarExpanded] = useState(false);
@@ -83,15 +91,65 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
     const [card1Affiliate, setCard1Affiliate] = useState<AffiliateLink | null>(null);
     const [card2Affiliate, setCard2Affiliate] = useState<AffiliateLink | null>(null);
 
+    // Resolve the category (world) of the active template filter so sponsors match that World
     useEffect(() => {
+        if (!selectedTemplateId) {
+            setSelectedTemplateCategory(null);
+            return;
+        }
+        let cancelled = false;
+        const resolveTemplateCategory = async () => {
+            try {
+                const { data } = await supabase
+                    .from('collection_templates')
+                    .select('category')
+                    .eq('id', selectedTemplateId)
+                    .maybeSingle();
+                if (!cancelled) {
+                    setSelectedTemplateCategory(
+                        (data as { category?: string | null } | null)?.category ?? null
+                    );
+                }
+            } catch {
+                if (!cancelled) setSelectedTemplateCategory(null);
+            }
+        };
+        void resolveTemplateCategory();
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedTemplateId, supabase]);
+
+    const activeAffiliateWorld = useMemo(
+        () =>
+            resolveActiveAffiliateWorld({
+                templateCategory: selectedTemplateCategory,
+                profilePreferredWorld: profile?.preferred_world,
+            }),
+        [selectedTemplateCategory, profile?.preferred_world]
+    );
+
+    useEffect(() => {
+        if (isAdFree) {
+            setBannerAffiliate(null);
+            setCard1Affiliate(null);
+            setCard2Affiliate(null);
+            return;
+        }
+
+        let cancelled = false;
         const loadAffiliates = async () => {
-            const result = await fetchMarketplaceAffiliates();
+            const result = await fetchMarketplaceAffiliates(activeAffiliateWorld);
+            if (cancelled) return;
             setBannerAffiliate(result.banner);
             setCard1Affiliate(result.card_1);
             setCard2Affiliate(result.card_2);
         };
-        loadAffiliates();
-    }, []);
+        void loadAffiliates();
+        return () => {
+            cancelled = true;
+        };
+    }, [isAdFree, activeAffiliateWorld]);
 
     const [hasRestored, setHasRestored] = useState(false);
     const scrollRestoredRef = useRef(false);
@@ -460,47 +518,13 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
 
                             {/* Mobile web install prompt */}
                             <InstallAppBanner />
-                            {/* Horizontal Sponsored Book Banner */}
-                            {bannerAffiliate && (
-                                <div className="mt-2 md:mt-3 max-w-2xl w-full">
-                                    <a
-                                        href={bannerAffiliate.destination_url}
-                                        target="_blank"
-                                        rel="noopener sponsored nofollow"
-                                        className="flex items-center gap-3 bg-gradient-to-r from-amber-50 to-orange-50/70 dark:from-amber-950/15 dark:to-orange-950/10 border border-amber-200/80 dark:border-amber-900/40 rounded-xl p-2.5 sm:p-3 shadow-sm hover:border-amber-300 dark:hover:border-amber-800 transition-all duration-300 cursor-pointer group"
-                                    >
-                                        <div className="relative w-10 h-14 sm:w-12 sm:h-16 shrink-0 rounded-md overflow-hidden border border-gray-200/40 dark:border-gray-800 shadow-[2px_2px_0px_0px_rgba(245,158,11,0.15)] bg-white dark:bg-gray-800 flex items-center justify-center p-0.5">
-                                            <Image
-                                                src={bannerAffiliate.image_url}
-                                                alt={bannerAffiliate.title}
-                                                fill
-                                                className="object-contain p-0.5 transition-transform duration-300 group-hover:scale-105"
-                                                sizes="(max-width: 640px) 40px, 48px"
-                                            />
-                                        </div>
-                                        <div className="flex-1 min-w-0 text-left">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/30 uppercase tracking-wider">
-                                                    {ts('badge')}
-                                                </span>
-                                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold">
-                                                    {'⭐'.repeat(Math.floor(bannerAffiliate.rating))} ({bannerAffiliate.rating})
-                                                </span>
-                                            </div>
-                                            <h4 className="text-xs md:text-sm font-black text-amber-950 dark:text-amber-200 mt-1 truncate">
-                                                {bannerAffiliate.title}
-                                            </h4>
-                                            <p className="text-[10px] md:text-xs text-amber-800/80 dark:text-amber-400/80 mt-0.5 truncate">
-                                                {bannerAffiliate.subtitle}
-                                            </p>
-                                        </div>
-                                        <div className="shrink-0 flex items-center justify-center text-[10px] sm:text-xs font-black uppercase text-amber-600 dark:text-amber-400 gap-0.5 bg-amber-100/50 dark:bg-amber-900/30 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg border border-amber-200/40 dark:border-amber-800/40 group-hover:bg-amber-500 group-hover:text-white group-hover:border-amber-500 transition-all duration-200">
-                                            <span className="hidden sm:inline">{bannerAffiliate.cta_text || ts('ctaBook')}</span>
-                                            <span className="sm:hidden">{bannerAffiliate.cta_text || 'Amazon'}</span>
-                                            <ChevronRight className="w-3.5 h-3.5" />
-                                        </div>
-                                    </a>
-                                </div>
+                            {/* Horizontal Sponsored Banner (hidden for PRO/Patron, world-targeted + tracked) */}
+                            {!isAdFree && bannerAffiliate && (
+                                <SponsoredBanner
+                                    affiliate={bannerAffiliate}
+                                    variant="inline"
+                                    isPro={isAdFree}
+                                />
                             )}
                         </div>
 
@@ -834,15 +858,25 @@ export function MarketplaceContent({ initialListings, initialUserPostcode }: Mar
                     </div>
                 ) : (
                     <AnimatedList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
-                        {listings.length > 0 && !searchQuery.trim() && !selectedTemplateId && card1Affiliate && (
-                            <SponsoredCard key="sponsored-card-1" affiliate={card1Affiliate} />
+                        {!isAdFree && listings.length > 0 && !searchQuery.trim() && card1Affiliate && (
+                            <SponsoredCard
+                                key="sponsored-card-1"
+                                affiliate={card1Affiliate}
+                                isPro={isAdFree}
+                                slotKey="marketplace_card_1"
+                            />
                         )}
                         {listings.flatMap((listing: Listing, index: number) => {
                             const card = <ListingCard key={listing.id} listing={listing} />;
-                            if (index === 17 && !searchQuery.trim() && !selectedTemplateId && card2Affiliate) {
+                            if (!isAdFree && index === 17 && !searchQuery.trim() && card2Affiliate) {
                                 return [
                                     card,
-                                    <SponsoredCard key="sponsored-card-2" affiliate={card2Affiliate} />
+                                    <SponsoredCard
+                                        key="sponsored-card-2"
+                                        affiliate={card2Affiliate}
+                                        isPro={isAdFree}
+                                        slotKey="marketplace_card_2"
+                                    />
                                 ];
                             }
                             return [card];

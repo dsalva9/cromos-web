@@ -222,6 +222,12 @@ Deno.serve(async (req) => {
       return new Response("OK (no user)", { status: 200, headers: corsHeaders });
     }
 
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(userId)) {
+      console.warn(`[SSV] Non-UUID user_id (${userId}) — ignoring cleanly`);
+      return new Response("OK (ignored)", { status: 200, headers: corsHeaders });
+    }
+
     console.log(
       `[SSV] Verified callback for user=${userId}, txn=${transactionId}`
     );
@@ -239,7 +245,11 @@ Deno.serve(async (req) => {
 
     if (error) {
       const msg = error.message ?? "";
-      if (msg.includes("rate_limited") || msg.includes("daily_limit_reached")) {
+      if (
+        msg.includes("rate_limited") ||
+        msg.includes("daily_limit_reached") ||
+        msg.includes("max_ad_balance_reached")
+      ) {
         console.warn(`[SSV] Limit hit for user=${userId}: ${msg}`);
         return new Response("OK", { status: 200, headers: corsHeaders });
       }

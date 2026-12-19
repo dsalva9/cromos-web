@@ -5,13 +5,33 @@ import Image from 'next/image';
 import { Listing } from '@/types/v1.6.0';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
-import { Badge } from '@/components/ui/badge';
+import { Camera } from 'lucide-react';
+
+type LeanCardListing = Listing & {
+    images_count?: number | null;
+    condition?: string | null;
+    card_attributes?: {
+        slab_company?: string;
+        slab_grade?: string;
+    } | null;
+};
 
 interface LeanListingCardProps {
-    listing: Listing;
+    listing: LeanCardListing;
     /** Where the card links to. Defaults to /signup (landing showcase). */
     href?: string;
 }
+
+const LEAN_CONDITION_STYLES: Record<string, string> = {
+    MT: 'bg-emerald-600/95 text-white border-emerald-300/60',
+    NM: 'bg-green-600/95 text-white border-green-300/60',
+    EX: 'bg-lime-600/95 text-white border-lime-300/60',
+    GD: 'bg-amber-400/95 text-black border-amber-600/60',
+    LP: 'bg-orange-500/95 text-white border-orange-300/60',
+    PL: 'bg-red-500/95 text-white border-red-300/60',
+    PO: 'bg-rose-700/95 text-white border-rose-400/60',
+    GRADED: 'bg-indigo-600/95 text-white border-indigo-300/60',
+};
 
 export function LeanListingCard({ listing, href = '/signup' }: LeanListingCardProps) {
 
@@ -55,6 +75,16 @@ export function LeanListingCard({ listing, href = '/signup' }: LeanListingCardPr
         return `hace ${diffDays}d`;
     };
 
+    const imagesCount = Number(listing.images_count ?? 0);
+    const conditionCode = listing.condition?.toUpperCase();
+    const conditionStyle = conditionCode ? LEAN_CONDITION_STYLES[conditionCode] : undefined;
+    const conditionLabel =
+        conditionCode === 'GRADED'
+            ? [listing.card_attributes?.slab_company?.trim(), listing.card_attributes?.slab_grade?.trim()]
+                .filter(Boolean)
+                .join(' ') || 'GRADED'
+            : conditionCode;
+
     return (
         <Link href={href} className="group block h-full">
             <motion.div
@@ -65,9 +95,9 @@ export function LeanListingCard({ listing, href = '/signup' }: LeanListingCardPr
 
                 {/* Image Container */}
                 <div className="relative aspect-square bg-gradient-to-br from-amber-50 to-orange-50 dark:from-gray-800 dark:to-gray-900 overflow-hidden flex items-center justify-center">
-                    {listing.image_url ? (
+                    {(listing.thumbnail_url || listing.image_url) ? (
                         <Image
-                            src={listing.image_url}
+                            src={listing.thumbnail_url ?? listing.image_url!}
                             alt={listing.title}
                             fill
                             className="object-contain transition-transform duration-500 group-hover:scale-105"
@@ -94,6 +124,31 @@ export function LeanListingCard({ listing, href = '/signup' }: LeanListingCardPr
                             </span>
                         )}
                     </div>
+
+                    {/* Multi-Photo Count & EU Condition Pills */}
+                    {(imagesCount > 1 || (conditionStyle && conditionLabel)) && (
+                        <div className="absolute bottom-2 left-2 flex items-center gap-1 z-10 pointer-events-none">
+                            {imagesCount > 1 && (
+                                <span
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-black/75 text-white border border-white/15 backdrop-blur-sm shadow-sm"
+                                    aria-label={`${imagesCount} fotos`}
+                                >
+                                    <Camera className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                    {imagesCount}
+                                </span>
+                            )}
+                            {conditionStyle && conditionLabel && (
+                                <span
+                                    className={cn(
+                                        "inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border backdrop-blur-sm shadow-sm",
+                                        conditionStyle
+                                    )}
+                                >
+                                    {conditionLabel}
+                                </span>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* Content */}

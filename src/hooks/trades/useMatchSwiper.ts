@@ -20,6 +20,7 @@ export interface TradeMatch {
   distance_km: number | null;
   postcode: string | null;
   score: number | null;
+  is_match_boosted?: boolean;
 }
 
 export type SwiperPhase = 'loading' | 'geo_prompt' | 'swiping' | 'exhausted';

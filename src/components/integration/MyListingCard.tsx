@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Image from 'next/image';
 import Link from '@/components/ui/link';
-import { Eye, Edit, AlertTriangle, Trash2, Clock } from 'lucide-react';
+import { Eye, Edit, AlertTriangle, Trash2, Clock, Camera } from 'lucide-react';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { useSoftDeleteListing } from '@/hooks/marketplace/useSoftDeleteListing';
 import { useHardDeleteListing } from '@/hooks/marketplace/useHardDeleteListing';
@@ -52,7 +52,25 @@ interface MyListing {
   // Highlight
   is_highlighted?: boolean | null;
   highlight_expires_at?: string | null;
+  // Multi-photo & EU Condition
+  images_count?: number | null;
+  condition?: string | null;
+  card_attributes?: {
+    slab_company?: string;
+    slab_grade?: string;
+  } | null;
 }
+
+const MY_LISTING_CONDITION_STYLES: Record<string, string> = {
+  MT: 'bg-emerald-600 text-white border-emerald-700',
+  NM: 'bg-green-600 text-white border-green-700',
+  EX: 'bg-lime-600 text-white border-lime-700',
+  GD: 'bg-amber-400 text-black border-amber-600',
+  LP: 'bg-orange-500 text-white border-orange-600',
+  PL: 'bg-red-500 text-white border-red-600',
+  PO: 'bg-rose-700 text-white border-rose-800',
+  GRADED: 'bg-indigo-600 text-white border-indigo-700',
+};
 
 interface MyListingCardProps {
   listing: MyListing;
@@ -165,6 +183,16 @@ export function MyListingCard({ listing, onUpdate, onTabChange }: MyListingCardP
     }
   };
 
+  const imagesCount = Number(listing.images_count ?? 0);
+  const conditionCode = listing.condition?.toUpperCase();
+  const conditionStyle = conditionCode ? MY_LISTING_CONDITION_STYLES[conditionCode] : undefined;
+  const conditionLabel =
+    conditionCode === 'GRADED'
+      ? [listing.card_attributes?.slab_company?.trim(), listing.card_attributes?.slab_grade?.trim()]
+          .filter(Boolean)
+          .join(' ') || 'GRADED'
+      : conditionCode;
+
   return (
     <ModernCard className={cn(
       "transition-all duration-300 overflow-hidden",
@@ -180,7 +208,7 @@ export function MyListingCard({ listing, onUpdate, onTabChange }: MyListingCardP
         <div className="flex flex-col md:flex-row gap-4 p-4">
           {/* Image */}
           <div className={cn(
-            "relative w-full md:w-32 h-32 rounded-md flex-shrink-0",
+            "relative w-full md:w-32 h-32 rounded-md flex-shrink-0 overflow-hidden",
             listing.is_highlighted
               ? "bg-gradient-to-br from-amber-100 to-yellow-50 dark:from-amber-950/40 dark:to-gray-800 ring-2 ring-amber-300/50"
               : "bg-white dark:bg-gray-800"
@@ -199,6 +227,15 @@ export function MyListingCard({ listing, onUpdate, onTabChange }: MyListingCardP
                 </div>
               </div>
             )}
+            {imagesCount > 1 && (
+              <span
+                className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-black/75 text-white border border-white/15 backdrop-blur-sm shadow-sm pointer-events-none"
+                aria-label={`${imagesCount} fotos`}
+              >
+                <Camera className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                {imagesCount}
+              </span>
+            )}
           </div>
 
           {/* Content */}
@@ -216,7 +253,12 @@ export function MyListingCard({ listing, onUpdate, onTabChange }: MyListingCardP
                 )}
               </div>
 
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+                {conditionStyle && conditionLabel && (
+                  <Badge className={cn('uppercase text-[10px] font-black border', conditionStyle)}>
+                    {conditionLabel}
+                  </Badge>
+                )}
                 {listing.is_highlighted && (
                   <div className="flex flex-col items-end gap-0.5">
                     <Badge className="bg-amber-400 text-black border border-amber-600 font-black uppercase text-xs">

@@ -16,6 +16,7 @@ import {
 import { logger } from '@/lib/logger';
 import { safeStorage } from '@/lib/safeStorage';
 import { isProfileComplete } from '@/lib/profile/isProfileComplete';
+import { isPreferredWorld, type PreferredWorld } from '@/types/templates';
 
 /**
  * localStorage key used to persist the "profile completed" flag across
@@ -40,6 +41,7 @@ type UserProfile = {
   suspended_at: string | null;
   deleted_at: string | null;
   country_code: string;
+  preferred_world: PreferredWorld | null;
 };
 
 interface ProfileCompletionContextValue {
@@ -133,6 +135,7 @@ export function ProfileCompletionProvider({
         suspended_at: null,
         deleted_at: null,
         country_code: 'ES',
+        preferred_world: null,
       };
     }
     return null;
@@ -185,9 +188,13 @@ export function ProfileCompletionProvider({
 
     try {
       // Single query for ALL profile data - eliminates redundant queries
+      const PROFILE_SELECT =
+        'nickname, postcode, avatar_url, is_admin, suspended_at, deleted_at, country_code, is_patron, is_pro, pro_expires_at, preferred_world';
       const { data, error } = await supabase
         .from('profiles')
-        .select('nickname, postcode, avatar_url, is_admin, suspended_at, deleted_at, country_code, is_patron, is_pro, pro_expires_at')
+        .select(
+          PROFILE_SELECT as 'nickname, postcode, avatar_url, is_admin, suspended_at, deleted_at, country_code, is_patron, is_pro, pro_expires_at'
+        )
         .eq('id', requestedUserId)
         .maybeSingle();
 
@@ -197,6 +204,15 @@ export function ProfileCompletionProvider({
       }
 
       if (error) throw error;
+
+      const rawPreferredWorld = (
+        data as { preferred_world?: string | null } | null
+      )?.preferred_world;
+      const parsedPreferredWorld: PreferredWorld | null = isPreferredWorld(
+        rawPreferredWorld
+      )
+        ? rawPreferredWorld
+        : null;
 
       const profileData: UserProfile = data
         ? {
@@ -210,11 +226,30 @@ export function ProfileCompletionProvider({
           suspended_at: data.suspended_at ?? null,
           deleted_at: data.deleted_at ?? null,
           country_code: data.country_code ?? 'ES',
+          preferred_world: parsedPreferredWorld,
         }
-        : { nickname: null, postcode: null, avatar_url: null, is_admin: false, is_patron: false, is_pro: false, pro_expires_at: null, suspended_at: null, deleted_at: null, country_code: 'ES' };
+        : {
+          nickname: null,
+          postcode: null,
+          avatar_url: null,
+          is_admin: false,
+          is_patron: false,
+          is_pro: false,
+          pro_expires_at: null,
+          suspended_at: null,
+          deleted_at: null,
+          country_code: 'ES',
+          preferred_world: null,
+        };
 
       setProfile(profileData);
-      if (profileData.is_pro) {
+      const isLivePro = Boolean(
+        profileData.is_pro &&
+          (!profileData.pro_expires_at ||
+            Number.isNaN(Date.parse(profileData.pro_expires_at)) ||
+            Date.parse(profileData.pro_expires_at) > Date.now())
+      );
+      if (isLivePro) {
         safeStorage.setItem('cc_is_pro', 'true');
       } else {
         safeStorage.removeItem('cc_is_pro');
@@ -319,6 +354,10 @@ export function ProfileCompletionProvider({
           suspended_at: changes.suspended_at ?? prev?.suspended_at ?? null,
           deleted_at: changes.deleted_at ?? prev?.deleted_at ?? null,
           country_code: changes.country_code ?? prev?.country_code ?? 'ES',
+          preferred_world:
+            changes.preferred_world !== undefined
+              ? changes.preferred_world
+              : (prev?.preferred_world ?? null),
         };
         // Auto-lock if the optimistic update makes profile complete
         if (computeIsComplete(next)) {
@@ -382,4 +421,12 @@ export function useProfileCompletion() {
     );
   }
   return context;
+}
+
+/**
+ * Safe optional variant for leaf UI components (e.g. SponsoredBanner) that may
+ * occasionally render outside ProfileCompletionProvider (such as unit tests).
+ */
+export function useOptionalProfileCompletion() {
+  return useContext(ProfileCompletionContext);
 }

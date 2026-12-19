@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ModernCard, ModernCardContent } from '@/components/ui/modern-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,26 +8,53 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ImageUpload } from '@/components/marketplace/ImageUpload';
+import {
+  ImageUpload,
+  uploadPendingListingPhotos,
+  revokeListingPhotoPreviews,
+  MAX_LISTING_PHOTOS,
+  type ListingPhotoItem,
+} from '@/components/marketplace/ImageUpload';
+import {
+  EU_CONDITION_OPTIONS,
+  CARD_LANGUAGE_OPTIONS,
+  CARD_FINISH_OPTIONS,
+  SLAB_COMPANY_OPTIONS,
+  type ListingCondition,
+  type ListingCardAttributes,
+} from '@/components/marketplace/ListingForm';
+import type { DetectedSlabQr } from '@/lib/images/processImageBeforeUpload';
 import { CreateListingForm, isTemplateCategory } from '@/types/v1.6.0';
+import { isCardWorld } from '@/types/templates';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { containsForbiddenAppText } from '@/lib/validations/chat';
-import { PackagePlus, FileText, ChevronDown, ChevronRight, X, LinkIcon } from 'lucide-react';
+import {
+  PackagePlus,
+  FileText,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  X,
+  LinkIcon,
+  ShieldCheck,
+  Sparkles,
+  Loader2,
+} from 'lucide-react';
 import {
   SuggestedCollectionPicker,
   type SelectedCollectionOption,
   type UserAlbumCopyOption,
 } from '@/components/marketplace/SuggestedCollectionPicker';
-import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
+import { useSupabaseClient, useUser } from '@/components/providers/SupabaseProvider';
 import { useTranslations } from 'next-intl';
 import { SponsoredBanner } from '@/components/marketplace/SponsoredBanner';
 import type { AffiliateLink } from '@/types/affiliates';
 import { fetchMarketplaceAffiliates } from '@/lib/marketplace/affiliates';
 import { logger } from '@/lib/logger';
-import { useListingQuota } from '@/hooks/marketplace/useListingQuota';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 // Simplified listing form shape with is_group support
 interface SimplifiedListingFormData {
@@ -41,32 +68,49 @@ interface SimplifiedListingFormData {
   terms_accepted: boolean;
 }
 
-const getSimplifiedListingSchema = (t: (key: string) => string) => z.object({
-  title: z.string().min(3, t('titleMin')).max(100, t('titleMax')).refine(
-    (val) => !containsForbiddenAppText(val),
-    { message: t('forbiddenAppText') }
-  ),
-  description: z.string().max(1000, t('descriptionMax')).optional().or(z.literal('')).refine(
-    (val) => !val || !containsForbiddenAppText(val),
-    { message: t('forbiddenAppText') }
-  ),
-  image_url: z.string().min(1, t('imageRequired')),
-  collection_name: z.string().optional().or(z.literal('')),
-  is_group: z.boolean(),
-  listing_type: z.enum(['intercambio', 'venta', 'ambos']),
-  price: z.number().positive(t('pricePositive')).max(99999, t('priceMax')).optional(),
-  terms_accepted: z.boolean().refine(val => val === true, {
-    message: t('termsRequired'),
-  }),
-}).superRefine((data, ctx) => {
-  if ((data.listing_type === 'venta' || data.listing_type === 'ambos') && (!data.price || data.price <= 0)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: t('priceRequired'),
-      path: ['price'],
+const getSimplifiedListingSchema = (t: (key: string) => string) =>
+  z
+    .object({
+      title: z
+        .string()
+        .min(3, t('titleMin'))
+        .max(100, t('titleMax'))
+        .refine((val) => !containsForbiddenAppText(val), {
+          message: t('forbiddenAppText'),
+        }),
+      description: z
+        .string()
+        .max(1000, t('descriptionMax'))
+        .optional()
+        .or(z.literal(''))
+        .refine((val) => !val || !containsForbiddenAppText(val), {
+          message: t('forbiddenAppText'),
+        }),
+      image_url: z.string().min(1, t('imageRequired')),
+      collection_name: z.string().optional().or(z.literal('')),
+      is_group: z.boolean(),
+      listing_type: z.enum(['intercambio', 'venta', 'ambos']),
+      price: z
+        .number()
+        .positive(t('pricePositive'))
+        .max(99999, t('priceMax'))
+        .optional(),
+      terms_accepted: z.boolean().refine((val) => val === true, {
+        message: t('termsRequired'),
+      }),
+    })
+    .superRefine((data, ctx) => {
+      if (
+        (data.listing_type === 'venta' || data.listing_type === 'ambos') &&
+        (!data.price || data.price <= 0)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t('priceRequired'),
+          path: ['price'],
+        });
+      }
     });
-  }
-});
 
 export interface QRGenerationData {
   userId: string;
@@ -83,37 +127,10 @@ interface SimplifiedListingFormProps {
   currencySymbol?: string;
   /** When provided, shows a "Generate QR" button in the image upload area */
   qrData?: QRGenerationData;
-}
-
-/** Small pill showing daily listing quota usage (e.g. "1/2 subidas hoy"). */
-function QuotaPill() {
-  const { quota, loading } = useListingQuota();
-
-  if (loading) return null;
-
-  if (quota.isPro) {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 px-2.5 py-1 rounded-full">
-        ⭐ PRO · Ilimitadas
-      </span>
-    );
-  }
-
-  const isNearLimit = quota.used >= quota.limit - 1;
-  const isAtLimit = !quota.canCreate;
-
-  return (
-    <span className={cn(
-      'inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full',
-      isAtLimit
-        ? 'text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-900/20'
-        : isNearLimit
-          ? 'text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-900/20'
-          : 'text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800',
-    )}>
-      📦 {quota.used}/{quota.limit} subidas hoy
-    </span>
-  );
+  /** Increment to programmatically switch the form to Group/Pack mode in-place */
+  forceGroupTrigger?: number;
+  /** Notifies parent when the linked album copy changes */
+  onLinkedCopyChange?: (copyId: number | null) => void;
 }
 
 export function SimplifiedListingForm({
@@ -123,22 +140,64 @@ export function SimplifiedListingForm({
   disablePackOption = false,
   currencySymbol = '€',
   qrData,
+  forceGroupTrigger = 0,
+  onLinkedCopyChange,
 }: SimplifiedListingFormProps) {
   const supabase = useSupabaseClient();
+  const { user } = useUser();
   const [bannerAffiliate, setBannerAffiliate] = useState<AffiliateLink | null>(null);
-
-  useEffect(() => {
-    const loadAffiliates = async () => {
-      const result = await fetchMarketplaceAffiliates();
-      setBannerAffiliate(result.banner);
-    };
-    loadAffiliates();
-  }, []);
 
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
   const [templates, setTemplates] = useState<UserAlbumCopyOption[]>([]);
-  // Holds the thumbnail URL produced by ImageUpload alongside the full image
-  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+
+  // Multi-photo deferred upload state
+  const [photos, setPhotos] = useState<ListingPhotoItem[]>(() => {
+    if (initialData?.image_url) {
+      return [
+        {
+          id: 'initial-cover',
+          role: 'front',
+          previewUrl: initialData.image_url,
+          uploadedUrl: initialData.image_url,
+          uploadedThumbUrl: initialData.thumbnail_url ?? null,
+        },
+      ];
+    }
+    return [];
+  });
+  const photosRef = useRef<ListingPhotoItem[]>(photos);
+  photosRef.current = photos;
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+
+  // Revoke local object URLs on unmount to avoid memory leaks
+  useEffect(() => {
+    return () => {
+      revokeListingPhotoPreviews(photosRef.current);
+    };
+  }, []);
+
+  // Optional EU condition & card_attributes state
+  const [condition, setCondition] = useState<ListingCondition | null>(
+    (initialData?.condition as ListingCondition | null) ?? null
+  );
+  const [cardAttributes, setCardAttributes] = useState<ListingCardAttributes>(() => ({
+    language: initialData?.card_attributes?.language || '',
+    finish: initialData?.card_attributes?.finish || '',
+    slab_company: initialData?.card_attributes?.slab_company || '',
+    slab_grade: initialData?.card_attributes?.slab_grade || '',
+  }));
+  const [detailsExpanded, setDetailsExpanded] = useState<boolean>(
+    () =>
+      isCardWorld(initialData?.category ?? null) ||
+      Boolean(initialData?.condition) ||
+      Boolean(initialData?.card_attributes?.slab_company)
+  );
+  const [attributesOpen, setAttributesOpen] = useState<boolean>(
+    () =>
+      Boolean(initialData?.card_attributes?.language) ||
+      Boolean(initialData?.card_attributes?.finish) ||
+      Boolean(initialData?.card_attributes?.slab_company)
+  );
 
   // Selected public catalog collection (optional — free text submits with template_id: undefined/null)
   const [selectedTemplate, setSelectedTemplate] = useState<SelectedCollectionOption | null>(() => {
@@ -147,6 +206,7 @@ export function SimplifiedListingForm({
         template_id: initialData.template_id,
         copy_id: initialData.copy_id,
         title: initialData.collection_name || '',
+        category: initialData.category ?? null,
       };
     }
     return null;
@@ -188,6 +248,32 @@ export function SimplifiedListingForm({
 
   const t = useTranslations('validations');
   const tCreate = useTranslations('createListing');
+
+  const trCreate = useCallback(
+    (
+      key: string,
+      fallback: string,
+      values?: Record<string, string | number>
+    ): string => {
+      try {
+        const fn = tCreate as unknown as {
+          has?: (k: string) => boolean;
+          (k: string, v?: Record<string, string | number>): string;
+        };
+        if (typeof fn.has === 'function' && fn.has(key)) {
+          return fn(key, values);
+        }
+      } catch {
+        // Fallback below
+      }
+      if (!values) return fallback;
+      return fallback.replace(/\{(\w+)\}/g, (_, k: string) =>
+        values[k] !== undefined ? String(values[k]) : `{${k}}`
+      );
+    },
+    [tCreate]
+  );
+
   const schema = useMemo(
     () => getSimplifiedListingSchema((key) => t(key as Parameters<typeof t>[0])),
     [t]
@@ -214,6 +300,45 @@ export function SimplifiedListingForm({
     mode: 'onChange',
   });
 
+  // React to programmatic "switch to pack" from ListingLimitModal
+  useEffect(() => {
+    if (forceGroupTrigger > 0 && !disablePackOption) {
+      setValue('is_group', true, { shouldValidate: true });
+    }
+  }, [forceGroupTrigger, disablePackOption, setValue]);
+
+  // Notify parent when selectedCopy changes
+  useEffect(() => {
+    onLinkedCopyChange?.(selectedCopy?.copy_id ?? null);
+  }, [selectedCopy, onLinkedCopyChange]);
+
+  // Load world-targeted sponsor banner (auto-hides for PRO via SponsoredBanner)
+  useEffect(() => {
+    let cancelled = false;
+    const loadAffiliates = async () => {
+      const result = await fetchMarketplaceAffiliates(
+        selectedTemplate?.category ?? initialData?.category ?? undefined
+      );
+      if (!cancelled) {
+        setBannerAffiliate(result.banner);
+      }
+    };
+    void loadAffiliates();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTemplate?.category, initialData?.category]);
+
+  // Determine whether active collection is a Card World (Pokémon, TCG, Sports)
+  const activeCategory = selectedTemplate?.category ?? initialData?.category ?? null;
+  const activeIsCardWorld = isCardWorld(activeCategory);
+
+  useEffect(() => {
+    if (activeIsCardWorld) {
+      setDetailsExpanded(true);
+    }
+  }, [activeIsCardWorld]);
+
   // Fetch user's templates for the collection selector
   useEffect(() => {
     const fetchTemplates = async () => {
@@ -230,15 +355,36 @@ export function SimplifiedListingForm({
         setTemplates(copies);
       }
     };
-    fetchTemplates();
+    void fetchTemplates();
   }, [supabase]);
 
-  // If initialized via ?template_id= without a collection_name, hydrate the title lightly
+  // Fetch template pages/slots for any linked catalog template (copy NOT required!)
+  const fetchTemplatePages = useCallback(
+    async (templateId: number) => {
+      setLoadingPages(true);
+      try {
+        const { data, error } = await supabase.rpc('get_template_details', {
+          p_template_id: templateId,
+        });
+        if (error) throw error;
+        const result = data as { pages?: TemplatePage[] } | null;
+        setTemplatePages(result?.pages || []);
+      } catch (err) {
+        logger.error('Error fetching template pages:', err);
+        setTemplatePages([]);
+      } finally {
+        setLoadingPages(false);
+      }
+    },
+    [supabase]
+  );
+
+  // If initialized via ?template_id= without a category/title, hydrate template metadata & pages
   useEffect(() => {
-    if (!initialData?.template_id || initialData.collection_name) return;
+    if (!initialData?.template_id) return;
     let cancelled = false;
 
-    const hydrateTemplateTitle = async () => {
+    const hydrateTemplate = async () => {
       const { data } = await supabase
         .from('collection_templates')
         .select('id, title, image_url, category, is_featured')
@@ -246,71 +392,74 @@ export function SimplifiedListingForm({
         .maybeSingle();
 
       if (cancelled || !data) return;
-      setValue('collection_name', data.title, { shouldValidate: true });
+      if (!initialData.collection_name) {
+        setValue('collection_name', data.title, { shouldValidate: true });
+      }
+      const parsedCat = isTemplateCategory(data.category) ? data.category : null;
       setSelectedTemplate((prev) =>
         prev && prev.template_id === data.id
           ? {
               ...prev,
-              title: data.title,
+              title: prev.title || data.title,
               image_url: data.image_url,
-              category: isTemplateCategory(data.category) ? data.category : null,
+              category: parsedCat,
               is_featured: Boolean(data.is_featured),
             }
           : prev
       );
+      if (parsedCat && isCardWorld(parsedCat)) {
+        setDetailsExpanded(true);
+      }
     };
 
-    hydrateTemplateTitle();
+    void hydrateTemplate();
+    if (!initialData.is_group && !disablePackOption) {
+      void fetchTemplatePages(initialData.template_id);
+    }
+
     return () => {
       cancelled = true;
     };
-  }, [initialData?.template_id, initialData?.collection_name, supabase, setValue]);
-
-  // Fetch template pages/slots when a template copy is selected
-  const fetchTemplatePages = useCallback(async (templateId: number) => {
-    setLoadingPages(true);
-    try {
-      const { data, error } = await supabase.rpc('get_template_details', { p_template_id: templateId });
-      if (error) throw error;
-      const result = data as { pages?: TemplatePage[] } | null;
-      setTemplatePages(result?.pages || []);
-    } catch (err) {
-      logger.error('Error fetching template pages:', err);
-      setTemplatePages([]);
-    } finally {
-      setLoadingPages(false);
-    }
-  }, [supabase]);
+  }, [
+    initialData?.template_id,
+    initialData?.collection_name,
+    initialData?.is_group,
+    disablePackOption,
+    supabase,
+    setValue,
+    fetchTemplatePages,
+  ]);
 
   // Handle selection from SuggestedCollectionPicker (public catalog OR user's own album)
-  const handleSuggestedCollectionSelect = useCallback((option: SelectedCollectionOption) => {
-    setSelectedTemplate(option);
-    setValue('collection_name', option.title, { shouldValidate: true });
-    setSelectedPage(null);
-    setSelectedSlot(null);
+  const handleSuggestedCollectionSelect = useCallback(
+    (option: SelectedCollectionOption) => {
+      setSelectedTemplate(option);
+      setValue('collection_name', option.title, { shouldValidate: true });
+      setSelectedPage(null);
+      setSelectedSlot(null);
 
-    // If the user already owns a copy of this collection, unlock the optional slot picker
-    const matchingCopy =
-      templates.find((tpl) => tpl.template_id === option.template_id) ??
-      (option.copy_id
-        ? {
-            copy_id: option.copy_id,
-            template_id: option.template_id,
-            title: option.title,
-            image_url: option.image_url ?? null,
-          }
-        : null);
+      // Link user's own copy if they own one, but ALWAYS allow slot picking on catalog template!
+      const matchingCopy =
+        templates.find((tpl) => tpl.template_id === option.template_id) ??
+        (option.copy_id
+          ? {
+              copy_id: option.copy_id,
+              template_id: option.template_id,
+              title: option.title,
+              image_url: option.image_url ?? null,
+            }
+          : null);
 
-    if (matchingCopy) {
       setSelectedCopy(matchingCopy);
       setSlotPickerExpanded(true);
-      fetchTemplatePages(option.template_id);
-    } else {
-      setSelectedCopy(null);
-      setTemplatePages([]);
-      setSlotPickerExpanded(false);
-    }
-  }, [setValue, templates, fetchTemplatePages]);
+      void fetchTemplatePages(option.template_id);
+
+      if (isCardWorld(option.category ?? null)) {
+        setDetailsExpanded(true);
+      }
+    },
+    [setValue, templates, fetchTemplatePages]
+  );
 
   // Clear linked catalog template (keeps any typed collection_name as free text)
   const handleClearCollectionSelection = useCallback(() => {
@@ -329,16 +478,34 @@ export function SimplifiedListingForm({
     setSlotPickerExpanded(false);
   }, []);
 
-  // Clear slot link (unlinks album slot; user can still keep or unlink the collection above)
+  // Clear slot selection only
   const handleClearSlotLink = useCallback(() => {
-    setSelectedCopy(null);
     setSelectedPage(null);
     setSelectedSlot(null);
-    setTemplatePages([]);
     setSlotPickerExpanded(false);
   }, []);
 
-  const imageUrl = watch('image_url');
+  // Handle multi-photo changes and sync required field for Zod validation
+  const handlePhotosChange = useCallback(
+    (nextPhotos: ListingPhotoItem[]) => {
+      setPhotos(nextPhotos);
+      const firstPreview = nextPhotos[0]?.uploadedUrl || nextPhotos[0]?.previewUrl || '';
+      setValue('image_url', firstPreview, { shouldValidate: true });
+    },
+    [setValue]
+  );
+
+  // Auto-prefill GRADED & slab_company when ImageUpload detects a PSA/CGC/BGS/PCA/GRAAD/AP/ACE QR
+  const handleSlabQrDetected = useCallback((qr: DetectedSlabQr) => {
+    setCondition('GRADED');
+    setDetailsExpanded(true);
+    setAttributesOpen(true);
+    setCardAttributes((prev) => ({
+      ...prev,
+      slab_company: qr.grader || prev.slab_company || '',
+    }));
+  }, []);
+
   const collectionNameValue = watch('collection_name') || '';
   const termsAccepted = watch('terms_accepted');
   const isGroup = watch('is_group');
@@ -360,7 +527,74 @@ export function SimplifiedListingForm({
     }
   };
 
+  const buildCleanAttributes = (): ListingCardAttributes | undefined => {
+    const cleaned: ListingCardAttributes = {};
+    if (cardAttributes.language?.trim()) cleaned.language = cardAttributes.language.trim();
+    if (cardAttributes.finish?.trim()) cleaned.finish = cardAttributes.finish.trim();
+    if (condition === 'GRADED' || cardAttributes.slab_company?.trim()) {
+      if (cardAttributes.slab_company?.trim()) {
+        cleaned.slab_company = cardAttributes.slab_company.trim();
+      }
+      if (cardAttributes.slab_grade?.trim()) {
+        cleaned.slab_grade = cardAttributes.slab_grade.trim();
+      }
+    }
+    return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+  };
+
   const submitHandler = async (data: SimplifiedListingFormData) => {
+    if (photos.length === 0) {
+      setValue('image_url', '', { shouldValidate: true });
+      return;
+    }
+
+    let uploadedImages: CreateListingForm['images'];
+    let coverImageUrl = data.image_url;
+    let coverThumbnailUrl: string | undefined;
+
+    try {
+      setUploadingPhotos(true);
+      const uploadResult = await uploadPendingListingPhotos(
+        supabase,
+        user?.id || 'usr',
+        photos
+      );
+
+      // Persist uploaded URLs onto local photo items so retries (e.g. after unlocking +1 slot)
+      // reuse already-uploaded storage objects without creating duplicates!
+      if (uploadResult.images.length > 0) {
+        setPhotos((prev) =>
+          prev.map((photo, idx) => {
+            const uploaded = uploadResult.images[idx];
+            if (!uploaded) return photo;
+            return {
+              ...photo,
+              uploadedUrl: uploaded.image_url,
+              uploadedThumbUrl: uploaded.thumbnail_url,
+              blob: undefined,
+              thumbBlob: undefined,
+            };
+          })
+        );
+      }
+
+      uploadedImages = uploadResult.images;
+      coverImageUrl = uploadResult.coverImageUrl || data.image_url;
+      coverThumbnailUrl = uploadResult.coverThumbnailUrl ?? undefined;
+    } catch (uploadErr) {
+      logger.error('[SimplifiedListingForm] Photo upload failed:', uploadErr);
+      toast.error(
+        uploadErr instanceof Error
+          ? uploadErr.message
+          : trCreate('uploadPhotosError', 'Error al subir las fotos. Inténtalo de nuevo.')
+      );
+      return;
+    } finally {
+      setUploadingPhotos(false);
+    }
+
+    const cleanAttrs = buildCleanAttributes();
+
     const payload: CreateListingForm = {
       title: data.title,
       description: data.description ?? '',
@@ -368,33 +602,41 @@ export function SimplifiedListingForm({
         ? `${selectedSlot.slot_number}${selectedSlot.slot_variant || ''}`
         : '',
       collection_name: data.collection_name || '',
-      image_url: data.image_url,
-      thumbnail_url: thumbnailUrl || undefined,
+      image_url: coverImageUrl,
+      thumbnail_url: coverThumbnailUrl,
+      images: uploadedImages,
+      condition: condition ?? undefined,
+      card_attributes: cleanAttrs,
       is_group: data.is_group,
-      group_count: data.is_group ? 1 : undefined,
+      group_count: data.is_group ? initialData?.group_count || 1 : undefined,
       listing_type: data.listing_type || 'intercambio',
       price: data.price || undefined,
-      // Always preserve template_id / copy_id when a collection is linked, even without a specific slot
+      // Always preserve template_id / copy_id when a collection is linked
       ...(selectedTemplate ? { template_id: selectedTemplate.template_id } : {}),
       ...(selectedCopy ? { copy_id: selectedCopy.copy_id } : {}),
-      // Slot metadata (when linked to an album slot)
-      ...(selectedSlot && selectedCopy && selectedPage ? {
-        slot_id: selectedSlot.id,
-        page_number: selectedPage.page_number,
-        page_title: selectedPage.title,
-        slot_variant: selectedSlot.slot_variant || undefined,
-        global_number: selectedSlot.global_number || undefined,
-      } : {}),
+      // Relaxed slot linking: link canonical slot_id even without owning a user copy!
+      ...(selectedSlot && selectedPage && !data.is_group
+        ? {
+            slot_id: selectedSlot.id,
+            page_number: selectedPage.page_number,
+            page_title: selectedPage.title,
+            slot_variant: selectedSlot.slot_variant || undefined,
+            global_number: selectedSlot.global_number || undefined,
+          }
+        : {}),
     };
+
     await onSubmit(payload);
   };
+
+  const busy = Boolean(loading || isSubmitting || uploadingPhotos);
 
   return (
     <form onSubmit={handleSubmit(submitHandler)} noValidate>
       <SponsoredBanner affiliate={bannerAffiliate} />
       <ModernCard>
-        <ModernCardContent className="p-6 space-y-6">
-          {/* Listing Type Toggle */}
+        <ModernCardContent className="p-5 sm:p-6 space-y-6">
+          {/* Listing Type Toggle (Individual vs Pack) */}
           {!disablePackOption && (
             <div className="space-y-3">
               <Label>{tCreate('adTypeLabel')}</Label>
@@ -402,57 +644,79 @@ export function SimplifiedListingForm({
                 <button
                   type="button"
                   onClick={() => setValue('is_group', false, { shouldValidate: true })}
-                  className={`p-4 rounded-lg border-2 transition-all ${!isGroup
-                    ? 'border-gold bg-gold/10'
-                    : 'border-gray-200 bg-white'
-                    }`}
+                  className={cn(
+                    'p-4 rounded-xl border-2 transition-all',
+                    !isGroup
+                      ? 'border-black dark:border-[#FFC000] bg-[#FFC000]/15 shadow-[2px_2px_0_#000] dark:shadow-none'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-gray-400'
+                  )}
                 >
-                  <FileText className={`h-6 w-6 mx-auto mb-2 ${!isGroup ? 'text-gold' : 'text-gray-600'}`} />
-                  <p className={`text-sm font-semibold ${!isGroup ? 'text-gold' : 'text-gray-700'}`}>
+                  <FileText
+                    className={cn(
+                      'h-6 w-6 mx-auto mb-2',
+                      !isGroup ? 'text-amber-600 dark:text-[#FFC000]' : 'text-gray-500 dark:text-gray-400'
+                    )}
+                  />
+                  <p
+                    className={cn(
+                      'text-sm font-bold',
+                      !isGroup ? 'text-gray-900 dark:text-[#FFC000]' : 'text-gray-700 dark:text-gray-300'
+                    )}
+                  >
                     {tCreate('typeIndividual')}
                   </p>
                 </button>
                 <button
                   type="button"
                   onClick={() => setValue('is_group', true, { shouldValidate: true })}
-                  className={`p-4 rounded-lg border-2 transition-all ${isGroup
-                    ? 'border-gold bg-gold/10'
-                    : 'border-gray-200 bg-white'
-                    }`}
+                  className={cn(
+                    'p-4 rounded-xl border-2 transition-all',
+                    isGroup
+                      ? 'border-black dark:border-[#FFC000] bg-[#FFC000]/15 shadow-[2px_2px_0_#000] dark:shadow-none'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-gray-400'
+                  )}
                 >
-                  <PackagePlus className={`h-6 w-6 mx-auto mb-2 ${isGroup ? 'text-gold' : 'text-gray-600'}`} />
-                  <p className={`text-sm font-semibold ${isGroup ? 'text-gold' : 'text-gray-700'}`}>
+                  <PackagePlus
+                    className={cn(
+                      'h-6 w-6 mx-auto mb-2',
+                      isGroup ? 'text-amber-600 dark:text-[#FFC000]' : 'text-gray-500 dark:text-gray-400'
+                    )}
+                  />
+                  <p
+                    className={cn(
+                      'text-sm font-bold',
+                      isGroup ? 'text-gray-900 dark:text-[#FFC000]' : 'text-gray-700 dark:text-gray-300'
+                    )}
+                  >
                     {tCreate('typePack')}
                   </p>
                 </button>
               </div>
               {isGroup && (
-                <p className="text-xs text-yellow-800 dark:text-yellow-400 bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-700 p-3 rounded-lg">
+                <p className="text-xs text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 p-3 rounded-lg">
                   {tCreate('packWarning')}
                 </p>
               )}
             </div>
           )}
 
-          {/* Image Upload - MANDATORY */}
+          {/* Deferred Multi-Photo Upload (up to 4 photos) — MANDATORY */}
           <div className="space-y-2">
             <Label>
-              {tCreate('imageLabel')} <span className="text-red-500">*</span>
+              {trCreate('photosLabel', tCreate('imageLabel'))}{' '}
+              <span className="text-red-500">*</span>
             </Label>
             <ImageUpload
-              value={imageUrl}
-              onChange={(url, thumbUrl) => {
-                setValue('image_url', url || '', { shouldValidate: true });
-                setThumbnailUrl(thumbUrl ?? null);
-              }}
+              photos={photos}
+              onPhotosChange={handlePhotosChange}
+              maxPhotos={MAX_LISTING_PHOTOS}
+              onSlabQrDetected={handleSlabQrDetected}
               qrData={qrData}
+              disabled={busy}
             />
             {errors.image_url && (
-              <p className="text-sm text-red-500">{errors.image_url.message}</p>
+              <p className="text-sm text-red-500 font-medium">{errors.image_url.message}</p>
             )}
-            <p className="text-sm text-gray-600">
-              {tCreate('imageRequired')}
-            </p>
           </div>
 
           {/* Title */}
@@ -463,9 +727,15 @@ export function SimplifiedListingForm({
             <Input
               id="title"
               {...register('title')}
-              placeholder={isGroup ? tCreate('titlePlaceholderGroup') : tCreate('titlePlaceholderIndividual')}
-              className={`bg-white border-2 text-gray-900 ${errors.title ? 'border-red-500' : 'border-black'
-                }`}
+              placeholder={
+                isGroup
+                  ? tCreate('titlePlaceholderGroup')
+                  : tCreate('titlePlaceholderIndividual')
+              }
+              className={cn(
+                'bg-white dark:bg-gray-800 border-2 text-gray-900 dark:text-white',
+                errors.title ? 'border-red-500' : 'border-black dark:border-gray-600'
+              )}
             />
             {errors.title && (
               <p className="text-sm text-red-500">{errors.title.message}</p>
@@ -474,7 +744,7 @@ export function SimplifiedListingForm({
 
           {/* Collection (Optional searchable catalog suggestions + free text) */}
           <div className="space-y-2">
-            <Label htmlFor="collection_name">{tCreate("collectionLabel")}</Label>
+            <Label htmlFor="collection_name">{tCreate('collectionLabel')}</Label>
             <SuggestedCollectionPicker
               id="collection_name"
               value={collectionNameValue}
@@ -487,94 +757,121 @@ export function SimplifiedListingForm({
               onClearSelection={handleClearCollectionSelection}
               placeholder={tCreate('collectionPlaceholder')}
             />
-            <p className="text-sm text-gray-600">
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
               {tCreate('collectionOptional')}
             </p>
           </div>
 
-          {/* Slot Picker - shown when a template copy is selected and it's individual */}
-          {selectedCopy && !isGroup && (
+          {/* Slot Picker — available for ANY selected catalog template (even without owning a copy!) */}
+          {selectedTemplate && !isGroup && !disablePackOption && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-1.5">
                   <LinkIcon className="h-3.5 w-3.5" />
                   {tCreate('linkAlbumLabel')}
                 </Label>
-                <button
-                  type="button"
-                  onClick={handleClearSlotLink}
-                  className="text-xs text-gray-500 hover:text-red-500 transition-colors"
-                >
-                  {tCreate('unlink')}
-                </button>
+                {selectedSlot && (
+                  <button
+                    type="button"
+                    onClick={handleClearSlotLink}
+                    className="text-xs text-gray-500 hover:text-red-500 transition-colors"
+                  >
+                    {tCreate('unlink')}
+                  </button>
+                )}
               </div>
 
               {selectedSlot && selectedPage ? (
-                /* Selected slot display */
-                <div className="flex items-center gap-2 bg-green-50 border-2 border-green-200 rounded-lg p-3">
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-green-800">
-                      #{selectedSlot.slot_number}{selectedSlot.slot_variant || ''} — {selectedSlot.label || `Cromo ${selectedSlot.slot_number}`}
+                <div className="flex items-center gap-2 bg-green-50 dark:bg-green-950/30 border-2 border-green-300 dark:border-green-700 rounded-lg p-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-bold text-green-800 dark:text-green-300 truncate">
+                      #{selectedSlot.slot_number}
+                      {selectedSlot.slot_variant || ''} —{' '}
+                      {selectedSlot.label || `Cromo ${selectedSlot.slot_number}`}
                     </p>
-                    <p className="text-xs text-green-600">{selectedPage.title}</p>
+                    <p className="text-xs text-green-600 dark:text-green-400 truncate">
+                      {selectedPage.title}
+                    </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => { setSelectedSlot(null); setSelectedPage(null); setSlotPickerExpanded(true); }}
-                    className="text-green-600 hover:text-green-800"
+                    onClick={() => {
+                      setSelectedSlot(null);
+                      setSelectedPage(null);
+                      setSlotPickerExpanded(true);
+                    }}
+                    className="text-green-700 dark:text-green-400 hover:text-green-900"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
               ) : (
-                /* Page/slot picker */
-                <div className="border-2 border-gray-200 rounded-lg overflow-hidden">
+                <div className="border-2 border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setSlotPickerExpanded(!slotPickerExpanded)}
-                    className="w-full flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 transition-colors text-sm text-gray-700"
+                    className="w-full flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700/80 transition-colors text-sm text-gray-700 dark:text-gray-200"
                   >
-                    <span>{tCreate('selectFrom')} <strong>{selectedCopy.title}</strong></span>
-                    {slotPickerExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    <span className="truncate">
+                      {tCreate('selectFrom')} <strong>{selectedTemplate.title}</strong>
+                    </span>
+                    {slotPickerExpanded ? (
+                      <ChevronDown className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0" />
+                    )}
                   </button>
                   {slotPickerExpanded && (
-                    <div className="max-h-64 overflow-y-auto border-t border-gray-200">
+                    <div className="max-h-64 overflow-y-auto border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
                       {loadingPages ? (
-                        <div className="p-4 text-center text-gray-500 text-sm">{tCreate('loadingPages')}</div>
+                        <div className="p-4 text-center text-gray-500 text-sm">
+                          {tCreate('loadingPages')}
+                        </div>
                       ) : templatePages.length === 0 ? (
-                        <div className="p-4 text-center text-gray-500 text-sm">{tCreate('noPages')}</div>
+                        <div className="p-4 text-center text-gray-500 text-sm">
+                          {tCreate('noPages')}
+                        </div>
                       ) : (
-                        templatePages.map(page => (
+                        templatePages.map((page) => (
                           <div key={page.id}>
-                            {/* Page header - collapsible */}
                             <button
                               type="button"
-                              onClick={() => setExpandedPageId(expandedPageId === page.id ? null : page.id)}
-                              className="w-full px-3 py-2.5 bg-gray-100 hover:bg-gray-200 transition-colors flex items-center justify-between border-b border-gray-200"
+                              onClick={() =>
+                                setExpandedPageId(expandedPageId === page.id ? null : page.id)
+                              }
+                              className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors flex items-center justify-between border-b border-gray-200 dark:border-gray-700"
                             >
-                              <span className="text-xs font-bold text-gray-600 uppercase tracking-wider">
+                              <span className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider truncate">
                                 {page.title} ({page.slots_count})
                               </span>
-                              {expandedPageId === page.id
-                                ? <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
-                                : <ChevronRight className="h-3.5 w-3.5 text-gray-400" />
-                              }
+                              {expandedPageId === page.id ? (
+                                <ChevronDown className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                              )}
                             </button>
-                            {/* Slots - shown only when page is expanded */}
-                            {expandedPageId === page.id && page.slots?.map(slot => (
-                              <button
-                                key={slot.id}
-                                type="button"
-                                onClick={() => handleSlotSelect(page, slot)}
-                                className="w-full text-left px-3 py-2 hover:bg-gold/10 transition-colors flex items-center gap-2 text-sm border-b border-gray-100 last:border-b-0"
-                              >
-                                <span className="font-mono text-xs text-gray-400 w-8 text-right shrink-0">#{slot.slot_number}{slot.slot_variant || ''}</span>
-                                <span className="text-gray-900 truncate">{slot.label || `Cromo ${slot.slot_number}`}</span>
-                                {slot.is_special && (
-                                  <span className="text-[9px] bg-purple-100 text-purple-600 px-1 rounded font-bold shrink-0">ESP</span>
-                                )}
-                              </button>
-                            ))}
+                            {expandedPageId === page.id &&
+                              page.slots?.map((slot) => (
+                                <button
+                                  key={slot.id}
+                                  type="button"
+                                  onClick={() => handleSlotSelect(page, slot)}
+                                  className="w-full text-left px-3 py-2 hover:bg-[#FFC000]/15 transition-colors flex items-center gap-2 text-sm border-b border-gray-100 dark:border-gray-800 last:border-b-0"
+                                >
+                                  <span className="font-mono text-xs text-gray-400 w-8 text-right shrink-0">
+                                    #{slot.slot_number}
+                                    {slot.slot_variant || ''}
+                                  </span>
+                                  <span className="text-gray-900 dark:text-gray-100 truncate">
+                                    {slot.label || `Cromo ${slot.slot_number}`}
+                                  </span>
+                                  {slot.is_special && (
+                                    <span className="text-[9px] bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300 px-1 rounded font-bold shrink-0">
+                                      ESP
+                                    </span>
+                                  )}
+                                </button>
+                              ))}
                           </div>
                         ))
                       )}
@@ -582,39 +879,296 @@ export function SimplifiedListingForm({
                   )}
                 </div>
               )}
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 {tCreate('linkOptional')}
               </p>
             </div>
           )}
 
+          {/* Optional EU Condition & Card Attributes (Prominent on Card Worlds, collapsible on Football) */}
+          {!isGroup && (
+            <div className="rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/40 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setDetailsExpanded((prev) => !prev)}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800 transition-colors"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
+                  <span className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                    {trCreate('conditionLabel', 'Estado y detalles (opcional)')}
+                  </span>
+                  {condition && (
+                    <span className="px-2 py-0.5 rounded-full bg-black text-[#FFC000] text-[10px] font-black uppercase shrink-0">
+                      {condition}
+                    </span>
+                  )}
+                </span>
+                {detailsExpanded ? (
+                  <ChevronUp className="h-4 w-4 text-gray-500 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-gray-500 shrink-0" />
+                )}
+              </button>
+
+              {detailsExpanded && (
+                <div className="px-4 pb-4 pt-1 space-y-4 border-t border-gray-200 dark:border-gray-700">
+                  {/* EU Condition Pills */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
+                        {trCreate('conditionScaleLabel', 'Estado (escala europea)')}
+                      </span>
+                      {condition && (
+                        <button
+                          type="button"
+                          onClick={() => setCondition(null)}
+                          className="text-xs font-semibold text-gray-500 hover:text-red-500 transition-colors"
+                        >
+                          {trCreate('clearCondition', 'Quitar estado')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                      {EU_CONDITION_OPTIONS.map((opt) => {
+                        const isActive = condition === opt.code;
+                        return (
+                          <button
+                            key={opt.code}
+                            type="button"
+                            onClick={() =>
+                              setCondition(isActive ? null : opt.code)
+                            }
+                            title={`${opt.name} — ${opt.shortDesc}`}
+                            className={cn(
+                              'px-2 py-2 rounded-lg border-2 text-center transition-all flex flex-col items-center justify-center',
+                              isActive
+                                ? opt.activeClass
+                                : cn(
+                                    'bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800',
+                                    opt.pillClass
+                                  )
+                            )}
+                          >
+                            <span className="text-xs font-black leading-none">
+                              {opt.code}
+                            </span>
+                            <span
+                              className={cn(
+                                'text-[9px] leading-tight mt-0.5 truncate max-w-full',
+                                isActive ? 'opacity-90' : 'text-gray-500 dark:text-gray-400'
+                              )}
+                            >
+                              {opt.shortDesc}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Card Attributes Toggle (Language, Finish, Grading Slab) */}
+                  <div className="space-y-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setAttributesOpen((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-[#FFC000] hover:underline"
+                    >
+                      {attributesOpen ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                      {trCreate(
+                        'cardAttributesToggle',
+                        'Idioma, acabado y datos de gradación (opcional)'
+                      )}
+                    </button>
+
+                    {(attributesOpen || condition === 'GRADED') && (
+                      <div className="space-y-3 bg-white dark:bg-gray-900/70 border border-gray-200 dark:border-gray-700 rounded-xl p-3.5">
+                        {/* Language */}
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                            {trCreate('attrLanguageLabel', 'Idioma')}
+                          </Label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {CARD_LANGUAGE_OPTIONS.map((lang) => {
+                              const active = cardAttributes.language === lang;
+                              return (
+                                <button
+                                  key={lang}
+                                  type="button"
+                                  onClick={() =>
+                                    setCardAttributes((prev) => ({
+                                      ...prev,
+                                      language: active ? '' : lang,
+                                    }))
+                                  }
+                                  className={cn(
+                                    'px-2.5 py-1 rounded-md text-xs font-bold border transition-colors',
+                                    active
+                                      ? 'bg-black text-[#FFC000] border-black dark:bg-[#FFC000] dark:text-black'
+                                      : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:border-black'
+                                  )}
+                                >
+                                  {lang}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Finish */}
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                            {trCreate('attrFinishLabel', 'Acabado')}
+                          </Label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {CARD_FINISH_OPTIONS.map((finish) => {
+                              const active = cardAttributes.finish === finish;
+                              return (
+                                <button
+                                  key={finish}
+                                  type="button"
+                                  onClick={() =>
+                                    setCardAttributes((prev) => ({
+                                      ...prev,
+                                      finish: active ? '' : finish,
+                                    }))
+                                  }
+                                  className={cn(
+                                    'px-2.5 py-1 rounded-md text-xs font-bold border transition-colors',
+                                    active
+                                      ? 'bg-black text-[#FFC000] border-black dark:bg-[#FFC000] dark:text-black'
+                                      : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:border-black'
+                                  )}
+                                >
+                                  {finish}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Slab Grading Info */}
+                        {(condition === 'GRADED' || Boolean(cardAttributes.slab_company)) && (
+                          <div className="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2.5">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                              {trCreate('attrSlabSection', 'Gradación (Slab)')}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div className="space-y-1">
+                                <Label className="text-[11px] text-gray-600 dark:text-gray-400">
+                                  {trCreate('attrSlabCompany', 'Certificadora')}
+                                </Label>
+                                <div className="flex flex-wrap gap-1">
+                                  {SLAB_COMPANY_OPTIONS.map((comp) => {
+                                    const active = cardAttributes.slab_company === comp;
+                                    return (
+                                      <button
+                                        key={comp}
+                                        type="button"
+                                        onClick={() =>
+                                          setCardAttributes((prev) => ({
+                                            ...prev,
+                                            slab_company: active ? '' : comp,
+                                          }))
+                                        }
+                                        className={cn(
+                                          'px-2 py-1 rounded text-[11px] font-black border transition-colors',
+                                          active
+                                            ? 'bg-indigo-600 text-white border-black'
+                                            : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'
+                                        )}
+                                      >
+                                        {comp}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label
+                                  htmlFor="slab_grade"
+                                  className="text-[11px] text-gray-600 dark:text-gray-400"
+                                >
+                                  {trCreate('attrSlabGrade', 'Nota (ej. 10, 9.5)')}
+                                </Label>
+                                <Input
+                                  id="slab_grade"
+                                  value={cardAttributes.slab_grade || ''}
+                                  onChange={(e) =>
+                                    setCardAttributes((prev) => ({
+                                      ...prev,
+                                      slab_grade: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="10"
+                                  maxLength={12}
+                                  className="h-8 text-xs bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Listing Type - Exchange / Sale */}
           <div className="space-y-3">
-            <Label>{tCreate('adTypeLabel')} <span className="text-red-500">*</span></Label>
+            <Label>
+              {tCreate('adTypeLabel')} <span className="text-red-500">*</span>
+            </Label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => handleListingTypeChange(!isForExchange, isForSale)}
-                className={`p-4 rounded-lg border-2 transition-all flex items-center gap-3 ${isForExchange
-                  ? 'border-gold bg-gold/10'
-                  : 'border-gray-200 bg-white'
-                  }`}
+                className={cn(
+                  'p-4 rounded-xl border-2 transition-all flex items-center gap-3',
+                  isForExchange
+                    ? 'border-black dark:border-[#FFC000] bg-[#FFC000]/15'
+                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
+                )}
               >
                 <span className="text-xl">🔄</span>
-                <span className={`text-sm font-semibold ${isForExchange ? 'text-gold' : 'text-gray-700'}`}>
+                <span
+                  className={cn(
+                    'text-sm font-bold',
+                    isForExchange
+                      ? 'text-gray-900 dark:text-[#FFC000]'
+                      : 'text-gray-700 dark:text-gray-300'
+                  )}
+                >
                   {tCreate('exchange')}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => handleListingTypeChange(isForExchange, !isForSale)}
-                className={`p-4 rounded-lg border-2 transition-all flex items-center gap-3 ${isForSale
-                  ? 'border-green-500 bg-green-50'
-                  : 'border-gray-200 bg-white'
-                  }`}
+                className={cn(
+                  'p-4 rounded-xl border-2 transition-all flex items-center gap-3',
+                  isForSale
+                    ? 'border-green-600 bg-green-50 dark:bg-green-950/30'
+                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
+                )}
               >
                 <span className="text-xl">💰</span>
-                <span className={`text-sm font-semibold ${isForSale ? 'text-green-600' : 'text-gray-700'}`}>
+                <span
+                  className={cn(
+                    'text-sm font-bold',
+                    isForSale
+                      ? 'text-green-700 dark:text-green-400'
+                      : 'text-gray-700 dark:text-gray-300'
+                  )}
+                >
                   {tCreate('sale')}
                 </span>
               </button>
@@ -622,7 +1176,10 @@ export function SimplifiedListingForm({
 
             {isForSale && (
               <div className="space-y-2">
-                <Label htmlFor="price">{tCreate('priceLabel')} ({currencySymbol}) <span className="text-red-500">*</span></Label>
+                <Label htmlFor="price">
+                  {tCreate('priceLabel')} ({currencySymbol}){' '}
+                  <span className="text-red-500">*</span>
+                </Label>
                 <div className="relative">
                   <Input
                     id="price"
@@ -632,10 +1189,14 @@ export function SimplifiedListingForm({
                     min="0.01"
                     {...register('price', { valueAsNumber: true })}
                     placeholder="ej. 5.00"
-                    className={`bg-white border-2 text-gray-900 pl-8 ${errors.price ? 'border-red-500' : 'border-black'
-                      }`}
+                    className={cn(
+                      'bg-white dark:bg-gray-800 border-2 text-gray-900 dark:text-white pl-8',
+                      errors.price ? 'border-red-500' : 'border-black dark:border-gray-600'
+                    )}
                   />
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">{currencySymbol}</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
+                    {currencySymbol}
+                  </span>
                 </div>
                 {errors.price && (
                   <p className="text-sm text-red-500">{errors.price.message}</p>
@@ -652,16 +1213,24 @@ export function SimplifiedListingForm({
             <Textarea
               id="description"
               {...register('description')}
-              placeholder={isGroup ? tCreate('descPlaceholderGroup') : tCreate('descPlaceholderIndividual')}
+              placeholder={
+                isGroup
+                  ? tCreate('descPlaceholderGroup')
+                  : tCreate('descPlaceholderIndividual')
+              }
               rows={6}
-              className={`bg-white border-2 text-gray-900 resize-none ${errors.description ? 'border-red-500' : 'border-black'
-                }`}
+              className={cn(
+                'bg-white dark:bg-gray-800 border-2 text-gray-900 dark:text-white resize-none',
+                errors.description ? 'border-red-500' : 'border-black dark:border-gray-600'
+              )}
             />
             {errors.description && (
               <p className="text-sm text-red-500">{errors.description.message}</p>
             )}
-            <p className="text-sm text-gray-600">
-              {isGroup ? tCreate('descHelperGroup') : tCreate('descHelperIndividual')}
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+              {isGroup
+                ? tCreate('descHelperGroup')
+                : tCreate('descHelperIndividual')}
             </p>
           </div>
 
@@ -676,7 +1245,7 @@ export function SimplifiedListingForm({
                     shouldValidate: true,
                   })
                 }
-                className="mt-1 border-2 border-gray-400 dark:border-gray-300 data-[state=checked]:bg-gold data-[state=checked]:border-gold"
+                className="mt-1 border-2 border-gray-400 dark:border-gray-300 data-[state=checked]:bg-[#FFC000] data-[state=checked]:border-black"
               />
               <div className="flex-1">
                 <Label
@@ -687,7 +1256,7 @@ export function SimplifiedListingForm({
                   <button
                     type="button"
                     onClick={() => setTermsDialogOpen(true)}
-                    className="text-gold hover:text-gold-light underline"
+                    className="text-amber-600 dark:text-[#FFC000] hover:underline font-semibold"
                   >
                     {tCreate('termsLink')}
                   </button>
@@ -702,17 +1271,19 @@ export function SimplifiedListingForm({
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="pt-2 flex items-center justify-between gap-3">
-            {/* Quota pill */}
-            <QuotaPill />
-
+          {/* Actions — old "0/2 subidas hoy" pill removed cleanly */}
+          <div className="pt-2 flex justify-end">
             <Button
               type="submit"
-              disabled={loading || isSubmitting}
-              className="bg-gold text-black hover:bg-gold-light"
+              disabled={busy}
+              className="w-full sm:w-auto px-8 h-12 bg-[#FFC000] text-black hover:bg-amber-400 border-2 border-black font-black uppercase rounded-xl shadow-[3px_3px_0_#000] transition-transform active:translate-y-0.5"
             >
-              {loading || isSubmitting ? tCreate('publishWait') : tCreate('publish')}
+              {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {uploadingPhotos
+                ? trCreate('uploadingPhotos', 'Subiendo fotos...')
+                : loading || isSubmitting
+                  ? tCreate('publishWait')
+                  : tCreate('publish')}
             </Button>
           </div>
         </ModernCardContent>
@@ -726,14 +1297,13 @@ export function SimplifiedListingForm({
               {tCreate('termsTitle')}
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 text-gray-700">
-            <p>
-              {tCreate('termsBody')}
-            </p>
+          <div className="space-y-4 text-gray-700 dark:text-gray-300">
+            <p>{tCreate('termsBody')}</p>
             <div className="pt-4">
               <Button
+                type="button"
                 onClick={() => setTermsDialogOpen(false)}
-                className="w-full bg-gold text-black hover:bg-gold-light"
+                className="w-full bg-[#FFC000] text-black hover:bg-amber-400 border-2 border-black font-bold"
               >
                 {tCreate('termsClose')}
               </Button>

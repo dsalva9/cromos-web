@@ -1,11 +1,14 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { useDeviceId } from '@/hooks/useDeviceId';
 import { safeStorage } from '@/lib/safeStorage';
+import { CREDIT_WALLET_QUERY_KEY } from '@/hooks/marketplace/useHighlightCredits';
+import { logger } from '@/lib/logger';
 import { toast } from 'sonner';
 
 export type ProPlan = 'monthly' | 'yearly';
@@ -33,18 +36,39 @@ interface UseProSubscriptionReturn {
   isActivating: boolean;
 }
 
-let NativePurchasesPlugin: any = null;
+interface NativePurchaseRecord {
+  productIdentifier?: string;
+  purchaseToken?: string;
+  transactionId?: string;
+  orderId?: string;
+}
+
+interface NativeProductRecord {
+  identifier?: string;
+  offerToken?: string;
+}
+
+interface NativePurchasesBridge {
+  getPurchases: (opts: { productType: string }) => Promise<{ purchases?: NativePurchaseRecord[] }>;
+  getProducts: (opts: {
+    productIdentifiers: string[];
+    productType: string;
+  }) => Promise<{ products?: NativeProductRecord[] }>;
+  purchaseProduct: (opts: Record<string, unknown>) => Promise<NativePurchaseRecord>;
+}
+
+let NativePurchasesPlugin: NativePurchasesBridge | null = null;
 let pluginLoadError: string | null = null;
 
-function getNativePurchases(): any {
+function getNativePurchases(): NativePurchasesBridge | null {
   if (NativePurchasesPlugin) return NativePurchasesPlugin;
   if (pluginLoadError) return null;
 
   try {
-    NativePurchasesPlugin = registerPlugin('NativePurchases');
+    NativePurchasesPlugin = registerPlugin<NativePurchasesBridge>('NativePurchases');
     return NativePurchasesPlugin;
-  } catch (err: any) {
-    pluginLoadError = err?.message ?? 'registerPlugin failed';
+  } catch (err: unknown) {
+    pluginLoadError = err instanceof Error ? err.message : 'registerPlugin failed';
     return null;
   }
 }
@@ -57,6 +81,7 @@ function getNativePurchases(): any {
  */
 export function useProSubscription(): UseProSubscriptionReturn {
   const supabase = useSupabaseClient();
+  const queryClient = useQueryClient();
   const { profile, refresh } = useProfileCompletion();
   const { deviceId } = useDeviceId();
   const [isActivating, setIsActivating] = useState(false);
@@ -83,13 +108,13 @@ export function useProSubscription(): UseProSubscriptionReturn {
           .in('status', ['trial', 'active', 'cancelled'])
           .order('created_at', { ascending: false })
           .limit(1)
-          .maybeSingle() as { data: any; error: any };
+          .maybeSingle();
 
         if (!cancelled && data && !error) {
-          setSubscriptionDetails(data as SubscriptionDetails);
+          setSubscriptionDetails(data as unknown as SubscriptionDetails);
         }
       } catch (e) {
-        console.error('[useProSubscription] Error fetching subscription details:', e);
+        logger.error('[useProSubscription] Error fetching subscription details:', e);
       } finally {
         if (!cancelled) setLoadingDetails(false);
       }
@@ -139,6 +164,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
 
       if (response.ok && resData?.ok) {
         toast.success('¡Suscripción PRO activada con éxito!');
+        queryClient.invalidateQueries({ queryKey: CREDIT_WALLET_QUERY_KEY });
         await refresh();
         return true;
       } else {
@@ -147,14 +173,14 @@ export function useProSubscription(): UseProSubscriptionReturn {
         }
         return false;
       }
-    } catch (e: any) {
+    } catch {
       if (!silent) {
         toast.dismiss('verify-sub');
         toast.error('Error de red al verificar la suscripción.');
       }
       return false;
     }
-  }, [supabase, refresh]);
+  }, [supabase, refresh, queryClient]);
 
   const restorePurchases = useCallback(async (silent = false): Promise<boolean> => {
     if (!Capacitor.isNativePlatform()) return false;
@@ -169,7 +195,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
       const result = await NP.getPurchases({ productType: 'subs' });
       const purchases = result?.purchases || [];
 
-      const proPurchase = purchases.find((p: any) =>
+      const proPurchase = purchases.find((p) =>
         p.productIdentifier === 'pro_monthly' || p.productIdentifier === 'pro_yearly_cc'
       );
 
@@ -181,7 +207,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
       }
 
       const purchaseToken = proPurchase.purchaseToken || proPurchase.transactionId;
-      const productId = proPurchase.productIdentifier;
+      const productId = proPurchase.productIdentifier || 'pro_monthly';
       const orderId = proPurchase.orderId || proPurchase.transactionId || purchaseToken;
 
       if (!purchaseToken) {
@@ -190,10 +216,10 @@ export function useProSubscription(): UseProSubscriptionReturn {
       }
 
       return await verifyWithBackend(productId, purchaseToken, orderId, silent);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (!silent) {
         toast.dismiss('restore-sub');
-        toast.error(err?.message || 'Error al restaurar compras.');
+        toast.error(err instanceof Error ? err.message : 'Error al restaurar compras.');
       }
       return false;
     }
@@ -223,6 +249,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
 
     setIsActivating(true);
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase.rpc as any)('activate_pro_trial', {
         p_device_id: resolvedDeviceId,
       });
@@ -235,13 +262,20 @@ export function useProSubscription(): UseProSubscriptionReturn {
           toast.error('Ya has usado tu prueba gratuita.');
         } else if (msg.includes('trial_already_claimed_device')) {
           toast.error('Este dispositivo ya ha usado la prueba gratuita.');
+        } else if (msg.includes('email_not_verified')) {
+          toast.error('Verifica tu correo electrónico antes de activar la prueba gratuita.');
+        } else if (msg.includes('profile_incomplete_for_trial')) {
+          toast.error('Completa tu código postal en el perfil antes de activar la prueba.');
+        } else if (msg.includes('trial_rate_limited') || msg.includes('trial_not_eligible')) {
+          toast.error('La prueba gratuita no está disponible desde esta conexión en este momento.');
         } else {
           toast.error('Error activando la prueba. Inténtalo de nuevo.');
         }
         return false;
       }
 
-      toast.success(`¡PRO activado! ${data?.trial_days ?? 7} días gratis + ${data?.highlight_credits ?? 200} créditos de destacados.`);
+      toast.success(`¡PRO activado! ${data?.trial_days ?? 7} días gratis + ${data?.highlight_credits ?? 200} créditos.`);
+      queryClient.invalidateQueries({ queryKey: CREDIT_WALLET_QUERY_KEY });
       await refresh();
 
       // Send welcome trial email (non-blocking)
@@ -269,13 +303,13 @@ export function useProSubscription(): UseProSubscriptionReturn {
       } catch {}
 
       return true;
-    } catch (err) {
+    } catch {
       toast.error('Error activando la prueba.');
       return false;
     } finally {
       setIsActivating(false);
     }
-  }, [supabase, deviceId, refresh, profile]);
+  }, [supabase, deviceId, refresh, profile, queryClient]);
 
   const subscribePro = useCallback(async (plan: ProPlan) => {
     const isNative = Capacitor.isNativePlatform();
@@ -309,10 +343,10 @@ export function useProSubscription(): UseProSubscriptionReturn {
             }
           }
         } catch (queryErr) {
-          console.warn('[useProSubscription] Could not pre-query subscription products:', queryErr);
+          logger.warnLocal('[useProSubscription] Could not pre-query subscription products:', queryErr);
         }
 
-        const purchaseOptions: any = {
+        const purchaseOptions: Record<string, unknown> = {
           productIdentifier: productId,
           planIdentifier,
           productType: 'subs',
@@ -331,8 +365,8 @@ export function useProSubscription(): UseProSubscriptionReturn {
         if (purchaseToken) {
           await verifyWithBackend(productId, purchaseToken, transactionId, false);
         }
-      } catch (err: any) {
-        const msg = err?.message ?? String(err);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
         if (
           msg.includes('cancel') ||
           msg.includes('Cancel') ||
@@ -344,13 +378,13 @@ export function useProSubscription(): UseProSubscriptionReturn {
 
         // If Google Play indicates user already owns the subscription, restore immediately
         if (msg.includes('already') || msg.includes('ITEM_ALREADY_OWNED') || msg.includes('Owned')) {
-          console.log('[useProSubscription] Already subscribed according to Play Store, restoring...');
+          logger.debug('[useProSubscription] Already subscribed according to Play Store, restoring...');
           const restored = await restorePurchases(false);
           if (restored) return;
         }
 
-        console.error('[useProSubscription] Purchase error:', err);
-        toast.error(err?.message || 'Error al procesar la compra.');
+        logger.error('[useProSubscription] Purchase error:', err);
+        toast.error(err instanceof Error ? err.message : 'Error al procesar la compra.');
       }
     } else {
       // Web — redirect to LemonSqueezy checkout
@@ -371,7 +405,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
             .maybeSingle();
 
           if (configRow?.value) {
-            const configVal = configRow.value as any;
+            const configVal = configRow.value as Record<string, string | undefined>;
             if (configVal?.store_slug) storeSlug = configVal.store_slug;
             // Checkout UUID for the URL path
             variantId = plan === 'monthly'
@@ -383,7 +417,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
               : configVal?.yearly_variant_id || '';
           }
         } catch (fetchErr) {
-          console.error('[useProSubscription] Error fetching LS config from DB:', fetchErr);
+          logger.error('[useProSubscription] Error fetching LS config from DB:', fetchErr);
         }
       }
 
@@ -407,7 +441,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
 
       window.open(checkoutUrl, '_blank');
     }
-  }, [supabase, refresh, verifyWithBackend, restorePurchases]);
+  }, [supabase, verifyWithBackend, restorePurchases]);
 
   const cancelSubscription = useCallback(async (): Promise<boolean> => {
     if (!subscriptionDetails) {
@@ -415,7 +449,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
       return false;
     }
 
-    const { payment_provider, google_purchase_token, ls_subscription_id, plan } = subscriptionDetails;
+    const { payment_provider, ls_subscription_id, plan } = subscriptionDetails;
 
     // Trial or admin_grant — no payment to cancel, just inform
     if (plan === 'trial_1m' || plan === 'admin_grant') {
@@ -462,7 +496,7 @@ export function useProSubscription(): UseProSubscriptionReturn {
           toast.error(resData?.error || 'Error al cancelar la suscripción.');
           return false;
         }
-      } catch (e) {
+      } catch {
         toast.dismiss('cancel-sub');
         toast.error('Error de red al cancelar la suscripción.');
         return false;

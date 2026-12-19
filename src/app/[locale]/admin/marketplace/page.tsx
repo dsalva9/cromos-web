@@ -52,7 +52,117 @@ import { Trophy } from 'lucide-react';
 
 type AdminTab = 'listings' | 'highlights' | 'credits';
 
-function CreditRankingList({ onSelectUser }: { onSelectUser: (user: any) => void }) {
+const CREDIT_SOURCE_META: Record<
+  string,
+  { label: string; shortLabel: string; chipActive: string; badgeClass: string }
+> = {
+  rewarded_ad: {
+    label: 'Rewarded Ad',
+    shortLabel: 'Ads',
+    chipActive: 'bg-amber-500 text-black',
+    badgeClass: 'bg-amber-500/20 text-amber-400 border-amber-500/30 text-[10px]',
+  },
+  welcome_bonus: {
+    label: 'Bono Bienvenida',
+    shortLabel: 'Bienvenida',
+    chipActive: 'bg-yellow-400 text-black',
+    badgeClass: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30 text-[10px]',
+  },
+  trade_reward: {
+    label: 'Bono Intercambio',
+    shortLabel: 'Cambios',
+    chipActive: 'bg-green-500 text-black',
+    badgeClass: 'bg-green-500/20 text-green-400 border-green-500/30 text-[10px]',
+  },
+  referral_bonus: {
+    label: 'Invitación',
+    shortLabel: 'Referidos',
+    chipActive: 'bg-purple-500 text-white',
+    badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/30 text-[10px]',
+  },
+  pro_grant: {
+    label: 'Créditos PRO',
+    shortLabel: 'PRO',
+    chipActive: 'bg-amber-400 text-black',
+    badgeClass: 'bg-amber-400/20 text-amber-300 border-amber-400/30 text-[10px]',
+  },
+  google_play: {
+    label: 'Google Play',
+    shortLabel: 'G. Play',
+    chipActive: 'bg-emerald-500 text-white',
+    badgeClass: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px]',
+  },
+  ls_purchase: {
+    label: 'LemonSqueezy',
+    shortLabel: 'Web LS',
+    chipActive: 'bg-teal-500 text-white',
+    badgeClass: 'bg-teal-500/20 text-teal-400 border-teal-500/30 text-[10px]',
+  },
+  stripe_purchase: {
+    label: 'Stripe',
+    shortLabel: 'Stripe',
+    chipActive: 'bg-indigo-500 text-white',
+    badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30 text-[10px]',
+  },
+  spend_highlight: {
+    label: 'Uso: Destacado',
+    shortLabel: 'Destacados',
+    chipActive: 'bg-orange-500 text-white',
+    badgeClass: 'bg-orange-500/20 text-orange-400 border-orange-500/30 text-[10px]',
+  },
+  spend_match_boost: {
+    label: 'Uso: Impulso Match',
+    shortLabel: 'Match Boost',
+    chipActive: 'bg-violet-500 text-white',
+    badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-500/30 text-[10px]',
+  },
+  spend_extra_listing: {
+    label: 'Uso: Suelto Extra',
+    shortLabel: 'Suelto Extra',
+    chipActive: 'bg-sky-500 text-white',
+    badgeClass: 'bg-sky-500/20 text-sky-400 border-sky-500/30 text-[10px]',
+  },
+  spend_ai_scan: {
+    label: 'Uso: Escáner IA',
+    shortLabel: 'IA Scan',
+    chipActive: 'bg-pink-500 text-white',
+    badgeClass: 'bg-pink-500/20 text-pink-300 border-pink-500/30 text-[10px]',
+  },
+  admin_grant: {
+    label: 'Admin',
+    shortLabel: 'Admin',
+    chipActive: 'bg-blue-500 text-white',
+    badgeClass: 'bg-blue-500/20 text-blue-400 border-blue-500/30 text-[10px]',
+  },
+  refund: {
+    label: 'Reembolso',
+    shortLabel: 'Reembolso',
+    chipActive: 'bg-gray-500 text-white',
+    badgeClass: 'bg-gray-600/30 text-gray-300 border-gray-500/30 text-[10px]',
+  },
+};
+
+const ALL_CREDIT_SOURCES = Object.keys(CREDIT_SOURCE_META);
+
+function getCreditSourceBadgeProps(source: string) {
+  return (
+    CREDIT_SOURCE_META[source] ?? {
+      label: source,
+      shortLabel: source,
+      chipActive: 'bg-gray-600 text-white',
+      badgeClass: 'bg-gray-800 text-gray-400 text-[10px]',
+    }
+  );
+}
+
+interface AdminSelectedUser {
+  user_id: string;
+  nickname: string;
+  email?: string;
+  country_code?: string;
+}
+
+function CreditRankingList({ onSelectUser }: { onSelectUser: (user: AdminSelectedUser) => void }) {
   const { ranking, loading, error, refetch } = useCreditRanking(50);
 
   if (loading) {
@@ -157,7 +267,7 @@ function CreditRankingList({ onSelectUser }: { onSelectUser: (user: any) => void
   );
 }
 
-function GlobalCreditTransactionsList({ onSelectUser }: { onSelectUser: (user: any) => void }) {
+function GlobalCreditTransactionsList({ onSelectUser }: { onSelectUser: (user: AdminSelectedUser) => void }) {
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const { transactions, loading, error, refetch } = useGlobalCreditTransactions(50, sourceFilter);
 
@@ -171,7 +281,7 @@ function GlobalCreditTransactionsList({ onSelectUser }: { onSelectUser: (user: a
           </h4>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex gap-1 bg-gray-900 p-1 rounded-lg border border-gray-800">
+          <div className="flex gap-1 bg-gray-900 p-1 rounded-lg border border-gray-800 flex-wrap">
             <button
               type="button"
               onClick={() => setSourceFilter('all')}
@@ -183,39 +293,23 @@ function GlobalCreditTransactionsList({ onSelectUser }: { onSelectUser: (user: a
             >
               Todas
             </button>
-            <button
-              type="button"
-              onClick={() => setSourceFilter('admin_grant')}
-              className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
-                sourceFilter === 'admin_grant'
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => setSourceFilter('rewarded_ad')}
-              className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
-                sourceFilter === 'rewarded_ad'
-                  ? 'bg-amber-500 text-black'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Ads
-            </button>
-            <button
-              type="button"
-              onClick={() => setSourceFilter('ls_purchase')}
-              className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
-                sourceFilter === 'ls_purchase'
-                  ? 'bg-emerald-500 text-white'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Compras/Uso
-            </button>
+            {ALL_CREDIT_SOURCES.map((src) => {
+              const meta = getCreditSourceBadgeProps(src);
+              return (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setSourceFilter(src)}
+                  className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
+                    sourceFilter === src
+                      ? meta.chipActive
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {meta.shortLabel}
+                </button>
+              );
+            })}
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()} className="border-gray-800 text-xs h-7 text-gray-400 hover:text-white">
             Actualizar
@@ -257,24 +351,8 @@ function GlobalCreditTransactionsList({ onSelectUser }: { onSelectUser: (user: a
                     <span className="font-bold text-white text-xs truncate max-w-[140px] sm:max-w-[200px]">
                       {tx.nickname}
                     </span>
-                    <Badge
-                      className={
-                        tx.credit_source === 'admin_grant'
-                          ? 'bg-blue-500/20 text-blue-400 border-blue-500/30 text-[10px]'
-                          : tx.credit_source === 'rewarded_ad'
-                          ? 'bg-amber-500/20 text-amber-400 border-amber-500/30 text-[10px]'
-                          : tx.credit_source === 'ls_purchase'
-                          ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px]'
-                          : 'bg-gray-800 text-gray-400 text-[10px]'
-                      }
-                    >
-                      {tx.credit_source === 'admin_grant'
-                        ? 'Admin'
-                        : tx.credit_source === 'rewarded_ad'
-                        ? 'Rewarded Ad'
-                        : tx.credit_source === 'ls_purchase'
-                        ? 'LemonSqueezy'
-                        : tx.credit_source}
+                    <Badge className={getCreditSourceBadgeProps(tx.credit_source).badgeClass}>
+                      {getCreditSourceBadgeProps(tx.credit_source).label}
                     </Badge>
                   </div>
                   <p className="text-xs text-gray-300 truncate">
@@ -353,12 +431,12 @@ function MarketplaceContent() {
   // ── Tab 3: Credits State ──────────────────────────────────────────────────
   const [creditSearchQuery, setCreditSearchQuery] = useState('');
   const { users: searchedUsers, loading: searchUsersLoading } = useUserSearch(creditSearchQuery, 'all');
-  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [selectedUser, setSelectedUser] = useState<AdminSelectedUser | null>(null);
   const [creditAmount, setCreditAmount] = useState<string>('');
   const [creditReason, setCreditReason] = useState('');
   const [adjustingCredits, setAdjustingCredits] = useState(false);
   const [creditViewMode, setCreditViewMode] = useState<'ranking' | 'transactions'>('ranking');
-  const [userTxFilter, setUserTxFilter] = useState<'all' | 'admin_grant' | 'rewarded_ad' | 'ls_purchase'>('all');
+  const [userTxFilter, setUserTxFilter] = useState<string>('all');
 
   const {
     balance,
@@ -394,7 +472,7 @@ function MarketplaceContent() {
       await restoreListing(listingId);
       toast.success('Listado restaurado correctamente');
       refreshListings();
-    } catch (error) {
+    } catch {
       toast.error('Error al restaurar el listado');
     }
   };
@@ -549,7 +627,7 @@ function MarketplaceContent() {
                             <Badge className={getStatusBadge(listing.status)}>
                               {listing.status}
                             </Badge>
-                            {(listing as any).is_highlighted && (
+                            {(listing as { is_highlighted?: boolean }).is_highlighted && (
                               <Badge className="bg-amber-500/20 text-amber-500 border border-amber-500/30 flex items-center gap-1">
                                 <Sparkles className="h-3 w-3 fill-amber-500" />
                                 Destacado
@@ -689,11 +767,7 @@ function MarketplaceContent() {
                             )}
                             <Badge className="bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1 font-bold">
                               <Coins className="h-3.5 w-3.5" />
-                              {h.credit_source === 'rewarded_ad'
-                                ? 'Rewarded Ads'
-                                : h.credit_source === 'admin_grant'
-                                  ? 'Concedido'
-                                  : 'Compra Directa'}
+                              {getCreditSourceBadgeProps(h.credit_source || 'spend_highlight').label}
                             </Badge>
                           </div>
 
@@ -932,41 +1006,25 @@ function MarketplaceContent() {
                           >
                             Todas ({transactions.length})
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setUserTxFilter('admin_grant')}
-                            className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
-                              userTxFilter === 'admin_grant'
-                                ? 'bg-blue-500 text-white'
-                                : 'text-gray-400 hover:text-white'
-                            }`}
-                          >
-                            Admin ({transactions.filter((t) => t.credit_source === 'admin_grant').length})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setUserTxFilter('rewarded_ad')}
-                            className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
-                              userTxFilter === 'rewarded_ad'
-                                ? 'bg-amber-500 text-black'
-                                : 'text-gray-400 hover:text-white'
-                            }`}
-                          >
-                            Ads ({transactions.filter((t) => t.credit_source === 'rewarded_ad').length})
-                          </button>
-                          {transactions.some((t) => t.credit_source === 'ls_purchase') && (
-                            <button
-                              type="button"
-                              onClick={() => setUserTxFilter('ls_purchase')}
-                              className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
-                                userTxFilter === 'ls_purchase'
-                                  ? 'bg-emerald-500 text-white'
-                                  : 'text-gray-400 hover:text-white'
-                              }`}
-                            >
-                              Compras/Uso ({transactions.filter((t) => t.credit_source === 'ls_purchase').length})
-                            </button>
-                          )}
+                          {ALL_CREDIT_SOURCES.map((src) => {
+                            const count = transactions.filter((t) => t.credit_source === src).length;
+                            if (count === 0 && userTxFilter !== src) return null;
+                            const meta = getCreditSourceBadgeProps(src);
+                            return (
+                              <button
+                                key={src}
+                                type="button"
+                                onClick={() => setUserTxFilter(src)}
+                                className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors ${
+                                  userTxFilter === src
+                                    ? meta.chipActive
+                                    : 'text-gray-400 hover:text-white'
+                                }`}
+                              >
+                                {meta.shortLabel} ({count})
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
@@ -997,22 +1055,8 @@ function MarketplaceContent() {
                                     <p className="font-bold text-white text-xs truncate">
                                       {tx.description || (tx.credit_source === 'admin_grant' ? 'Concesión manual de administrador' : 'Ajuste de créditos')}
                                     </p>
-                                    <Badge className={
-                                      tx.credit_source === 'admin_grant'
-                                        ? 'bg-blue-500/20 text-blue-400 border-blue-500/30 text-[10px]'
-                                        : tx.credit_source === 'rewarded_ad'
-                                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/30 text-[10px]'
-                                        : tx.credit_source === 'ls_purchase'
-                                        ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px]'
-                                        : 'bg-gray-800 text-gray-400 text-[10px]'
-                                    }>
-                                      {tx.credit_source === 'admin_grant'
-                                        ? 'Admin'
-                                        : tx.credit_source === 'rewarded_ad'
-                                        ? 'Rewarded Ad'
-                                        : tx.credit_source === 'ls_purchase'
-                                        ? 'LemonSqueezy'
-                                        : tx.credit_source}
+                                    <Badge className={getCreditSourceBadgeProps(tx.credit_source).badgeClass}>
+                                      {getCreditSourceBadgeProps(tx.credit_source).label}
                                     </Badge>
                                   </div>
                                   <p className="text-[10px] text-gray-500">

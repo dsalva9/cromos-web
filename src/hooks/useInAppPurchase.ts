@@ -6,11 +6,16 @@ import { useSupabaseClient } from '@/components/providers/SupabaseProvider';
 
 /**
  * Product IDs matching Google Play Console configuration.
+ * Note: Web credit packs via Lemon Squeezy are intentionally frozen —
+ * CREDITS_350 & CREDITS_900 are Android Google Play ONLY and gated by
+ * `pro_config.credit_packs_config.play_packs_enabled`.
  */
 export const PRODUCT_IDS = {
   LISTING_EXTRA_UPLOAD: 'listing_extra_upload',
   HIGHLIGHT_48H: 'highlight_48h',
   HIGHLIGHT_7D: 'highlight_7d',
+  CREDITS_350: 'credits_350',
+  CREDITS_900: 'credits_900',
 } as const;
 
 export const SUBSCRIPTION_IDS = {
@@ -18,20 +23,24 @@ export const SUBSCRIPTION_IDS = {
   PRO_YEARLY: 'pro_yearly_cc',
 } as const;
 
-type ProductId = (typeof PRODUCT_IDS)[keyof typeof PRODUCT_IDS];
+export type ProductId = (typeof PRODUCT_IDS)[keyof typeof PRODUCT_IDS];
 
-interface PurchaseResult {
+export interface PurchaseResult {
   success: boolean;
   transactionId?: string;
+  creditsGranted?: number;
+  newBalance?: number;
   error?: string;
 }
 
 // Register the native plugin directly via Capacitor bridge.
 // This avoids dynamic import of @capgo/native-purchases which hangs
 // when the app is loaded from a remote server.url (Vercel).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let NativePurchasesPlugin: any = null;
 let pluginLoadError: string | null = null;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function getNativePurchases(): any {
   if (NativePurchasesPlugin) return NativePurchasesPlugin;
   if (pluginLoadError) return null;
@@ -39,8 +48,8 @@ function getNativePurchases(): any {
   try {
     NativePurchasesPlugin = registerPlugin('NativePurchases');
     return NativePurchasesPlugin;
-  } catch (err: any) {
-    pluginLoadError = err?.message ?? 'registerPlugin failed';
+  } catch (err: unknown) {
+    pluginLoadError = err instanceof Error ? err.message : 'registerPlugin failed';
     return null;
   }
 }
@@ -49,6 +58,7 @@ function getNativePurchases(): any {
  * Consume any unconsumed in-app purchases left over from previous sessions.
  * Uses restorePurchases (which internally consumes) + getPurchases as fallback.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function consumePendingPurchases(NP: any): Promise<void> {
   try {
     await NP.restorePurchases();
@@ -81,15 +91,20 @@ export function useInAppPurchase() {
         const result = await NP.isBillingSupported();
         if (!result?.isBillingSupported) return;
 
-        await NP.getProducts({
-          productIdentifiers: Object.values(PRODUCT_IDS),
-        });
+        try {
+          await NP.getProducts({
+            productIdentifiers: Object.values(PRODUCT_IDS),
+          });
+        } catch {
+          // Non-fatal if newer credit pack SKUs are not yet published in Play Console
+        }
 
         await consumePendingPurchases(NP);
 
         if (!cancelled) setIsReady(true);
-      } catch (err: any) {
-        if (err?.message?.includes('not implemented')) {
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.includes('not implemented')) {
           pluginLoadError = 'old app version';
         }
       }
@@ -98,7 +113,7 @@ export function useInAppPurchase() {
     return () => { cancelled = true; };
   }, []);
 
-  const purchaseProduct = useCallback(async (productId: ProductId): Promise<PurchaseResult> => {
+  const purchaseProduct = useCallback(async (productId: ProductId | string): Promise<PurchaseResult> => {
     if (!Capacitor.isNativePlatform()) {
       return { success: false, error: 'Not available on web' };
     }
@@ -117,6 +132,7 @@ export function useInAppPurchase() {
           }, 60000);
         });
 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let transaction: any;
         try {
           const purchasePromise = NP.purchaseProduct({
@@ -126,8 +142,8 @@ export function useInAppPurchase() {
             isConsumable: true,
           });
           transaction = await Promise.race([purchasePromise, timeoutPromise]);
-        } catch (purchaseErr: any) {
-          const errMsg = purchaseErr?.message ?? '';
+        } catch (purchaseErr: unknown) {
+          const errMsg = purchaseErr instanceof Error ? purchaseErr.message : String(purchaseErr ?? '');
           if (!retry && (errMsg.includes('already') || errMsg.includes('ITEM_ALREADY_OWNED'))) {
             await consumePendingPurchases(NP);
             return doPurchase(true);
@@ -177,12 +193,17 @@ export function useInAppPurchase() {
           await NP.consumePurchase({ purchaseToken });
         } catch {}
 
-        return { success: true, transactionId: orderId };
+        return {
+          success: true,
+          transactionId: orderId,
+          creditsGranted: typeof result.creditsGranted === 'number' ? result.creditsGranted : undefined,
+          newBalance: typeof result.newBalance === 'number' ? result.newBalance : undefined,
+        };
       };
 
       return await doPurchase();
-    } catch (err: any) {
-      const msg = err?.message ?? String(err);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
 
       if (
         msg.includes('cancel') ||

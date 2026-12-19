@@ -4,11 +4,10 @@ import { useState, useCallback } from 'react';
 import { UserLink } from '@/components/ui/user-link';
 import Link from '@/components/ui/link';
 import Image from 'next/image';
-import { MapPin, Ban, Trash2, Flame, EyeOff, Sparkles, Crown } from 'lucide-react';
+import { MapPin, Flame, EyeOff, Sparkles, Crown, Camera } from 'lucide-react';
 import { Listing } from '@/types/v1.6.0';
 import '@/styles/highlight-animation.css';
 import { useUser, useSupabaseClient } from '@/components/providers/SupabaseProvider';
-import { useProfileCompletion } from '@/components/providers/ProfileCompletionProvider';
 import { ListingFavoriteButton } from '@/components/marketplace/ListingFavoriteButton';
 import { resolveAvatarUrl, getAvatarFallback } from '@/lib/profile/resolveAvatarUrl';
 import { cn } from '@/lib/utils';
@@ -19,8 +18,46 @@ import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { useQueryClient } from '@tanstack/react-query';
 
+type CardListing = Listing & {
+  images_count?: number | null;
+  condition?: string | null;
+  card_attributes?: {
+    slab_company?: string;
+    slab_grade?: string;
+  } | null;
+};
+
 interface ListingCardProps {
-  listing: Listing;
+  listing: CardListing;
+}
+
+const CARD_CONDITION_STYLES: Record<string, string> = {
+  MT: 'bg-emerald-600/95 text-white border-emerald-300/60',
+  NM: 'bg-green-600/95 text-white border-green-300/60',
+  EX: 'bg-lime-600/95 text-white border-lime-300/60',
+  GD: 'bg-amber-400/95 text-black border-amber-600/60',
+  LP: 'bg-orange-500/95 text-white border-orange-300/60',
+  PL: 'bg-red-500/95 text-white border-red-300/60',
+  PO: 'bg-rose-700/95 text-white border-rose-400/60',
+  GRADED: 'bg-indigo-600/95 text-white border-indigo-300/60',
+};
+
+function getCompactConditionBadge(listing: CardListing): { label: string; className: string } | null {
+  const code = listing.condition?.toUpperCase();
+  if (!code || !CARD_CONDITION_STYLES[code]) return null;
+  if (code === 'GRADED') {
+    const slab = [
+      listing.card_attributes?.slab_company?.trim(),
+      listing.card_attributes?.slab_grade?.trim(),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      label: slab || 'GRADED',
+      className: CARD_CONDITION_STYLES.GRADED,
+    };
+  }
+  return { label: code, className: CARD_CONDITION_STYLES[code] };
 }
 
 /** Check if a listing was created within the last 12 hours */
@@ -30,21 +67,10 @@ function isNewListing(createdAt: string): boolean {
   return now - created < 12 * 60 * 60 * 1000;
 }
 
-/** Human-readable relative time in Spanish (hours/minutes granularity) */
-function formatRelativeTime(dateString: string): string {
-  const diff = Date.now() - new Date(dateString).getTime();
-  const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return 'ahora mismo';
-  if (minutes < 60) return `hace ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  return `hace ${hours}h`;
-}
-
 export function ListingCard({ listing }: ListingCardProps) {
   const t = useTranslations('marketplace.card');
   const { user } = useUser();
   const supabase = useSupabaseClient();
-  const { isAdmin } = useProfileCompletion();
   const queryClient = useQueryClient();
   const [ignored, setIgnored] = useState(false);
 
@@ -100,17 +126,6 @@ export function ListingCard({ listing }: ListingCardProps) {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffTime = Math.abs(now.getTime() - date.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return t('time.today');
-    if (diffDays === 1) return t('time.yesterday');
-    return t('time.days', { count: diffDays });
-  };
-
   /** Human-readable relative time */
   const formatRelativeTimeLocale = (dateString: string): string => {
     const diff = Date.now() - new Date(dateString).getTime();
@@ -122,6 +137,8 @@ export function ListingCard({ listing }: ListingCardProps) {
   };
 
   const proStyle = listing.author_is_pro && !listing.is_highlighted;
+  const imagesCount = Number(listing.images_count ?? 0);
+  const conditionBadge = getCompactConditionBadge(listing);
 
   return (
     <div
@@ -224,6 +241,31 @@ export function ListingCard({ listing }: ListingCardProps) {
             </span>
           )}
         </div>
+
+        {/* Bottom-left Multi-Photo Count & EU Condition Pills */}
+        {(imagesCount > 1 || conditionBadge) && (
+          <div className="absolute bottom-2 left-2 flex items-center gap-1 z-10 pointer-events-none">
+            {imagesCount > 1 && (
+              <span
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-black/75 text-white border border-white/15 backdrop-blur-sm shadow-sm"
+                aria-label={`${imagesCount} fotos`}
+              >
+                <Camera className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                {imagesCount}
+              </span>
+            )}
+            {conditionBadge && (
+              <span
+                className={cn(
+                  'inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border backdrop-blur-sm shadow-sm',
+                  conditionBadge.className
+                )}
+              >
+                {conditionBadge.label}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Quick Ignore Button (bottom-right, away from badges) */}
         {user && !isOwner && (

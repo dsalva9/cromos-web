@@ -22,6 +22,39 @@ export interface ItemFieldDefinition {
   options?: string[];
 }
 
+export type ListingConditionCode =
+  | 'MT'
+  | 'NM'
+  | 'EX'
+  | 'GD'
+  | 'LP'
+  | 'PL'
+  | 'PO'
+  | 'GRADED';
+
+export interface ListingImage {
+  id?: number | string;
+  image_url: string;
+  thumbnail_url?: string | null;
+  role?: 'front' | 'back' | 'detail' | 'slab_label' | string | null;
+  sort_order?: number;
+}
+
+export type ListingCardAttributes = {
+  language?: string;
+  finish?: string;
+  slab_company?: string;
+  slab_grade?: string;
+  [key: string]: string | undefined;
+};
+
+export type ListingCardAttributesInput = {
+  language?: string;
+  finish?: string;
+  slab_company?: string;
+  slab_grade?: string;
+};
+
 export interface Listing {
   id: number;
   user_id: string;
@@ -44,6 +77,7 @@ export interface Listing {
   created_at: string;
   copy_id?: number | null;
   slot_id?: number | null;
+  template_id?: number | null;
   distance_km?: number | null;
   // Panini-style metadata
   page_number?: number | null;
@@ -56,6 +90,11 @@ export interface Listing {
   // Listing type
   listing_type?: 'intercambio' | 'venta' | 'ambos';
   price?: number | null;
+  // EU card condition & structured attributes + multi-photo metadata
+  condition?: string | null;
+  card_attributes?: ListingCardAttributes | null;
+  images?: ListingImage[];
+  images_count?: number;
   author_completed_trades?: number | null;
   author_is_patron?: boolean;
   author_is_pro?: boolean;
@@ -194,6 +233,17 @@ export interface CreateListingForm {
   // Listing type
   listing_type?: 'intercambio' | 'venta' | 'ambos';
   price?: number;
+  // Optional EU condition, card attributes & multi-photo payload
+  condition?: ListingConditionCode | '' | null;
+  card_attributes?: ListingCardAttributesInput | null;
+  images?: Array<{
+    image_url: string;
+    thumbnail_url?: string | null;
+    role?: 'front' | 'back' | 'detail' | 'slab_label';
+    sort_order?: number;
+  }>;
+  /** Optional world category hint for UI defaults (not sent to RPC) */
+  category?: TemplateCategory | null;
 }
 
 export interface PackItem {

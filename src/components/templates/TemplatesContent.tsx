@@ -21,11 +21,13 @@ import { CollectionsMobileToggle } from '@/components/templates/CollectionsMobil
 import { TemplateCardSkeleton } from '@/components/templates/TemplateCardSkeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
-import { Plus, FolderOpen, Loader2, Lightbulb, Compass } from 'lucide-react';
+import { Plus, FolderOpen, Loader2, Lightbulb, Compass, Gift } from 'lucide-react';
 import Link from '@/components/ui/link';
 import { ContextualTip } from '@/components/ui/ContextualTip';
 import { useSearchParams } from 'next/navigation';
 import { useUser } from '@/components/providers/SupabaseProvider';
+import { useUserCollections } from '@/hooks/templates/useUserCollections';
+import { useHighlightCredits } from '@/hooks/marketplace/useHighlightCredits';
 import { Template as ServerTemplate } from '@/lib/templates/server-templates';
 import { useTranslations } from 'next-intl';
 
@@ -63,6 +65,14 @@ export function TemplatesContent({
   hasExplicitCategoryParam = false,
 }: TemplatesContentProps) {
   const { user } = useUser();
+  const { collections: userCopies, loading: userCopiesLoading } = useUserCollections();
+  const { wallet, loading: walletLoading } = useHighlightCredits();
+  const showWelcomeCreditBanner =
+    Boolean(user) &&
+    !userCopiesLoading &&
+    !walletLoading &&
+    userCopies.length === 0 &&
+    !wallet.welcomeBonusClaimed;
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
   const categoryParam = searchParams.get('category');
@@ -272,6 +282,27 @@ export function TemplatesContent({
           </div>
         )}
       </div>
+
+      {/* Slim golden welcome bonus banner for new collectors with 0 albums */}
+      {showWelcomeCreditBanner && (
+        <div className="mb-4 rounded-xl border-2 border-black dark:border-[#FFC000] bg-gradient-to-r from-[#FFFBEB] via-amber-50 to-yellow-50 dark:from-amber-950/40 dark:to-gray-900 px-4 py-3 shadow-[3px_3px_0_#000] dark:shadow-none flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#FFC000] border-2 border-black text-black flex items-center justify-center shrink-0">
+            <Gift className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs sm:text-sm font-black text-gray-900 dark:text-white leading-snug">
+              {(t as unknown as { has?: (k: string) => boolean }).has?.('index.welcomeBonusTitle')
+                ? t('index.welcomeBonusTitle', { amount: wallet.config.welcome_bonus_credits })
+                : `¡Añade tu primera colección y gana +${wallet.config.welcome_bonus_credits} créditos gratis!`}
+            </p>
+            <p className="text-[11px] sm:text-xs text-gray-600 dark:text-gray-300 leading-snug mt-0.5">
+              {(t as unknown as { has?: (k: string) => boolean }).has?.('index.welcomeBonusDesc')
+                ? t('index.welcomeBonusDesc')
+                : 'Pulsa "Añadir a mis álbumes" en cualquier colección de abajo para desbloquear tu bono de bienvenida.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* World Tabs (TOP) + Search + Origin + Sort */}
       <TemplateFilters

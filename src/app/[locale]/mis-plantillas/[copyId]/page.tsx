@@ -85,8 +85,9 @@ function TemplateProgressContent() {
       // Add label if available
       if (slot.label) parts.push(slot.label);
 
-      // Add count
-      parts.push(`(${slot.count} repetidos)`);
+      // Add spare count (total copies minus the 1 kept in the album)
+      const spareCount = Math.max(1, slot.count - 1);
+      parts.push(`(${spareCount} ${spareCount === 1 ? 'repetido' : 'repetidos'})`);
 
       return parts.join(' - ');
     }).join('\n');
