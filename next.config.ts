@@ -4,6 +4,7 @@ import { withSentryConfig } from '@sentry/nextjs';
 import withSerwistInit from '@serwist/next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import withBundleAnalyzer from '@next/bundle-analyzer';
+import { buildAlbumSlugNextRedirects } from './src/lib/seo/album-slug-redirects';
 
 // next-intl plugin — must wrap outermost
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
@@ -126,27 +127,7 @@ const nextConfig: NextConfig = {
       },
       { source: '/albumes', destination: '/es/albumes', permanent: true },
       // --- Canonical slug redirects (placed before /albumes/:path* for single-hop 308s) ---
-      {
-        source: '/:locale(es|en|pt)/albumes/liga-2026-27-este',
-        destination: '/:locale/albumes/liga-este-2026-27',
-        permanent: true,
-      },
-      {
-        source: '/albumes/liga-2026-27-este',
-        destination: '/es/albumes/liga-este-2026-27',
-        permanent: true,
-      },
-      {
-        source:
-          '/:locale(es|en|pt)/albumes/coleccion-liga-2026-27-ediciones-este-completa',
-        destination: '/:locale/albumes/liga-este-2026-27',
-        permanent: true,
-      },
-      {
-        source: '/albumes/coleccion-liga-2026-27-ediciones-este-completa',
-        destination: '/es/albumes/liga-este-2026-27',
-        permanent: true,
-      },
+      ...buildAlbumSlugNextRedirects(),
       {
         source: '/albumes/:path*',
         destination: '/es/albumes/:path*',

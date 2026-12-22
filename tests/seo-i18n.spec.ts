@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { ALBUM_SLUG_REDIRECTS } from '../src/lib/seo/album-slug-redirects';
 
 /**
  * Multilingual SEO Verification Suite (Option A — es/en/pt indexable)
@@ -329,6 +330,85 @@ test.describe('Multilingual SEO & i18n Integrity (Option A)', () => {
     }
   });
 
+  test('legacy album slugs return single-hop 308 redirects across es/en/pt and unprefixed paths', async ({
+    request,
+  }) => {
+    for (const { from, to } of ALBUM_SLUG_REDIRECTS) {
+      for (const locale of LOCALES) {
+        const legacyPath = `/${locale}/albumes/${from}`;
+        const expectedDestination = `/${locale}/albumes/${to}`;
+
+        const response = await request.get(`${BASE_URL}${legacyPath}`, {
+          maxRedirects: 0,
+        });
+        expect(
+          response.status(),
+          `Expected HTTP 308 on ${legacyPath}`
+        ).toBe(308);
+        expect(
+          response.headers()['location'],
+          `Unexpected redirect Location for ${legacyPath}`
+        ).toBe(expectedDestination);
+        expect(
+          (response.headers()['link'] ?? '').toLowerCase(),
+          `HTTP Link header must not contain hreflang on ${legacyPath}`
+        ).not.toContain('hreflang');
+
+        // Verify query parameters are preserved across the 308 redirect
+        const queryResponse = await request.get(
+          `${BASE_URL}${legacyPath}?utm_source=gsc`,
+          { maxRedirects: 0 }
+        );
+        expect(queryResponse.status()).toBe(308);
+        expect(queryResponse.headers()['location']).toBe(
+          `${expectedDestination}?utm_source=gsc`
+        );
+      }
+
+      // Unprefixed legacy path must redirect directly to /es/albumes/<to> in a single 308 hop
+      const unprefixedPath = `/albumes/${from}`;
+      const unprefixedResponse = await request.get(
+        `${BASE_URL}${unprefixedPath}`,
+        { maxRedirects: 0 }
+      );
+      expect(
+        unprefixedResponse.status(),
+        `Expected single-hop HTTP 308 on ${unprefixedPath}`
+      ).toBe(308);
+      expect(
+        unprefixedResponse.headers()['location'],
+        `Unexpected redirect Location for ${unprefixedPath}`
+      ).toBe(`/es/albumes/${to}`);
+    }
+  });
+
+  test('canonical destinations of legacy album redirects return HTTP 200 with full multilingual SEO in es/en/pt', async ({
+    request,
+  }) => {
+    const sitemapRes = await request.get(`${BASE_URL}/sitemap.xml`);
+    expect(sitemapRes.status()).toBe(200);
+    const sitemapXml = await sitemapRes.text();
+
+    const hasOfficialAlbumsInSitemap = /<loc>[^<]*\/es\/albumes\/[^</]+<\/loc>/.test(
+      sitemapXml
+    );
+    test.skip(
+      !hasOfficialAlbumsInSitemap,
+      'No official album slugs returned by current database (re-run against migrated or production DB to exercise live redirect destinations)'
+    );
+
+    const uniqueTargets = [...new Set(ALBUM_SLUG_REDIRECTS.map((r) => r.to))];
+    for (const targetSlug of uniqueTargets) {
+      for (const locale of LOCALES) {
+        expect(
+          sitemapXml,
+          `Expected /${locale}/albumes/${targetSlug} to be listed in /sitemap.xml`
+        ).toContain(`<loc>${EXPECTED_ORIGIN}/${locale}/albumes/${targetSlug}</loc>`);
+        await fetchAndVerifyIndexableRoute(request, locale, `/albumes/${targetSlug}`);
+      }
+    }
+  });
+
   test('localized titles and JSON-LD have no Spanish leakage on /en and /pt and no duplicated brand suffix', async ({
     request,
   }) => {
@@ -337,9 +417,9 @@ test.describe('Multilingual SEO & i18n Integrity (Option A)', () => {
     const enHome = await fetchAndVerifyIndexableRoute(request, 'en', '');
     const ptHome = await fetchAndVerifyIndexableRoute(request, 'pt', '');
 
-    expect(esHome.head.title).toBe('CambioCromos — Intercambia cromos deportivos');
-    expect(enHome.head.title).toBe('CambioCromos — Trade Sports Stickers & Cards');
-    expect(ptHome.head.title).toBe('CambioCromos — Troque figurinhas esportivas');
+    expect(esHome.head.title).toBe('CambioCromos — Intercambia cromos y cartas coleccionables');
+    expect(enHome.head.title).toBe('CambioCromos — Trade Stickers & Trading Cards');
+    expect(ptHome.head.title).toBe('CambioCromos — Troque figurinhas e cartas colecionáveis');
     expect(enHome.head.title).not.toMatch(/Intercambia|\bcromos\b/i);
     expect(ptHome.head.title).not.toMatch(/Intercambia/i);
     expect(enHome.head.description).not.toMatch(/Intercambia|coleccionistas/i);
@@ -538,7 +618,7 @@ test.describe('Multilingual SEO & i18n Integrity (Option A)', () => {
     const homeRes = await page.goto(`${BASE_URL}/en`, { waitUntil: 'domcontentloaded' });
     expect(homeRes?.status()).toBe(200);
     expect((homeRes?.headers()['link'] ?? '').toLowerCase()).not.toContain('hreflang');
-    await expect(page).toHaveTitle('CambioCromos — Trade Sports Stickers & Cards');
+    await expect(page).toHaveTitle('CambioCromos — Trade Stickers & Trading Cards');
 
     const homeCanonical = await page.locator('head link[rel="canonical"]').getAttribute('href');
     expect(homeCanonical).toBe(`${EXPECTED_ORIGIN}/en`);
